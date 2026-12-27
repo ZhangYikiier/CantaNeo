@@ -849,7 +849,6 @@ fun MainScreen(
                 bottomPadding = scrollerBottomPadding,
                 endPadding = inspectorClearance,
                 visible = currentTabApps.isNotEmpty() &&
-                    !anyOverlayOpen &&
                     !appListViewModel.isLoading &&
                     scrollerAvailableHeight >= 110.dp,
                 modifier = Modifier.align(Alignment.CenterEnd),
