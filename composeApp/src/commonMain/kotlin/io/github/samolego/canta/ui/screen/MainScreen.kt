@@ -261,7 +261,7 @@ fun MainScreen(
             val inspectorWidth = (maxWidth * 0.38f).coerceIn(296.dp, 368.dp)
             val railStartClearance = if (isLandscapeLayout) 98.dp else 0.dp
             val animatedInspectorClearance by animateDpAsState(
-                targetValue = if (useSplitInspector && inspectedApp != null) inspectorWidth + 12.dp else 0.dp,
+                targetValue = if (useSplitInspector && inspectedApp != null) inspectorWidth + 26.dp else 0.dp,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMediumLow,
@@ -887,7 +887,7 @@ fun MainScreen(
                 val inspectorAlpha = (inspectorOpenProgress * (1f - 0.45f * inspectorBackProgress)).fastCoerceIn(0f, 1f)
                 val selectionEnabled = displayApp.badgeInfo != AppBadgeInfo.UNSAFE || allowUnsafeUninstalls
                 val inspectorLayerTransform: GraphicsLayerScope.() -> Unit = {
-                    val slidePx = (inspectorWidth.toPx() + 24.dp.toPx()) * (1f - inspectorOpenProgress)
+                    val slidePx = (inspectorWidth.toPx() + 32.dp.toPx()) * (1f - inspectorOpenProgress)
                     translationX = slidePx + inspectorBackDir * 24.dp.toPx() * inspectorBackProgress
                     val backScale = 1f - 0.06f * inspectorBackProgress
                     scaleX = backScale
@@ -921,7 +921,7 @@ fun MainScreen(
                             .statusBarsPadding()
                             .navigationBarsPadding()
                             .horizontalSafeDrawingPadding()
-                            .padding(top = 56.dp, bottom = 12.dp, end = 12.dp)
+                            .padding(top = 56.dp, bottom = 14.dp, end = 26.dp)
                             .width(inspectorWidth)
                             .fillMaxHeight(),
                     )
