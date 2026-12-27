@@ -86,14 +86,13 @@ import io.github.samolego.canta.ui.component.AlphabetFastScroller
 import io.github.samolego.canta.ui.component.AppList
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.CantaTopBar
-import io.github.samolego.canta.ui.component.ExpressiveBottomNavBar
 import io.github.samolego.canta.ui.component.ExpressiveVerticalNavRail
 import io.github.samolego.canta.ui.component.LiquidActionPill
-import io.github.samolego.canta.ui.component.LiquidBottomNavBar
 import io.github.samolego.canta.ui.component.LiquidPullToRefreshIndicator
 import io.github.samolego.canta.ui.component.LiquidVerticalNavRail
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
+import io.github.samolego.canta.ui.component.PortraitBottomDock
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
@@ -267,6 +266,14 @@ fun MainScreen(
                 showMoreOptionsMenu ||
                 inspectedApp != null ||
                 mainViewModel.dialog != null
+            var portraitSearchActive by rememberSaveable {
+                mutableStateOf(appListViewModel.searchQuery.isNotEmpty())
+            }
+            LaunchedEffect(appListViewModel.searchQuery, isLandscapeLayout) {
+                if (!isLandscapeLayout && appListViewModel.searchQuery.isNotEmpty()) {
+                    portraitSearchActive = true
+                }
+            }
 
             // Predictive back dismisses the split inspector pane smoothly on wide landscape screens.
             PlatformPredictiveBackHandler(
@@ -291,6 +298,7 @@ fun MainScreen(
                 enabled = appListViewModel.selectedApps.isNotEmpty() &&
                     !appListViewModel.isOperating &&
                     !presetEditMode &&
+                    !portraitSearchActive &&
                     !anyOverlayOpen,
                 onProgress = { progress, edge ->
                     selectionBackProgress = progress
@@ -309,6 +317,7 @@ fun MainScreen(
                     appListViewModel.selectedApps.isEmpty() &&
                     !appListViewModel.isOperating &&
                     !presetEditMode &&
+                    !portraitSearchActive &&
                     !anyOverlayOpen,
                 onProgress = { progress, edge ->
                     tabBackProgress = progress
@@ -484,7 +493,7 @@ fun MainScreen(
                 topPadding = topClearance,
                 bottomPadding = scrollerBottomPadding,
                 endPadding = inspectorClearance,
-                visible = currentTabApps.isNotEmpty() && !anyOverlayOpen && !appListViewModel.isLoading,
+                visible = currentTabApps.isNotEmpty() && !anyOverlayOpen && !appListViewModel.isLoading && !portraitSearchActive,
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
 
@@ -817,25 +826,15 @@ fun MainScreen(
                     )
                 }
             } else {
-                val barModifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .horizontalSafeDrawingPadding()
-                    .padding(horizontal = 28.dp, vertical = 10.dp)
-                if (isExpressive) {
-                    ExpressiveBottomNavBar(
-                        selectedIndex = pagerState.targetPage,
-                        onSelect = switchToTab,
-                        modifier = barModifier,
-                    )
-                } else {
-                    LiquidBottomNavBar(
-                        selectedIndex = pagerState.targetPage,
-                        onSelect = switchToTab,
-                        backdrop = activeBackdrop,
-                        modifier = barModifier,
-                    )
-                }
+                PortraitBottomDock(
+                    selectedIndex = pagerState.targetPage,
+                    onSelectTab = switchToTab,
+                    appListViewModel = appListViewModel,
+                    searchActive = portraitSearchActive,
+                    onSearchActiveChange = { portraitSearchActive = it },
+                    backdrop = activeBackdrop,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
 
             // Wide landscape Master-Detail Liquid Glass side inspector pane.

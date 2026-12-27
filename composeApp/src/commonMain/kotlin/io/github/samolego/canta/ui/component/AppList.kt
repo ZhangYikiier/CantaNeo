@@ -192,7 +192,7 @@ fun AppList(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             start = 16.dp + safeStart + safeExtraStart,
-                            end = (if (appList.isNotEmpty()) 26.dp else 16.dp) + safeEnd + safeExtraEnd,
+                            end = (if (appList.isNotEmpty()) 30.dp else 16.dp) + safeEnd + safeExtraEnd,
                             top = safeTopPadding + 4.dp,
                             bottom = safeBottomPadding,
                         ),
