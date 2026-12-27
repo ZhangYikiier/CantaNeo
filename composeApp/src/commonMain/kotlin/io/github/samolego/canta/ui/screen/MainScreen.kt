@@ -739,7 +739,7 @@ fun MainScreen(
                         )
                         .horizontalSafeDrawingPadding()
                         .padding(
-                            end = 16.dp + inspectorClearance,
+                            end = 26.dp + inspectorClearance,
                             bottom = if (isLandscapeLayout) 14.dp else 86.dp,
                         )
                         .graphicsLayer {

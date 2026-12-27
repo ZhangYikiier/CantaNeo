@@ -119,7 +119,7 @@ fun MoreOptionsMenu(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .horizontalSafeDrawingPadding()
-                .padding(top = if (isLandscape) 56.dp else 64.dp, end = 16.dp),
+                .padding(top = if (isLandscape) 56.dp else 64.dp, end = if (isLandscape) 26.dp else 16.dp),
             contentAlignment = Alignment.TopEnd,
         ) {
         run {
