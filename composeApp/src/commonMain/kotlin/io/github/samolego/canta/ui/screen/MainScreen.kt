@@ -18,13 +18,16 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -197,6 +200,7 @@ fun MainScreen(
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val allowUnsafeUninstalls by settingsViewModel.allowUnsafeUninstalls.collectAsStateWithLifecycle()
 
     var selectionBackProgress by remember { mutableFloatStateOf(0f) }
@@ -256,16 +260,6 @@ fun MainScreen(
             val inspectorClearance = animatedInspectorClearance.coerceAtLeast(0.dp)
             val currentCount = appListViewModel.selectedApps.size
             val actionPillVisible = presetEditMode || currentCount > 0 || appListViewModel.isOperating
-            val topClearance = statusBarTop + if (isLandscapeLayout) 56.dp else FLOATING_TOP_BAR_HEIGHT
-            val bottomClearance = if (isLandscapeLayout) {
-                navBarBottom + if (actionPillVisible) 66.dp else 14.dp
-            } else {
-                navBarBottom + FLOATING_BOTTOM_NAV_CLEARANCE + if (actionPillVisible) 64.dp else 0.dp
-            }
-            val anyOverlayOpen = showFiltersMenu ||
-                showMoreOptionsMenu ||
-                inspectedApp != null ||
-                mainViewModel.dialog != null
             var portraitSearchActive by rememberSaveable {
                 mutableStateOf(appListViewModel.searchQuery.isNotEmpty())
             }
@@ -274,6 +268,18 @@ fun MainScreen(
                     portraitSearchActive = true
                 }
             }
+            val portraitImeLift = if (!isLandscapeLayout && portraitSearchActive) imeBottom else 0.dp
+            val portraitDockBottomInset = maxOf(navBarBottom, portraitImeLift)
+            val topClearance = statusBarTop + if (isLandscapeLayout) 56.dp else FLOATING_TOP_BAR_HEIGHT
+            val bottomClearance = if (isLandscapeLayout) {
+                navBarBottom + if (actionPillVisible) 66.dp else 14.dp
+            } else {
+                portraitDockBottomInset + FLOATING_BOTTOM_NAV_CLEARANCE + if (actionPillVisible) 64.dp else 0.dp
+            }
+            val anyOverlayOpen = showFiltersMenu ||
+                showMoreOptionsMenu ||
+                inspectedApp != null ||
+                mainViewModel.dialog != null
 
             // Predictive back dismisses the split inspector pane smoothly on wide landscape screens.
             PlatformPredictiveBackHandler(
@@ -439,15 +445,17 @@ fun MainScreen(
                     .height(statusBarTop + if (isLandscapeLayout) 62.dp else 76.dp),
             )
             if (!isLandscapeLayout) {
+                val liftBlurForIme = portraitImeLift > 0.dp
                 ProgressiveEdgeBlur(
                     backdrop = activeBackdrop,
                     isTop = false,
                     tintColor = pageBg,
-                    visible = showBottomBlur,
+                    visible = showBottomBlur || liftBlurForIme,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .padding(bottom = portraitImeLift)
                         .fillMaxWidth()
-                        .height(navBarBottom + 88.dp),
+                        .height((navBarBottom - portraitImeLift).coerceAtLeast(0.dp) + 88.dp),
                 )
             }
 
@@ -483,8 +491,9 @@ fun MainScreen(
             val scrollerBottomPadding = if (isLandscapeLayout) {
                 navBarBottom + 14.dp
             } else {
-                navBarBottom + FLOATING_BOTTOM_NAV_CLEARANCE
+                portraitDockBottomInset + FLOATING_BOTTOM_NAV_CLEARANCE
             }
+            val scrollerAvailableHeight = maxHeight - topClearance - scrollerBottomPadding
             AlphabetFastScroller(
                 apps = currentTabApps,
                 headerItemCount = currentHeaderCount,
@@ -493,7 +502,10 @@ fun MainScreen(
                 topPadding = topClearance,
                 bottomPadding = scrollerBottomPadding,
                 endPadding = inspectorClearance,
-                visible = currentTabApps.isNotEmpty() && !anyOverlayOpen && !appListViewModel.isLoading && !portraitSearchActive,
+                visible = currentTabApps.isNotEmpty() &&
+                    !anyOverlayOpen &&
+                    !appListViewModel.isLoading &&
+                    scrollerAvailableHeight >= 110.dp,
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
 
@@ -530,8 +542,6 @@ fun MainScreen(
                     },
                     backdrop = activeBackdrop,
                     isLandscape = isLandscapeLayout,
-                    searchActive = portraitSearchActive,
-                    onSearchActiveChange = { portraitSearchActive = it },
                     onTitleDoubleTap = {
                         val targetGrid = gridStates[pagerState.currentPage]
                         coroutineScope.launch {
@@ -744,7 +754,13 @@ fun MainScreen(
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .navigationBarsPadding()
+                        .windowInsetsPadding(
+                            if (!isLandscapeLayout && portraitSearchActive) {
+                                WindowInsets.navigationBars.union(WindowInsets.ime)
+                            } else {
+                                WindowInsets.navigationBars
+                            },
+                        )
                         .horizontalSafeDrawingPadding()
                         .padding(
                             end = 16.dp + inspectorClearance,
@@ -831,15 +847,9 @@ fun MainScreen(
                 PortraitBottomDock(
                     selectedIndex = pagerState.targetPage,
                     onSelectTab = switchToTab,
+                    appListViewModel = appListViewModel,
                     searchActive = portraitSearchActive,
-                    onSearchClick = {
-                        if (portraitSearchActive) {
-                            appListViewModel.searchQuery = ""
-                            portraitSearchActive = false
-                        } else {
-                            portraitSearchActive = true
-                        }
-                    },
+                    onSearchActiveChange = { portraitSearchActive = it },
                     backdrop = activeBackdrop,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
