@@ -1,14 +1,15 @@
-Canta allows you to uninstall <b>any(*)</b> app
-from your device, even if you don't have root access.
+CantaNeo (<code>io.github.yikiier.canta</code>) lets you uninstall, hide, disable, or suspend <b>any(*)</b> Android app via <b>Root</b>, <b>Shizuku</b>, or <b>Dhizuku</b> channels, and coexists independently with upstream Canta.
 
-You'll need to install Shizuku (https://shizuku.rikka.app/download/)
-and activate it (https://shizuku.rikka.app/guide/setup/) before using Canta.
-
-Uses <a href="https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation">universal debloat list</a> for badges.
-Please read the guide on how <a href="https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation/wiki/FAQ#how-are-the-recommendations-chosen">recommendations are chosen</a>.
+Uses <a href="https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation">Universal Android Debloater NG</a> for risk badges and descriptions, and references <a href="https://github.com/Eynnzerr/TelemetryCleaner">TelemetryCleaner</a> for vendor carrier registration and telemetry package detection.
 
 <b>Features</b>
 <ul>
-    <li>No device bricking - though if you remove an important app and get stuck in bootloop after rebooting, you will still need to perform a factory reset</li>
-    <li>No root required</li>
+    <li>Three independent authorization channels: Root (Magisk / KernelSU / APatch), Shizuku, and Dhizuku (Device Owner)</li>
+    <li>Four app control modes: Uninstall, Hide, Disable, and Suspend, plus batch freeze / unfreeze</li>
+    <li>Multi-mode presets with diff preview and JSON import / export</li>
+    <li>Hidden system package and vendor telemetry component scanner via <code>dumpsys</code></li>
+    <li>Dual UI styles: Liquid Glass &amp; Material 3 Expressive with full landscape adaptation and Simplified Chinese UI</li>
+    <li>Zero third-party telemetry, analytics, or ads</li>
 </ul>
+
+<i>Note: Removing critical system components may cause bootloops requiring a factory reset. Proceed at your own risk.</i>

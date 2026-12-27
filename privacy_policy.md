@@ -6,7 +6,7 @@ CantaNeo 是一款开源免费软件（FOSS）应用管理与精简工具，支�
 
 ## 信息收集与使用
 CantaNeo **不会**收集、存储、上传或与任何第三方共享您的个人信息。
-本应用**不包含**任何统计分析、广告或遥测 SDK。除在用户开启自动更新时可选从 GitHub 拉取公开的 Universal Android Debloater 标记列表（可在「设置 (Settings)」中关闭）外，所有操作均在您的设备本地完成。
+本应用**不包含**任何统计分析、广告或遥测 SDK。除在用户开启自动更新时可选从 GitHub 或您自定义的数据源 URL 拉取公开的 Universal Android Debloater 标记列表（可在「设置 (Settings) → 外观与交互」中关闭，或在「设置 (Settings) → 高级设置」中自定义及还原）外，所有操作均在您的设备本地完成。
 
 ## 应用权限说明
 CantaNeo 仅在核心功能需要时使用以下权限与能力：
@@ -15,7 +15,7 @@ CantaNeo 仅在核心功能需要时使用以下权限与能力：
 - **软件包可见性权限**：
   - `android.permission.QUERY_ALL_PACKAGES`：用于在本地列出已安装、已受控、已卸载的应用及厂商遥测组件。
   - `com.android.permission.GET_INSTALLED_APPS`：在部分国产 ROM 上作为运行时「读取已安装应用列表」权限使用，授权后仅用于在设备本地刷新应用清单。
-- **网络访问权限（`android.permission.INTERNET` / `ACCESS_NETWORK_STATE`）**：仅用于在开启「自动更新标注列表」时从 GitHub 获取公开的 UAD 应用说明与风险徽章数据；您可在「设置 (Settings)」中随时关闭。
+- **网络访问权限（`android.permission.INTERNET` / `ACCESS_NETWORK_STATE`）**：仅用于在开启「自动更新标注列表」时从 GitHub 或您自定义的数据源获取公开的 UAD 应用说明与风险徽章数据；您可在「设置 (Settings) → 外观与交互」中随时关闭，或在「设置 (Settings) → 高级设置」中修改或还原列表源 URL。
 - **保存图片到相册（仅用户主动触发）**：仅在您在「支持赞助」页面长按二维码选择保存时，将内置二维码图片写入设备本地相册（`Pictures/CantaNeo`），不读取您相册中的其他文件。
 
 上述权限仅用于实现应用核心功能，绝不用于任何数据收集或追踪。
