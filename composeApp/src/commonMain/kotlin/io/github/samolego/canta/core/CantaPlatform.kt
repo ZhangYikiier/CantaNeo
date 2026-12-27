@@ -22,8 +22,8 @@ interface CantaPlatform {
     val messages: Flow<String>
         get() = emptyFlow()
 
-    /** Signals emitted when the host OS requests trimming in-memory caches. */
-    val memoryTrimEvents: Flow<Unit>
+    /** Signals emitted when the host OS requests trimming in-memory caches, carrying `keepMax`. */
+    val memoryTrimEvents: Flow<Int>
         get() = emptyFlow()
 
     /** Signals emitted when the host OS grants app-enumeration access and the list should reload. */

@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -339,6 +340,18 @@ fun PortraitBottomDock(
                         keyboardController?.show()
                     } else {
                         keyboardController?.hide()
+                    }
+                }
+                val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                var hadImeVisible by remember { mutableStateOf(false) }
+                LaunchedEffect(searchActive, isImeVisible) {
+                    if (!searchActive) {
+                        hadImeVisible = false
+                    } else if (isImeVisible) {
+                        hadImeVisible = true
+                    } else if (hadImeVisible) {
+                        hadImeVisible = false
+                        focusManager.clearFocus()
                     }
                 }
 

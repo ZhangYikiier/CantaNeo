@@ -77,6 +77,9 @@ class AppListViewModel(
 
     var selectedFilter by mutableStateOf(Filter.any)
 
+    /** Marks whether this ViewModel instance already holds live UI state across recreations. */
+    internal var hasLiveUiState: Boolean = false
+
     val selectedAppsSorted by derivedStateOf {
         sortedList.filter { it.packageName in selectedApps }
     }
@@ -100,6 +103,17 @@ class AppListViewModel(
         }
     }
 
+    /** Shared per-tab filtered slices reused by [AppList] and [AlphabetFastScroller]. */
+    val installedApps by derivedStateOf { appList.filter(AppsType.INSTALLED::matches) }
+    val restrictedApps by derivedStateOf { appList.filter(AppsType.RESTRICTED::matches) }
+    val uninstalledApps by derivedStateOf { appList.filter(AppsType.UNINSTALLED::matches) }
+
+    fun appsFor(type: AppsType): List<AppInfo> = when (type) {
+        AppsType.INSTALLED -> installedApps
+        AppsType.RESTRICTED -> restrictedApps
+        AppsType.UNINSTALLED -> uninstalledApps
+    }
+
     private var loadJob: Job? = null
 
     /**
@@ -115,7 +129,13 @@ class AppListViewModel(
 
     fun iconForPackage(packageName: String): ImageBitmap? {
         val cached = _appIcons[packageName]
-        if (cached != null) return cached
+        if (cached != null) {
+            if (cantaHandler.supportsOnDemandIcons && iconAccessOrder.lastOrNull() != packageName) {
+                iconAccessOrder.remove(packageName)
+                iconAccessOrder.add(packageName)
+            }
+            return cached
+        }
         if (cantaHandler.supportsOnDemandIcons &&
             packageName !in missingIconPackages &&
             inFlightIconLoads.add(packageName)
@@ -254,11 +274,29 @@ class AppListViewModel(
 
     private suspend fun applyBloatData(bloat: Map<String, BloatData>) {
         val cantaBloat = BloatData(description = getString(Res.string.canta_description, UAD_CREDIT), badgeInfo = null)
-        Snapshot.withMutableSnapshot {
-            for (index in _apps.indices) {
-                val app = _apps[index]
+        val snapshot = _apps.toList()
+        val updates = withContext(bloatRepository.computeDispatcher) {
+            val list = ArrayList<Pair<Int, AppInfo>>()
+            for (index in snapshot.indices) {
+                val app = snapshot[index]
                 val bloatData = if (app.packageName == CANTA_PACKAGE_NAME) cantaBloat else bloat[app.packageName]
-                if (bloatData != null && bloatData != app.bloatData) _apps[index] = app.copy(bloatData = bloatData)
+                if (bloatData != null && bloatData != app.bloatData) {
+                    val updated = app.copy(bloatData = bloatData)
+                    updated.sortKey
+                    updated.nameLower
+                    updated.packageNameLower
+                    list.add(index to updated)
+                }
+            }
+            list
+        }
+        if (updates.isNotEmpty()) {
+            Snapshot.withMutableSnapshot {
+                for ((index, updated) in updates) {
+                    if (index < _apps.size && _apps[index].packageName == updated.packageName) {
+                        _apps[index] = updated
+                    }
+                }
             }
         }
     }

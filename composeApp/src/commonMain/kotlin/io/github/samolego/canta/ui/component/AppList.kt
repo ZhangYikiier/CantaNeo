@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -106,6 +108,7 @@ fun AppList(
     inspectedPackageName: String? = null,
     gridState: LazyGridState = rememberLazyGridState(),
     isPullRefreshing: Boolean = false,
+    includeImeBottomPadding: Boolean = false,
     onAppClick: ((AppInfo) -> Unit)? = null,
 ) {
     var showAppDialog by remember { mutableStateOf<AppInfo?>(null) }
@@ -118,15 +121,17 @@ fun AppList(
     val safeStart = safeHorizontal.calculateStartPadding(layoutDirection)
     val safeEnd = safeHorizontal.calculateEndPadding(layoutDirection)
     val safeTopPadding = topContentPadding.coerceAtLeast(0.dp)
-    val safeBottomPadding = bottomContentPadding.coerceAtLeast(0.dp)
+    val extraImeBottom = if (includeImeBottomPadding) {
+        (WindowInsets.ime.asPaddingValues().calculateBottomPadding() -
+            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()).coerceAtLeast(0.dp)
+    } else {
+        0.dp
+    }
+    val safeBottomPadding = bottomContentPadding.coerceAtLeast(0.dp) + extraImeBottom
     val safeExtraStart = extraStartPadding.coerceAtLeast(0.dp)
     val safeExtraEnd = extraEndPadding.coerceAtLeast(0.dp)
 
-    val appList by remember(appType, appListModel) {
-        derivedStateOf {
-            appListModel.appList.filter(appType::matches)
-        }
-    }
+    val appList = appListModel.appsFor(appType)
     val selectedAppList by remember(appType, appListModel) {
         derivedStateOf {
             appListModel.selectedAppsSorted.filter(appType::matches)

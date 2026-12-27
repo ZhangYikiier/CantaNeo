@@ -178,8 +178,8 @@ private fun CantaNavigation(
         onPauseOrDispose {}
     }
     LaunchedEffect(platform, appListViewModel) {
-        platform.memoryTrimEvents.collect {
-            appListViewModel.trimIconCache(keepMax = 0)
+        platform.memoryTrimEvents.collect { keepMax ->
+            appListViewModel.trimIconCache(keepMax = keepMax)
         }
     }
     LaunchedEffect(platform, appListViewModel) {
@@ -324,7 +324,7 @@ private fun CantaNavigation(
                                     val granted = handler.requestRootAuthorization()
                                     settingsViewModel.saveRootModeEnabled(granted)
                                     handler.setRootModeEnabled(granted)
-                                    handler.refreshPrivilegeSnapshot()
+                                    handler.refreshPrivilegeSnapshot(force = true)
                                     if (granted) {
                                         appListViewModel.loadApps()
                                     }
@@ -337,7 +337,7 @@ private fun CantaNavigation(
                                 } else {
                                     settingsViewModel.saveRootModeEnabled(false)
                                     handler.setRootModeEnabled(false)
-                                    handler.refreshPrivilegeSnapshot()
+                                    handler.refreshPrivilegeSnapshot(force = true)
                                     appListViewModel.loadApps()
                                 }
                             }
@@ -348,7 +348,7 @@ private fun CantaNavigation(
                             coroutineScope.launch {
                                 if (enabled) {
                                     val current = withContext(Dispatchers.IO) { handler.privilegeStatus }
-                                    handler.refreshPrivilegeSnapshot()
+                                    handler.refreshPrivilegeSnapshot(force = true)
                                     when (current) {
                                         PrivilegeStatus.ACTIVE -> {
                                             settingsViewModel.saveShizukuModeEnabled(true)
@@ -363,7 +363,7 @@ private fun CantaNavigation(
                                                 handler.setShizukuModeEnabled(true)
                                                 appListViewModel.loadApps()
                                             }
-                                            handler.refreshPrivilegeSnapshot()
+                                            handler.refreshPrivilegeSnapshot(force = true)
                                             platform.showMessage(
                                                 getString(
                                                     if (granted) Res.string.shizuku_permission_granted
@@ -384,7 +384,7 @@ private fun CantaNavigation(
                                 } else {
                                     settingsViewModel.saveShizukuModeEnabled(false)
                                     handler.setShizukuModeEnabled(false)
-                                    handler.refreshPrivilegeSnapshot()
+                                    handler.refreshPrivilegeSnapshot(force = true)
                                     appListViewModel.loadApps()
                                 }
                             }
@@ -395,7 +395,7 @@ private fun CantaNavigation(
                             coroutineScope.launch {
                                 if (enabled) {
                                     val current = withContext(Dispatchers.IO) { handler.dhizukuStatus }
-                                    handler.refreshPrivilegeSnapshot()
+                                    handler.refreshPrivilegeSnapshot(force = true)
                                     when (current) {
                                         PrivilegeStatus.ACTIVE -> {
                                             settingsViewModel.saveDhizukuModeEnabled(true)
@@ -410,7 +410,7 @@ private fun CantaNavigation(
                                                 handler.setDhizukuModeEnabled(true)
                                                 appListViewModel.loadApps()
                                             }
-                                            handler.refreshPrivilegeSnapshot()
+                                            handler.refreshPrivilegeSnapshot(force = true)
                                             platform.showMessage(
                                                 getString(
                                                     if (granted) Res.string.dhizuku_permission_granted
@@ -434,7 +434,7 @@ private fun CantaNavigation(
                                 } else {
                                     settingsViewModel.saveDhizukuModeEnabled(false)
                                     handler.setDhizukuModeEnabled(false)
-                                    handler.refreshPrivilegeSnapshot()
+                                    handler.refreshPrivilegeSnapshot(force = true)
                                     appListViewModel.loadApps()
                                 }
                             }

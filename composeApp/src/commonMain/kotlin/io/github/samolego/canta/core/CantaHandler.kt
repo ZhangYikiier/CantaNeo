@@ -138,7 +138,7 @@ interface CantaHandler {
         get() = DEFAULT_PRIVILEGE_SNAPSHOT
 
     /** Re-probes live privilege statuses off the main thread and updates [privilegeSnapshot]. */
-    fun refreshPrivilegeSnapshot() {}
+    fun refreshPrivilegeSnapshot(force: Boolean = false) {}
 
     /** Whether this platform supports the Shizuku privilege mode toggle. */
     val supportsShizuku: Boolean

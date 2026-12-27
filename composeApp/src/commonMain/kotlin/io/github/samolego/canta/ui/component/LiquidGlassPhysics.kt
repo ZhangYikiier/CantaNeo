@@ -285,6 +285,10 @@ half4 main(float2 coord) {
         }
     }
 
+    private val shaderBrush by lazy(LazyThreadSafetyMode.NONE) {
+        shader?.let { ShaderBrush(it.asComposeShader()) }
+    }
+
     val modifier: Modifier = LiquidInteractiveHighlightElement(this)
 
     internal fun drawHighlight(scope: ContentDrawScope) {
@@ -309,7 +313,7 @@ half4 main(float2 coord) {
                                 pos.y.fastCoerceIn(0f, size.height),
                             )
                         }
-                        drawRect(ShaderBrush(activeShader.asComposeShader()), blendMode = BlendMode.Plus)
+                        shaderBrush?.let { drawRect(it, blendMode = BlendMode.Plus) }
                     }
                 } else {
                     val fallbackAlpha = (ambientAlpha + maxHighlightAlpha * 0.70f).coerceAtMost(0.18f)

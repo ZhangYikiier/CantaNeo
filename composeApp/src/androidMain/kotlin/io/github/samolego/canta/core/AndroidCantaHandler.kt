@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import io.github.samolego.canta.core.dhizuku.DhizukuDevicePolicy
@@ -58,7 +59,11 @@ class AndroidCantaHandler(
     private companion object {
         const val TAG = "AndroidCantaHandler"
         const val MAX_ICON_SIZE_PX = 128
+        const val REFRESH_THROTTLE_MS = 1_000L
     }
+
+    @Volatile
+    private var lastRefreshElapsedMs: Long = 0L
 
     private val handlerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -88,7 +93,7 @@ class AndroidCantaHandler(
         }
         handlerScope.launch {
             ShizukuPermission.stateEvents.collect {
-                refreshPrivilegeSnapshot()
+                refreshPrivilegeSnapshot(force = true)
             }
         }
         if (settings != null) {
@@ -98,23 +103,23 @@ class AndroidCantaHandler(
                     if (enabled) {
                         RootShell.probeIfEnabled(true)
                     }
-                    refreshPrivilegeSnapshot()
+                    refreshPrivilegeSnapshot(force = true)
                 }
             }
             handlerScope.launch {
                 settings.shizukuModeEnabledFlow.collect { enabled ->
                     shizukuModeEnabled = enabled
-                    refreshPrivilegeSnapshot()
+                    refreshPrivilegeSnapshot(force = true)
                 }
             }
             handlerScope.launch {
                 settings.dhizukuModeEnabledFlow.collect { enabled ->
                     dhizukuModeEnabled = enabled
-                    refreshPrivilegeSnapshot()
+                    refreshPrivilegeSnapshot(force = true)
                 }
             }
         }
-        refreshPrivilegeSnapshot()
+        refreshPrivilegeSnapshot(force = true)
     }
 
     private fun computePrivilegeSnapshot(): PrivilegeSnapshot {
@@ -131,7 +136,12 @@ class AndroidCantaHandler(
         )
     }
 
-    override fun refreshPrivilegeSnapshot() {
+    override fun refreshPrivilegeSnapshot(force: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        if (!force && lastRefreshElapsedMs > 0L && now - lastRefreshElapsedMs < REFRESH_THROTTLE_MS) {
+            return
+        }
+        lastRefreshElapsedMs = now
         refreshSignals.tryEmit(Unit)
     }
 
@@ -189,7 +199,7 @@ class AndroidCantaHandler(
 
     override fun setShizukuModeEnabled(enabled: Boolean) {
         shizukuModeEnabled = enabled
-        refreshPrivilegeSnapshot()
+        refreshPrivilegeSnapshot(force = true)
     }
 
     override val supportsDhizuku: Boolean
@@ -215,7 +225,7 @@ class AndroidCantaHandler(
 
     override fun setRootModeEnabled(enabled: Boolean) {
         rootModeEnabled = enabled
-        refreshPrivilegeSnapshot()
+        refreshPrivilegeSnapshot(force = true)
     }
 
     override val supportsAppControlModes: Boolean
@@ -229,7 +239,7 @@ class AndroidCantaHandler(
 
     override fun setDhizukuModeEnabled(enabled: Boolean) {
         dhizukuModeEnabled = enabled
-        refreshPrivilegeSnapshot()
+        refreshPrivilegeSnapshot(force = true)
     }
 
     override suspend fun requestDhizukuAuthorization(): Boolean {

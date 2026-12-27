@@ -38,3 +38,8 @@ actual fun buildPinyinSortKey(text: String): AppSortKey {
     androidSortKeyCache[text] = computed
     return computed
 }
+
+/** Clears the cached Pinyin sort keys when the OS signals severe memory pressure. */
+fun clearAndroidPinyinSortCache() {
+    androidSortKeyCache.clear()
+}

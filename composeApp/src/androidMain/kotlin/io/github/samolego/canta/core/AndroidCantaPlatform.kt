@@ -45,12 +45,12 @@ class AndroidCantaPlatform(
     @Volatile
     private var biometricActivity: FragmentActivity? = null
 
-    private val _memoryTrimEvents = MutableSharedFlow<Unit>(
+    private val _memoryTrimEvents = MutableSharedFlow<Int>(
         extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
 
-    override val memoryTrimEvents: Flow<Unit> = _memoryTrimEvents
+    override val memoryTrimEvents: Flow<Int> = _memoryTrimEvents
 
     private val _appListRefreshEvents = Channel<Unit>(Channel.CONFLATED)
 
@@ -82,11 +82,10 @@ class AndroidCantaPlatform(
     }
 
     private fun readPowerSaveMode(): Boolean {
-        val pmSave = powerManager?.isPowerSaveMode == true
-        val globalSave = runCatching {
+        if (powerManager?.isPowerSaveMode == true) return true
+        return runCatching {
             Settings.Global.getInt(context.contentResolver, "low_power", 0) == 1
         }.getOrDefault(false)
-        return pmSave || globalSave
     }
 
     /** Re-reads the system Battery Saver flag to keep UI rendering in sync on focus regain. */
@@ -99,8 +98,8 @@ class AndroidCantaPlatform(
     override val deviceManufacturer: String = Build.MANUFACTURER.orEmpty()
 
     /** Signals the UI layer to trim cached bitmaps under memory pressure or backgrounding. */
-    fun notifyMemoryTrim() {
-        _memoryTrimEvents.tryEmit(Unit)
+    fun notifyMemoryTrim(keepMax: Int = 0) {
+        _memoryTrimEvents.tryEmit(keepMax)
     }
 
     /** Signals the UI layer to reload apps after app-list permission is granted. */

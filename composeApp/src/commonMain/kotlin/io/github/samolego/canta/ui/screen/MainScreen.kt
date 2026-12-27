@@ -62,10 +62,12 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -123,6 +125,7 @@ import io.github.samolego.canta.ui.viewmodel.MainDialog
 import io.github.samolego.canta.ui.viewmodel.MainViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -209,9 +212,56 @@ fun MainScreen(
         }
     }
 
+    var savedSearchQuery by rememberSaveable { mutableStateOf(appListViewModel.searchQuery) }
+    var savedOnlySystem by rememberSaveable { mutableStateOf(appListViewModel.onlySystem) }
+    var savedFilterName by rememberSaveable { mutableStateOf(appListViewModel.selectedFilter.name) }
+    var savedSelectedPackages by rememberSaveable {
+        mutableStateOf(appListViewModel.selectedApps.joinToString("\n"))
+    }
+    LaunchedEffect(appListViewModel) {
+        if (!appListViewModel.hasLiveUiState) {
+            if (savedSearchQuery.isNotEmpty()) {
+                appListViewModel.searchQuery = savedSearchQuery
+            }
+            if (savedOnlySystem != appListViewModel.onlySystem) {
+                appListViewModel.onlySystem = savedOnlySystem
+            }
+            Filter.availableFilters.firstOrNull { it.name == savedFilterName }?.let {
+                appListViewModel.selectedFilter = it
+            }
+            if (savedSelectedPackages.isNotEmpty()) {
+                appListViewModel.selectedApps.addAll(
+                    savedSelectedPackages.split('\n').filter(String::isNotEmpty),
+                )
+            }
+            appListViewModel.hasLiveUiState = true
+        }
+    }
+    LaunchedEffect(appListViewModel.searchQuery) {
+        if (appListViewModel.hasLiveUiState) {
+            savedSearchQuery = appListViewModel.searchQuery
+        }
+    }
+    LaunchedEffect(appListViewModel.onlySystem) {
+        if (appListViewModel.hasLiveUiState) {
+            savedOnlySystem = appListViewModel.onlySystem
+        }
+    }
+    LaunchedEffect(appListViewModel.selectedFilter) {
+        if (appListViewModel.hasLiveUiState) {
+            savedFilterName = appListViewModel.selectedFilter.name
+        }
+    }
+    LaunchedEffect(appListViewModel) {
+        snapshotFlow { appListViewModel.selectedApps.joinToString("\n") }.collect { joined ->
+            if (appListViewModel.hasLiveUiState) {
+                savedSelectedPackages = joined
+            }
+        }
+    }
+
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val allowUnsafeUninstalls by settingsViewModel.allowUnsafeUninstalls.collectAsStateWithLifecycle()
 
     var selectionBackProgress by remember { mutableFloatStateOf(0f) }
@@ -279,18 +329,26 @@ fun MainScreen(
                     portraitSearchActive = true
                 }
             }
-            val portraitImeLift = if (!isLandscapeLayout && portraitSearchActive) imeBottom else 0.dp
-            val portraitDockBottomInset = maxOf(navBarBottom, portraitImeLift)
             val topClearance = statusBarTop + if (isLandscapeLayout) 56.dp else FLOATING_TOP_BAR_HEIGHT
             val bottomClearance = if (isLandscapeLayout) {
                 navBarBottom + if (actionPillVisible) 66.dp else 14.dp
             } else {
-                portraitDockBottomInset + FLOATING_BOTTOM_NAV_CLEARANCE + if (actionPillVisible) 64.dp else 0.dp
+                navBarBottom + FLOATING_BOTTOM_NAV_CLEARANCE + if (actionPillVisible) 64.dp else 0.dp
             }
             val anyOverlayOpen = showFiltersMenu ||
                 showMoreOptionsMenu ||
                 inspectedApp != null ||
                 mainViewModel.dialog != null
+            var keepScrollerBackdrop by remember { mutableStateOf(false) }
+            LaunchedEffect(anyOverlayOpen) {
+                if (anyOverlayOpen) {
+                    keepScrollerBackdrop = true
+                } else {
+                    delay(320L)
+                    keepScrollerBackdrop = false
+                }
+            }
+            val captureScrollerBackdrop = scrollerBackdrop != null && (anyOverlayOpen || keepScrollerBackdrop)
 
             // Predictive back dismisses the split inspector pane smoothly on wide landscape screens.
             PlatformPredictiveBackHandler(
@@ -432,6 +490,7 @@ fun MainScreen(
                         inspectedPackageName = if (useSplitInspector) inspectedApp?.packageName else null,
                         gridState = gridStates[page],
                         isPullRefreshing = isPullRefreshing,
+                        includeImeBottomPadding = !isLandscapeLayout && portraitSearchActive,
                         onAppClick = { selectedAppPackageName = it.packageName },
                     )
                 }
@@ -456,17 +515,13 @@ fun MainScreen(
                     .height(statusBarTop + if (isLandscapeLayout) 62.dp else 76.dp),
             )
             if (!isLandscapeLayout) {
-                val liftBlurForIme = portraitImeLift > 0.dp
-                ProgressiveEdgeBlur(
-                    backdrop = activeBackdrop,
-                    isTop = false,
-                    tintColor = pageBg,
-                    visible = showBottomBlur || liftBlurForIme,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = portraitImeLift)
-                        .fillMaxWidth()
-                        .height((navBarBottom - portraitImeLift).coerceAtLeast(0.dp) + 88.dp),
+                PortraitBottomEdgeBlur(
+                    activeBackdrop = activeBackdrop,
+                    pageBg = pageBg,
+                    showBottomBlur = showBottomBlur,
+                    portraitSearchActive = portraitSearchActive,
+                    navBarBottom = navBarBottom,
+                    modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
 
@@ -483,237 +538,6 @@ fun MainScreen(
                             end = inspectorClearance,
                         ),
                 )
-            }
-
-            // Floating draggable Liquid Glass top bar.
-            val anyTopMenuOpen = showFiltersMenu || showMoreOptionsMenu
-            val operatingProgress by animateFloatAsState(
-                targetValue = if (appListViewModel.isOperating) 1f else 0f,
-                animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
-                label = "operatingProgress",
-            )
-            val badgeLoadingProgress by animateFloatAsState(
-                targetValue = if (appListViewModel.isLoadingBadges && !anyTopMenuOpen && !appListViewModel.isOperating) 1f else 0f,
-                animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
-                label = "badgeLoadingProgress",
-            )
-            Column(
-                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CantaTopBar(
-                    appListViewModel = appListViewModel,
-                    onFilterClick = {
-                        showMoreOptionsMenu = false
-                        showFiltersMenu = !showFiltersMenu
-                    },
-                    onMoreClick = {
-                        showFiltersMenu = false
-                        showMoreOptionsMenu = !showMoreOptionsMenu
-                    },
-                    activeMenuIndex = when {
-                        showFiltersMenu -> 1
-                        showMoreOptionsMenu -> 2
-                        else -> null
-                    },
-                    backdrop = activeBackdrop,
-                    isLandscape = isLandscapeLayout,
-                    onTitleDoubleTap = {
-                        val targetGrid = gridStates[pagerState.currentPage]
-                        coroutineScope.launch {
-                            if (targetGrid.firstVisibleItemIndex > 12) {
-                                targetGrid.scrollToItem(12)
-                            }
-                            targetGrid.animateScrollToItem(0)
-                        }
-                    },
-                )
-                if (operatingProgress > 0.005f) {
-                    val pillShape = CAPSULE_SHAPE
-                    val opTransform: GraphicsLayerScope.() -> Unit = {
-                        val s = lerp(0.92f, 1f, operatingProgress)
-                        scaleX = s
-                        scaleY = s
-                        translationY = -10.dp.toPx() * (1f - operatingProgress)
-                    }
-                    Row(
-                        modifier = Modifier
-                            .horizontalSafeDrawingPadding()
-                            .padding(
-                                top = 6.dp,
-                                start = railStartClearance,
-                                end = inspectorClearance,
-                            )
-                            .then(if (isExpressive || activeBackdrop == null) Modifier.graphicsLayer(opTransform) else Modifier)
-                            .then(
-                                if (isExpressive) {
-                                    Modifier.background(MaterialTheme.colorScheme.secondaryContainer, pillShape)
-                                } else {
-                                    Modifier.liquidGlassSurface(
-                                        backdrop = activeBackdrop,
-                                        shape = pillShape,
-                                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
-                                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
-                                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
-                                        chromaticAberration = false,
-                                        surfaceAlpha = operatingProgress,
-                                        layerTransform = opTransform,
-                                    )
-                                },
-                            )
-                            .clip(pillShape)
-                            .padding(horizontal = 14.dp, vertical = 7.dp)
-                            .then(if (isExpressive || activeBackdrop == null) Modifier.alpha(operatingProgress) else Modifier),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                        )
-                        Text(
-                            text = stringResource(Res.string.operating_apps),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                        )
-                    }
-                }
-                if (badgeLoadingProgress > 0.005f) {
-                    val pillShape = CAPSULE_SHAPE
-                    val badgeTransform: GraphicsLayerScope.() -> Unit = {
-                        val s = lerp(0.92f, 1f, badgeLoadingProgress)
-                        scaleX = s
-                        scaleY = s
-                        translationY = -10.dp.toPx() * (1f - badgeLoadingProgress)
-                    }
-                    Row(
-                        modifier = Modifier
-                            .horizontalSafeDrawingPadding()
-                            .padding(
-                                top = 6.dp,
-                                start = railStartClearance,
-                                end = inspectorClearance,
-                            )
-                            .then(if (isExpressive || activeBackdrop == null) Modifier.graphicsLayer(badgeTransform) else Modifier)
-                            .then(
-                                if (isExpressive) {
-                                    Modifier.background(MaterialTheme.colorScheme.secondaryContainer, pillShape)
-                                } else {
-                                    Modifier.liquidGlassSurface(
-                                        backdrop = activeBackdrop,
-                                        shape = pillShape,
-                                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
-                                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
-                                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
-                                        chromaticAberration = false,
-                                        surfaceAlpha = badgeLoadingProgress,
-                                        layerTransform = badgeTransform,
-                                    )
-                                },
-                            )
-                            .clip(pillShape)
-                            .padding(horizontal = 14.dp, vertical = 7.dp)
-                            .then(if (isExpressive || activeBackdrop == null) Modifier.alpha(badgeLoadingProgress) else Modifier),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                        )
-                        Text(
-                            text = stringResource(Res.string.loading_badges),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                        )
-                    }
-                }
-                val editBannerProgress by animateFloatAsState(
-                    targetValue = if (presetEditMode && !anyTopMenuOpen && !appListViewModel.isOperating) 1f else 0f,
-                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
-                    label = "presetEditBannerProgress",
-                )
-                if (editBannerProgress > 0.005f) {
-                    val pillShape = CAPSULE_SHAPE
-                    val totalSelected = appListViewModel.selectedApps.size
-                    val baseline = presetEditBaseline.orEmpty()
-                    val addedCount = appListViewModel.selectedApps.count { it !in baseline }
-                    val removedCount = baseline.count { it !in appListViewModel.selectedApps }
-                    val editBackDir = if (presetEditBackEdge == 0) 1f else -1f
-                    val bannerAlpha = (editBannerProgress * (1f - 0.40f * presetEditBackProgress)).fastCoerceIn(0f, 1f)
-                    val bannerTransform: GraphicsLayerScope.() -> Unit = {
-                        val s = lerp(0.92f, 1f, editBannerProgress) * (1f - 0.06f * presetEditBackProgress)
-                        scaleX = s
-                        scaleY = s
-                        translationX = editBackDir * 18.dp.toPx() * presetEditBackProgress
-                        translationY = -10.dp.toPx() * (1f - editBannerProgress)
-                    }
-                    Row(
-                        modifier = Modifier
-                            .horizontalSafeDrawingPadding()
-                            .padding(
-                                top = 6.dp,
-                                start = railStartClearance,
-                                end = inspectorClearance,
-                            )
-                            .then(if (isExpressive || activeBackdrop == null) Modifier.graphicsLayer(bannerTransform) else Modifier)
-                            .then(
-                                if (isExpressive) {
-                                    Modifier.background(MaterialTheme.colorScheme.secondaryContainer, pillShape)
-                                } else {
-                                    Modifier.liquidGlassSurface(
-                                        backdrop = activeBackdrop,
-                                        shape = pillShape,
-                                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
-                                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
-                                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
-                                        chromaticAberration = false,
-                                        surfaceAlpha = bannerAlpha,
-                                        layerTransform = bannerTransform,
-                                    )
-                                },
-                            )
-                            .clip(pillShape)
-                            .padding(horizontal = 14.dp, vertical = 7.dp)
-                            .then(if (isExpressive || activeBackdrop == null) Modifier.alpha(bannerAlpha) else Modifier),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.preset_edit_total, totalSelected),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = "·",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = stringResource(Res.string.preset_edit_added, addedCount),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (addedCount > 0) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (addedCount > 0) GreenOk else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = "·",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = stringResource(Res.string.preset_edit_removed, removedCount),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (removedCount > 0) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (removedCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                }
             }
 
             // Floating Liquid Glass action pill (above bottom bar in portrait, bottom-right of grid in landscape).
@@ -833,46 +657,23 @@ fun MainScreen(
 
             // Right-edge alphabet fast-scroll rail placed above the action pill and nav chrome so the floating bubble is never occluded.
             val currentAppType = AppsType.entries[pagerState.currentPage]
-            val currentTabApps by remember(currentAppType, appListViewModel) {
-                derivedStateOf { appListViewModel.appList.filter(currentAppType::matches) }
-            }
-            val currentHeaderCount by remember(currentAppType, enableSelectAll, appListViewModel) {
-                derivedStateOf {
-                    val showSelectAll = currentAppType == AppsType.RESTRICTED ||
-                        currentAppType == AppsType.UNINSTALLED ||
-                        (enableSelectAll && appListViewModel.selectedFilter.badgeInfo == AppBadgeInfo.RECOMMENDED)
-                    val hasSelected = appListViewModel.selectedAppsSorted.any(currentAppType::matches)
-                    (if (showSelectAll) 1 else 0) + (if (hasSelected) 1 else 0)
-                }
-            }
-            val scrollerBottomPadding = if (isLandscapeLayout) {
-                navBarBottom + 14.dp
-            } else {
-                portraitDockBottomInset + FLOATING_BOTTOM_NAV_CLEARANCE
-            }
-            val scrollerAvailableHeight = maxHeight - topClearance - scrollerBottomPadding
-            val isScrollerVisible = currentTabApps.isNotEmpty() &&
-                !appListViewModel.isLoading &&
-                scrollerAvailableHeight >= 110.dp
-            if (isScrollerVisible) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(if (scrollerBackdrop != null) Modifier.layerBackdrop(scrollerBackdrop) else Modifier),
-                ) {
-                    AlphabetFastScroller(
-                        apps = currentTabApps,
-                        headerItemCount = currentHeaderCount,
-                        gridState = gridStates[pagerState.currentPage],
-                        backdrop = activeBackdrop,
-                        topPadding = topClearance,
-                        bottomPadding = scrollerBottomPadding,
-                        endPadding = inspectorClearance,
-                        visible = true,
-                        modifier = Modifier.align(Alignment.CenterEnd),
-                    )
-                }
-            }
+            val currentTabApps = appListViewModel.appsFor(currentAppType)
+            val isScrollerVisible = currentTabApps.isNotEmpty() && !appListViewModel.isLoading
+            MainAlphabetFastScroller(
+                currentAppType = currentAppType,
+                currentTabApps = currentTabApps,
+                appListViewModel = appListViewModel,
+                enableSelectAll = enableSelectAll,
+                gridState = gridStates[pagerState.currentPage],
+                activeBackdrop = activeBackdrop,
+                scrollerBackdrop = if (captureScrollerBackdrop) scrollerBackdrop else null,
+                isLandscapeLayout = isLandscapeLayout,
+                portraitSearchActive = portraitSearchActive,
+                maxHeight = maxHeight,
+                topClearance = topClearance,
+                navBarBottom = navBarBottom,
+                inspectorClearance = inspectorClearance,
+            )
 
             // Wide landscape Master-Detail Liquid Glass side inspector pane.
             val inspectorOpenProgress by animateFloatAsState(
@@ -928,10 +729,243 @@ fun MainScreen(
                 }
             }
 
-            // Include the index rail and split inspector pane in the backdrop sampled by overlays above them.
+            // Floating draggable Liquid Glass top bar placed above AppInspectorPane so dragged
+            // landscape search/action capsules render on top of and refract the detail card.
+            val topBarBackdrop = if (isInspectorVisible) inspectorOverlayBackdrop else activeBackdrop
+            val anyTopMenuOpen = showFiltersMenu || showMoreOptionsMenu
+            val operatingProgress by animateFloatAsState(
+                targetValue = if (appListViewModel.isOperating) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
+                label = "operatingProgress",
+            )
+            val badgeLoadingProgress by animateFloatAsState(
+                targetValue = if (appListViewModel.isLoadingBadges && !anyTopMenuOpen && !appListViewModel.isOperating) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
+                label = "badgeLoadingProgress",
+            )
+            Column(
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                CantaTopBar(
+                    appListViewModel = appListViewModel,
+                    onFilterClick = {
+                        showMoreOptionsMenu = false
+                        showFiltersMenu = !showFiltersMenu
+                    },
+                    onMoreClick = {
+                        showFiltersMenu = false
+                        showMoreOptionsMenu = !showMoreOptionsMenu
+                    },
+                    activeMenuIndex = when {
+                        showFiltersMenu -> 1
+                        showMoreOptionsMenu -> 2
+                        else -> null
+                    },
+                    backdrop = topBarBackdrop,
+                    isLandscape = isLandscapeLayout,
+                    onTitleDoubleTap = {
+                        val targetGrid = gridStates[pagerState.currentPage]
+                        coroutineScope.launch {
+                            if (targetGrid.firstVisibleItemIndex > 12) {
+                                targetGrid.scrollToItem(12)
+                            }
+                            targetGrid.animateScrollToItem(0)
+                        }
+                    },
+                )
+                if (operatingProgress > 0.005f) {
+                    val pillShape = CAPSULE_SHAPE
+                    val opTransform: GraphicsLayerScope.() -> Unit = {
+                        val s = lerp(0.92f, 1f, operatingProgress)
+                        scaleX = s
+                        scaleY = s
+                        translationY = -10.dp.toPx() * (1f - operatingProgress)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .horizontalSafeDrawingPadding()
+                            .padding(
+                                top = 6.dp,
+                                start = railStartClearance,
+                                end = inspectorClearance,
+                            )
+                            .then(if (isExpressive || topBarBackdrop == null) Modifier.graphicsLayer(opTransform) else Modifier)
+                            .then(
+                                if (isExpressive) {
+                                    Modifier.background(MaterialTheme.colorScheme.secondaryContainer, pillShape)
+                                } else {
+                                    Modifier.liquidGlassSurface(
+                                        backdrop = topBarBackdrop,
+                                        shape = pillShape,
+                                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
+                                        chromaticAberration = false,
+                                        surfaceAlpha = operatingProgress,
+                                        layerTransform = opTransform,
+                                    )
+                                },
+                            )
+                            .clip(pillShape)
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                            .then(if (isExpressive || topBarBackdrop == null) Modifier.alpha(operatingProgress) else Modifier),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Text(
+                            text = stringResource(Res.string.operating_apps),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                if (badgeLoadingProgress > 0.005f) {
+                    val pillShape = CAPSULE_SHAPE
+                    val badgeTransform: GraphicsLayerScope.() -> Unit = {
+                        val s = lerp(0.92f, 1f, badgeLoadingProgress)
+                        scaleX = s
+                        scaleY = s
+                        translationY = -10.dp.toPx() * (1f - badgeLoadingProgress)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .horizontalSafeDrawingPadding()
+                            .padding(
+                                top = 6.dp,
+                                start = railStartClearance,
+                                end = inspectorClearance,
+                            )
+                            .then(if (isExpressive || topBarBackdrop == null) Modifier.graphicsLayer(badgeTransform) else Modifier)
+                            .then(
+                                if (isExpressive) {
+                                    Modifier.background(MaterialTheme.colorScheme.secondaryContainer, pillShape)
+                                } else {
+                                    Modifier.liquidGlassSurface(
+                                        backdrop = topBarBackdrop,
+                                        shape = pillShape,
+                                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
+                                        chromaticAberration = false,
+                                        surfaceAlpha = badgeLoadingProgress,
+                                        layerTransform = badgeTransform,
+                                    )
+                                },
+                            )
+                            .clip(pillShape)
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                            .then(if (isExpressive || topBarBackdrop == null) Modifier.alpha(badgeLoadingProgress) else Modifier),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Text(
+                            text = stringResource(Res.string.loading_badges),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                val editBannerProgress by animateFloatAsState(
+                    targetValue = if (presetEditMode && !anyTopMenuOpen && !appListViewModel.isOperating) 1f else 0f,
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
+                    label = "presetEditBannerProgress",
+                )
+                if (editBannerProgress > 0.005f) {
+                    val pillShape = CAPSULE_SHAPE
+                    val totalSelected = appListViewModel.selectedApps.size
+                    val baseline = presetEditBaseline.orEmpty()
+                    val addedCount = appListViewModel.selectedApps.count { it !in baseline }
+                    val removedCount = baseline.count { it !in appListViewModel.selectedApps }
+                    val editBackDir = if (presetEditBackEdge == 0) 1f else -1f
+                    val bannerAlpha = (editBannerProgress * (1f - 0.40f * presetEditBackProgress)).fastCoerceIn(0f, 1f)
+                    val bannerTransform: GraphicsLayerScope.() -> Unit = {
+                        val s = lerp(0.92f, 1f, editBannerProgress) * (1f - 0.06f * presetEditBackProgress)
+                        scaleX = s
+                        scaleY = s
+                        translationX = editBackDir * 18.dp.toPx() * presetEditBackProgress
+                        translationY = -10.dp.toPx() * (1f - editBannerProgress)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .horizontalSafeDrawingPadding()
+                            .padding(
+                                top = 6.dp,
+                                start = railStartClearance,
+                                end = inspectorClearance,
+                            )
+                            .then(if (isExpressive || topBarBackdrop == null) Modifier.graphicsLayer(bannerTransform) else Modifier)
+                            .then(
+                                if (isExpressive) {
+                                    Modifier.background(MaterialTheme.colorScheme.secondaryContainer, pillShape)
+                                } else {
+                                    Modifier.liquidGlassSurface(
+                                        backdrop = topBarBackdrop,
+                                        shape = pillShape,
+                                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
+                                        chromaticAberration = false,
+                                        surfaceAlpha = bannerAlpha,
+                                        layerTransform = bannerTransform,
+                                    )
+                                },
+                            )
+                            .clip(pillShape)
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                            .then(if (isExpressive || topBarBackdrop == null) Modifier.alpha(bannerAlpha) else Modifier),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.preset_edit_total, totalSelected),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = "·",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = stringResource(Res.string.preset_edit_added, addedCount),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (addedCount > 0) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (addedCount > 0) GreenOk else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = "·",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = stringResource(Res.string.preset_edit_removed, removedCount),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (removedCount > 0) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (removedCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
+            // Include the index rail (when recorded) and split inspector pane in the backdrop sampled by overlays above them.
             val overlayBackdrop = when {
-                isScrollerVisible && isInspectorVisible -> fullOverlayBackdrop
-                isScrollerVisible -> scrollerOverlayBackdrop
+                captureScrollerBackdrop && isScrollerVisible && isInspectorVisible -> fullOverlayBackdrop
+                captureScrollerBackdrop && isScrollerVisible -> scrollerOverlayBackdrop
                 isInspectorVisible -> inspectorOverlayBackdrop
                 else -> activeBackdrop
             }
@@ -985,6 +1019,94 @@ private data class PillStyle(
     val tint: Color,
     val contentColor: Color,
 )
+
+/** Isolated composable reading `WindowInsets.ime` only while portrait search is active. */
+@Composable
+private fun PortraitBottomEdgeBlur(
+    activeBackdrop: Backdrop?,
+    pageBg: Color,
+    showBottomBlur: Boolean,
+    portraitSearchActive: Boolean,
+    navBarBottom: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val portraitImeLift = if (portraitSearchActive) {
+        WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    } else {
+        0.dp
+    }
+    val liftBlurForIme = portraitImeLift > 0.dp
+    ProgressiveEdgeBlur(
+        backdrop = activeBackdrop,
+        isTop = false,
+        tintColor = pageBg,
+        visible = showBottomBlur || liftBlurForIme,
+        modifier = modifier
+            .padding(bottom = portraitImeLift)
+            .fillMaxWidth()
+            .height((navBarBottom - portraitImeLift).coerceAtLeast(0.dp) + 88.dp),
+    )
+}
+
+/**
+ * Isolated wrapper for [AlphabetFastScroller] that reads `WindowInsets.ime` only while
+ * portrait search is active and enables [scrollerBackdrop] capture only while overlays need it.
+ */
+@Composable
+private fun MainAlphabetFastScroller(
+    currentAppType: AppsType,
+    currentTabApps: List<AppInfo>,
+    appListViewModel: AppListViewModel,
+    enableSelectAll: Boolean,
+    gridState: LazyGridState,
+    activeBackdrop: Backdrop?,
+    scrollerBackdrop: com.kyant.backdrop.backdrops.LayerBackdrop?,
+    isLandscapeLayout: Boolean,
+    portraitSearchActive: Boolean,
+    maxHeight: Dp,
+    topClearance: Dp,
+    navBarBottom: Dp,
+    inspectorClearance: Dp,
+) {
+    if (currentTabApps.isEmpty() || appListViewModel.isLoading) return
+    val currentHeaderCount by remember(currentAppType, enableSelectAll, appListViewModel) {
+        derivedStateOf {
+            val showSelectAll = currentAppType == AppsType.RESTRICTED ||
+                currentAppType == AppsType.UNINSTALLED ||
+                (enableSelectAll && appListViewModel.selectedFilter.badgeInfo == AppBadgeInfo.RECOMMENDED)
+            val hasSelected = appListViewModel.selectedAppsSorted.any(currentAppType::matches)
+            (if (showSelectAll) 1 else 0) + (if (hasSelected) 1 else 0)
+        }
+    }
+    val scrollerBottomPadding = if (isLandscapeLayout) {
+        navBarBottom + 14.dp
+    } else {
+        val imeBottom = if (portraitSearchActive) {
+            WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+        } else {
+            0.dp
+        }
+        maxOf(navBarBottom, imeBottom) + FLOATING_BOTTOM_NAV_CLEARANCE
+    }
+    if (maxHeight - topClearance - scrollerBottomPadding < 110.dp) return
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (scrollerBackdrop != null) Modifier.layerBackdrop(scrollerBackdrop) else Modifier),
+    ) {
+        AlphabetFastScroller(
+            apps = currentTabApps,
+            headerItemCount = currentHeaderCount,
+            gridState = gridState,
+            backdrop = activeBackdrop,
+            topPadding = topClearance,
+            bottomPadding = scrollerBottomPadding,
+            endPadding = inspectorClearance,
+            visible = true,
+            modifier = Modifier.align(Alignment.CenterEnd),
+        )
+    }
+}
 
 /** Renders [MainViewModel.dialog] (once, outside the pager) and the startup disclaimer. */
 @Composable
