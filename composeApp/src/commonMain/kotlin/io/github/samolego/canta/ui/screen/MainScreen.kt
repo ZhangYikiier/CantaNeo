@@ -474,41 +474,6 @@ fun MainScreen(
                 )
             }
 
-            // Right-edge alphabet fast-scroll rail placed outside layerBackdrop so the glass bubble refracts content cleanly.
-            val currentAppType = AppsType.entries[pagerState.currentPage]
-            val currentTabApps by remember(currentAppType, appListViewModel) {
-                derivedStateOf { appListViewModel.appList.filter(currentAppType::matches) }
-            }
-            val currentHeaderCount by remember(currentAppType, enableSelectAll, appListViewModel) {
-                derivedStateOf {
-                    val showSelectAll = currentAppType == AppsType.RESTRICTED ||
-                        currentAppType == AppsType.UNINSTALLED ||
-                        (enableSelectAll && appListViewModel.selectedFilter.badgeInfo == AppBadgeInfo.RECOMMENDED)
-                    val hasSelected = appListViewModel.selectedAppsSorted.any(currentAppType::matches)
-                    (if (showSelectAll) 1 else 0) + (if (hasSelected) 1 else 0)
-                }
-            }
-            val scrollerBottomPadding = if (isLandscapeLayout) {
-                navBarBottom + 14.dp
-            } else {
-                portraitDockBottomInset + FLOATING_BOTTOM_NAV_CLEARANCE
-            }
-            val scrollerAvailableHeight = maxHeight - topClearance - scrollerBottomPadding
-            AlphabetFastScroller(
-                apps = currentTabApps,
-                headerItemCount = currentHeaderCount,
-                gridState = gridStates[pagerState.currentPage],
-                backdrop = activeBackdrop,
-                topPadding = topClearance,
-                bottomPadding = scrollerBottomPadding,
-                endPadding = inspectorClearance,
-                visible = currentTabApps.isNotEmpty() &&
-                    !anyOverlayOpen &&
-                    !appListViewModel.isLoading &&
-                    scrollerAvailableHeight >= 110.dp,
-                modifier = Modifier.align(Alignment.CenterEnd),
-            )
-
             // Floating draggable Liquid Glass top bar.
             val anyTopMenuOpen = showFiltersMenu || showMoreOptionsMenu
             val operatingProgress by animateFloatAsState(
@@ -854,6 +819,41 @@ fun MainScreen(
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
+
+            // Right-edge alphabet fast-scroll rail placed above the action pill and nav chrome so the floating bubble is never occluded.
+            val currentAppType = AppsType.entries[pagerState.currentPage]
+            val currentTabApps by remember(currentAppType, appListViewModel) {
+                derivedStateOf { appListViewModel.appList.filter(currentAppType::matches) }
+            }
+            val currentHeaderCount by remember(currentAppType, enableSelectAll, appListViewModel) {
+                derivedStateOf {
+                    val showSelectAll = currentAppType == AppsType.RESTRICTED ||
+                        currentAppType == AppsType.UNINSTALLED ||
+                        (enableSelectAll && appListViewModel.selectedFilter.badgeInfo == AppBadgeInfo.RECOMMENDED)
+                    val hasSelected = appListViewModel.selectedAppsSorted.any(currentAppType::matches)
+                    (if (showSelectAll) 1 else 0) + (if (hasSelected) 1 else 0)
+                }
+            }
+            val scrollerBottomPadding = if (isLandscapeLayout) {
+                navBarBottom + 14.dp
+            } else {
+                portraitDockBottomInset + FLOATING_BOTTOM_NAV_CLEARANCE
+            }
+            val scrollerAvailableHeight = maxHeight - topClearance - scrollerBottomPadding
+            AlphabetFastScroller(
+                apps = currentTabApps,
+                headerItemCount = currentHeaderCount,
+                gridState = gridStates[pagerState.currentPage],
+                backdrop = activeBackdrop,
+                topPadding = topClearance,
+                bottomPadding = scrollerBottomPadding,
+                endPadding = inspectorClearance,
+                visible = currentTabApps.isNotEmpty() &&
+                    !anyOverlayOpen &&
+                    !appListViewModel.isLoading &&
+                    scrollerAvailableHeight >= 110.dp,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
 
             // Wide landscape Master-Detail Liquid Glass side inspector pane.
             val inspectorOpenProgress by animateFloatAsState(

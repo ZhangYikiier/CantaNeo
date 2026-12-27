@@ -162,6 +162,8 @@ fun AlphabetFastScroller(
     }
 
     val displaySection = draggedSection ?: visibleSection ?: 'A'
+    val isDisplaySectionPopulated = displaySection in sectionToFirstGridIndex
+    val emptyBubbleTextColor = if (isDark) MaterialTheme.colorScheme.onSurface else Color.Black
 
     BoxWithConstraints(
         modifier = modifier
@@ -307,19 +309,20 @@ fun AlphabetFastScroller(
                             text = displaySection.toString(),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
-                            color = accentColor,
+                            color = if (isDisplaySectionPopulated) accentColor else emptyBubbleTextColor,
                             maxLines = 1,
                         )
                     } else {
                         val containerColor = when {
-                            isExpressive -> MaterialTheme.colorScheme.primaryContainer
+                            isExpressive && isDisplaySectionPopulated -> MaterialTheme.colorScheme.primaryContainer
+                            isExpressive -> MaterialTheme.colorScheme.surfaceContainerHigh
                             isDark -> Color(0xEB262628).copy(alpha = 0.94f)
                             else -> Color(0xF5FFFFFF)
                         }
-                        val contentColor = if (isExpressive) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            accentColor
+                        val contentColor = when {
+                            !isDisplaySectionPopulated -> emptyBubbleTextColor
+                            isExpressive -> MaterialTheme.colorScheme.onPrimaryContainer
+                            else -> accentColor
                         }
                         val border = if (isExpressive) {
                             null
