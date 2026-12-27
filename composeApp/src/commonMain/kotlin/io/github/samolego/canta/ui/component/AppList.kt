@@ -146,7 +146,8 @@ fun AppList(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val allSelected by remember(appType, appListModel) {
         derivedStateOf {
-            appList.isNotEmpty() && appList.all { it.packageName in appListModel.selectedApps }
+            val currentApps = appListModel.appsFor(appType)
+            currentApps.isNotEmpty() && currentApps.all { it.packageName in appListModel.selectedApps }
         }
     }
 
