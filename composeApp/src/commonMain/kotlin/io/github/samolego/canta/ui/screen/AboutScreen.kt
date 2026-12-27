@@ -39,6 +39,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,6 +82,7 @@ import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
 import io.github.samolego.canta.ui.dialog.AboutDisclaimerDialog
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.theme.LocalReducedBlur
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -112,6 +114,7 @@ fun AboutScreen(
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scrollState = rememberScrollState()
+    val aboutScope = rememberCoroutineScope()
     val showTopBlur by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
     var showDisclaimerDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -350,6 +353,8 @@ fun AboutScreen(
                 },
                 backdrop = activeBackdrop,
                 maxContentWidth = if (isTwoColumn) 920.dp else Dp.Unspecified,
+                canScrollToTop = showTopBlur,
+                onScrollToTop = { aboutScope.launch { scrollState.animateScrollTo(0) } },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
 

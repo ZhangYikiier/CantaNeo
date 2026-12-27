@@ -11,6 +11,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,8 +56,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -116,6 +120,8 @@ fun CantaDialog(
     scrollable: Boolean = contentPadding > 0.dp,
     progressiveEdgeBlur: Boolean = scrollable,
     scrollState: ScrollState = rememberScrollState(),
+    canScrollToTop: Boolean = false,
+    onScrollToTop: (() -> Unit)? = null,
     buttons: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -174,7 +180,38 @@ fun CantaDialog(
     val shape = RoundedCornerShape(if (isExpressive) 32.dp else 28.dp)
     val direction = if (backEdge == 0) 1f else -1f
 
+    val haptic = LocalHapticFeedback.current
     val canScroll by remember(scrollState) { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
+    val canScrollBackward by remember(scrollState) { derivedStateOf { scrollable && scrollState.canScrollBackward } }
+    val effectiveCanScrollToTop = canScrollBackward || (onScrollToTop != null && canScrollToTop)
+    val triggerScrollToTop: () -> Unit = {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if (onScrollToTop != null) {
+            onScrollToTop()
+        } else {
+            backScope.launch { scrollState.animateScrollTo(0) }
+        }
+    }
+    val cardTapModifier = Modifier.pointerInput(effectiveCanScrollToTop, onScrollToTop) {
+        detectTapGestures(
+            onTap = {},
+            onDoubleTap = if (effectiveCanScrollToTop) {
+                { triggerScrollToTop() }
+            } else {
+                null
+            },
+        )
+    }
+    val headerDoubleTapModifier = if (effectiveCanScrollToTop) {
+        Modifier.pointerInput(onScrollToTop) {
+            detectTapGestures(
+                onTap = {},
+                onDoubleTap = { triggerScrollToTop() },
+            )
+        }
+    } else {
+        Modifier
+    }
 
     val cardBody: @Composable ColumnScope.() -> Unit = {
         if (title != null) {
@@ -183,6 +220,7 @@ fun CantaDialog(
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth().then(headerDoubleTapModifier),
             )
             Spacer(modifier = Modifier.height(14.dp))
         }
@@ -386,12 +424,21 @@ fun CantaDialog(
                                     .align(Alignment.TopStart)
                                     .fillMaxWidth()
                                     .onSizeChanged { titleHeightPx = it.height }
+                                    .then(headerDoubleTapModifier)
                                     .padding(
                                         start = innerHPadding,
                                         end = innerHPadding,
                                         top = innerVPadding,
                                         bottom = 14.dp,
                                     ),
+                            )
+                        } else if (showTopBlur) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .fillMaxWidth()
+                                    .height(28.dp)
+                                    .then(headerDoubleTapModifier),
                             )
                         }
                         if (buttons != null) {
@@ -443,11 +490,7 @@ fun CantaDialog(
                 Surface(
                     modifier = cardSizeModifier
                         .then(motionModifier)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
-                        ),
+                        .then(cardTapModifier),
                     shape = shape,
                     color = if (isExpressive) {
                         MaterialTheme.colorScheme.surfaceContainerHigh
@@ -487,11 +530,7 @@ fun CantaDialog(
                             layerTransform = glassLayerTransform,
                         )
                         .clip(shape)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
-                        ),
+                        .then(cardTapModifier),
                 ) {
                     cardInner(Modifier)
                 }
@@ -513,7 +552,7 @@ fun CantaDialog(
             ),
         ) {
             Surface(
-                modifier = motionModifier,
+                modifier = motionModifier.then(cardTapModifier),
                 shape = shape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(0.75.dp, borderColor),

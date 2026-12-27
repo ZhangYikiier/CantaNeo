@@ -838,6 +838,7 @@ fun TelemetryCleanerScreen(
                 },
                 backdrop = activeBackdrop,
                 maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
+                canScrollToTop = showTopBlur,
                 onScrollToTop = {
                     scope.launch {
                         scrollState.animateScrollTo(0)

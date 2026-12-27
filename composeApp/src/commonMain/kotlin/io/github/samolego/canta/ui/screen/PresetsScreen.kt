@@ -11,6 +11,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -81,6 +82,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -350,6 +352,7 @@ fun PresetsScreen(
                 onNavigateBack = { onNavigateBack(null) },
                 title = { Text(stringResource(Res.string.presets)) },
                 backdrop = activeBackdrop,
+                canScrollToTop = presets.isNotEmpty() && showTopBlur,
                 onScrollToTop = if (presets.isNotEmpty()) {
                     {
                         presetsScope.launch {
@@ -641,8 +644,18 @@ private fun ApplyPresetDiffDialog(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val appsByPackage = remember(allApps) { allApps.associateBy { it.packageName } }
     val diffListState = rememberLazyGridState()
+    val diffScope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
     val showDiffTopBlur by remember(diffListState) { derivedStateOf { diffListState.canScrollBackward } }
     val showDiffBottomBlur by remember(diffListState) { derivedStateOf { diffListState.canScrollForward } }
+    val scrollDiffToTop: () -> Unit = {
+        diffScope.launch {
+            if (diffListState.firstVisibleItemIndex > 12) {
+                diffListState.scrollToItem(12)
+            }
+            diffListState.animateScrollToItem(0)
+        }
+    }
     val selectedPackages = rememberSaveable(
         report.preset.uuid,
         saver = listSaver<SnapshotStateSet<String>, String>(
@@ -746,6 +759,8 @@ private fun ApplyPresetDiffDialog(
         onDismissRequest = onDismiss,
         widthFraction = WIDE_DIALOG_WIDTH,
         contentPadding = 0.dp,
+        canScrollToTop = showDiffTopBlur,
+        onScrollToTop = scrollDiffToTop,
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val useTwoColumns = maxWidth >= 500.dp
@@ -932,6 +947,21 @@ private fun ApplyPresetDiffDialog(
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .then(if (isReducedBlur) Modifier.background(edgeTint) else Modifier)
+                    .then(
+                        if (showDiffTopBlur) {
+                            Modifier.pointerInput(Unit) {
+                                detectTapGestures(
+                                    onTap = {},
+                                    onDoubleTap = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        scrollDiffToTop()
+                                    },
+                                )
+                            }
+                        } else {
+                            Modifier
+                        },
+                    )
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
@@ -1192,12 +1222,22 @@ private fun PresetOverviewDialog(
     )
 
     val itemCountForHeight = if (searchActive) sortedPackages.size.coerceAtLeast(3) else filteredPackages.size.coerceAtLeast(1)
+    val scrollOverviewToTop: () -> Unit = {
+        animationScope.launch {
+            if (overviewListState.firstVisibleItemIndex > 12) {
+                overviewListState.scrollToItem(12)
+            }
+            overviewListState.animateScrollToItem(0)
+        }
+    }
 
     CantaDialog(
         onDismissRequest = onDismiss,
         widthFraction = WIDE_DIALOG_WIDTH,
         dismissible = !searchActive && !showRemoveConfirm && selectedForRemoval.isEmpty(),
         contentPadding = 0.dp,
+        canScrollToTop = showOverviewTopBlur,
+        onScrollToTop = scrollOverviewToTop,
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val useTwoColumns = maxWidth >= 500.dp
@@ -1430,7 +1470,22 @@ private fun PresetOverviewDialog(
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(end = 12.dp)
-                                    .alpha(headerAlpha),
+                                    .alpha(headerAlpha)
+                                    .then(
+                                        if (showOverviewTopBlur) {
+                                            Modifier.pointerInput(Unit) {
+                                                detectTapGestures(
+                                                    onTap = {},
+                                                    onDoubleTap = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        scrollOverviewToTop()
+                                                    },
+                                                )
+                                            }
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
                             ) {
                                 Text(
                                     text = stringResource(Res.string.preset_overview_title),
@@ -1461,7 +1516,24 @@ private fun PresetOverviewDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.alpha(headerAlpha),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .alpha(headerAlpha)
+                                .then(
+                                    if (showOverviewTopBlur) {
+                                        Modifier.pointerInput(Unit) {
+                                            detectTapGestures(
+                                                onTap = {},
+                                                onDoubleTap = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    scrollOverviewToTop()
+                                                },
+                                            )
+                                        }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                         )
                     }
                 }

@@ -200,6 +200,7 @@ fun LogsScreen(
                 onNavigateBack = onNavigateBack,
                 title = { Text(stringResource(Res.string.logs)) },
                 backdrop = activeBackdrop,
+                canScrollToTop = logs.isNotEmpty() && showTopBlur,
                 onScrollToTop = if (logs.isNotEmpty()) {
                     {
                         logsScope.launch {

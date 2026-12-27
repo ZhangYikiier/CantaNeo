@@ -354,6 +354,7 @@ fun OpenSourceLicensesScreen(
                 },
                 backdrop = activeBackdrop,
                 maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
+                canScrollToTop = showTopBlur,
                 onScrollToTop = {
                     licensesScope.launch {
                         scrollState.animateScrollTo(0)

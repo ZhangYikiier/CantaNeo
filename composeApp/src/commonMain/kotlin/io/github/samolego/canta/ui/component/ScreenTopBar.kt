@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -67,23 +68,13 @@ fun ScreenTopBar(
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
     maxContentWidth: Dp = Dp.Unspecified,
+    canScrollToTop: Boolean = false,
     onScrollToTop: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val capsuleShape = CAPSULE_SHAPE
     val haptic = LocalHapticFeedback.current
-    val doubleTapModifier = if (onScrollToTop != null) {
-        Modifier.pointerInput(onScrollToTop) {
-            detectTapGestures(
-                onDoubleTap = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onScrollToTop()
-                },
-            )
-        }
-    } else {
-        Modifier
-    }
+    val enableDoubleTapScroll = onScrollToTop != null && canScrollToTop
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     if (isExpressive) {
         val interactionSource = remember { MutableInteractionSource() }
@@ -151,7 +142,20 @@ fun ScreenTopBar(
                         }
                     }
                     Spacer(modifier = Modifier.width(12.dp))
-                    Box(modifier = doubleTapModifier) {
+                    Box(
+                        modifier = if (enableDoubleTapScroll) {
+                            Modifier.pointerInput(onScrollToTop) {
+                                detectTapGestures(
+                                    onDoubleTap = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onScrollToTop?.invoke()
+                                    },
+                                )
+                            }
+                        } else {
+                            Modifier
+                        },
+                    ) {
                         ProvideTextStyle(
                             MaterialTheme.typography.titleLarge.copy(
                                 fontWeight = FontWeight.ExtraBold,
@@ -161,14 +165,6 @@ fun ScreenTopBar(
                             title()
                         }
                     }
-                }
-                if (onScrollToTop != null) {
-                    Spacer(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(44.dp)
-                            .then(doubleTapModifier),
-                    )
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -230,39 +226,83 @@ fun ScreenTopBar(
                     )
                     .clip(capsuleShape)
                     .then(pillHighlight.modifier)
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onNavigateBack,
-                    )
-                    .padding(start = 14.dp, end = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .then(
+                        if (!enableDoubleTapScroll) {
+                            Modifier
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = onNavigateBack,
+                                )
+                                .padding(start = 14.dp, end = 20.dp)
+                        } else {
+                            Modifier
+                        },
+                    ),
+                horizontalArrangement = if (enableDoubleTapScroll) Arrangement.Start else Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = CantaIcons.ArrowBack,
-                    contentDescription = stringResource(Res.string.back),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(22.dp),
-                )
-                ProvideTextStyle(
-                    MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
-                ) {
-                    title()
+                if (enableDoubleTapScroll) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                role = Role.Button,
+                                onClick = onNavigateBack,
+                            )
+                            .padding(start = 14.dp, end = 4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = CantaIcons.ArrowBack,
+                            contentDescription = stringResource(Res.string.back),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .pointerInput(onNavigateBack, onScrollToTop) {
+                                detectTapGestures(
+                                    onTap = { onNavigateBack() },
+                                    onDoubleTap = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onScrollToTop?.invoke()
+                                    },
+                                )
+                            }
+                            .padding(start = 4.dp, end = 20.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ProvideTextStyle(
+                            MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            ),
+                        ) {
+                            title()
+                        }
+                    }
+                } else {
+                    Icon(
+                        imageVector = CantaIcons.ArrowBack,
+                        contentDescription = stringResource(Res.string.back),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    ProvideTextStyle(
+                        MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    ) {
+                        title()
+                    }
                 }
-            }
-
-            if (onScrollToTop != null) {
-                Spacer(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .then(doubleTapModifier),
-                )
             }
 
             Row(

@@ -629,6 +629,7 @@ fun SettingsScreen(
                 title = { Text(stringResource(Res.string.settings)) },
                 backdrop = activeBackdrop,
                 maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
+                canScrollToTop = showTopBlur,
                 onScrollToTop = { settingsScope.launch { scrollState.animateScrollTo(0) } },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
