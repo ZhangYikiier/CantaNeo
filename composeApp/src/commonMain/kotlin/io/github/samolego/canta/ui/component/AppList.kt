@@ -3,10 +3,14 @@ package io.github.samolego.canta.ui.component
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +57,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
@@ -383,9 +388,37 @@ fun SelectAllOption(
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) (if (isExpressive) 0.972f else 0.985f) else 1f,
+        animationSpec = if (isExpressive) ExpressiveMotion.SpatialSpring else spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+        label = "selectAllPressScale",
+    )
+    val cardShape = if (isExpressive) {
+        val corner by animateDpAsState(
+            targetValue = if (pressed) 19.dp else 24.dp,
+            animationSpec = ExpressiveMotion.SpatialDpSpring,
+            label = "selectAllCorner",
+        )
+        RoundedCornerShape(corner)
+    } else {
+        RoundedCornerShape(18.dp)
+    }
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(if (isExpressive) 24.dp else 18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (scale != 1f) {
+                    Modifier.graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                } else {
+                    Modifier
+                },
+            ),
+        shape = cardShape,
         color = when {
             isExpressive && isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
             isDark -> MaterialTheme.colorScheme.surfaceContainer
@@ -400,8 +433,11 @@ fun SelectAllOption(
             checked = checked,
             onCheckedChange = onCheckedChange,
             label = stringResource(Res.string.select_all),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
             textStyle = MaterialTheme.typography.bodyLarge,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            shape = cardShape,
+            interactionSource = interactionSource,
+            showRipple = false,
         )
     }
 }

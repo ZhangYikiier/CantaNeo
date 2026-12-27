@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -135,6 +137,18 @@ fun CantaTopBar(
     val moreLabel = stringResource(Res.string.more_options)
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val useGlass = backdrop != null && !LocalReducedBlur.current
+    val isImeVisible = if (isLandscape) WindowInsets.ime.getBottom(LocalDensity.current) > 0 else false
+    var hadImeVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(isLandscape, inlineSearchFocused, isImeVisible) {
+        if (!isLandscape || !inlineSearchFocused) {
+            hadImeVisible = false
+        } else if (isImeVisible) {
+            hadImeVisible = true
+        } else if (hadImeVisible) {
+            hadImeVisible = false
+            focusManager.clearFocus()
+        }
+    }
 
     if (isExpressive) {
         ExpressiveTopBarContent(
@@ -154,7 +168,7 @@ fun CantaTopBar(
 
     if (isLandscape) {
         PlatformPredictiveBackHandler(
-            enabled = inlineSearchFocused || appListViewModel.searchQuery.isNotEmpty(),
+            enabled = appListViewModel.searchQuery.isNotEmpty(),
             onProgress = { progress, edge ->
                 searchBackJob?.cancel()
                 val clamped = progress.coerceIn(0f, 1f)
@@ -178,8 +192,8 @@ fun CantaTopBar(
             },
         )
 
-        LaunchedEffect(inlineSearchFocused, appListViewModel.searchQuery) {
-            if (!inlineSearchFocused && appListViewModel.searchQuery.isEmpty()) {
+        LaunchedEffect(appListViewModel.searchQuery) {
+            if (appListViewModel.searchQuery.isEmpty()) {
                 searchBackJob?.cancel()
                 searchBackProgress.snapTo(0f)
             }
@@ -326,7 +340,12 @@ fun CantaTopBar(
                         ),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                        keyboardActions = KeyboardActions(
+                            onSearch = {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                            },
+                        ),
                         decorationBox = { innerTextField ->
                             Box(
                                 modifier = Modifier.fillMaxWidth(),
@@ -489,7 +508,7 @@ private fun ExpressiveTopBarContent(
     var searchBackJob by remember { mutableStateOf<Job?>(null) }
 
     PlatformPredictiveBackHandler(
-        enabled = isLandscape && (inlineSearchFocused || appListViewModel.searchQuery.isNotEmpty()),
+        enabled = isLandscape && appListViewModel.searchQuery.isNotEmpty(),
         onProgress = { progress, _ ->
             searchBackJob?.cancel()
             val clamped = progress.coerceIn(0f, 1f)
@@ -619,7 +638,12 @@ private fun ExpressiveTopBarContent(
                             ),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                            keyboardActions = KeyboardActions(
+                                onSearch = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                },
+                            ),
                             decorationBox = { innerTextField ->
                                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                                     if (appListViewModel.searchQuery.isEmpty()) {

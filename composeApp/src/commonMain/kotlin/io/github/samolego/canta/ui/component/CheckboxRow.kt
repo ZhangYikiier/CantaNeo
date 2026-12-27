@@ -1,18 +1,25 @@
 package io.github.samolego.canta.ui.component
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -29,17 +36,25 @@ fun CheckboxRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
+    contentPadding: PaddingValues = PaddingValues(vertical = 4.dp),
+    shape: Shape = RoundedCornerShape(12.dp),
+    interactionSource: MutableInteractionSource? = null,
+    showRipple: Boolean = true,
 ) {
+    val resolvedInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .clip(shape)
             .toggleable(
                 value = checked,
                 enabled = enabled,
                 role = Role.Checkbox,
+                interactionSource = resolvedInteractionSource,
+                indication = if (showRipple) LocalIndication.current else null,
                 onValueChange = onCheckedChange,
             )
-            .padding(vertical = 4.dp),
+            .padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text = label, style = textStyle, modifier = Modifier.weight(1f))
