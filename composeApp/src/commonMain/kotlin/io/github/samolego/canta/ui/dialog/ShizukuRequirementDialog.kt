@@ -23,7 +23,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -61,8 +60,10 @@ import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
+import io.github.samolego.canta.ui.component.cantaDialogCardColor
 import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.ui.theme.Orange
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -141,11 +142,13 @@ internal fun ShizukuRequirementDialogContent(
             modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
             shape = RoundedCornerShape(if (isExpressive) 20.dp else 16.dp),
             color = if (isExpressive) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
-            } else if (isDark) {
-                Color(0xFF2C2C2E).copy(alpha = 0.74f)
+                if (LocalReducedBlur.current) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
+                }
             } else {
-                Color(0xFFF2F2F7).copy(alpha = 0.92f)
+                cantaDialogCardColor()
             },
             border = if (isExpressive) {
                 null

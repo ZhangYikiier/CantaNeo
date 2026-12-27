@@ -74,6 +74,32 @@ import kotlinx.coroutines.launch
 const val WIDE_DIALOG_WIDTH = 0.9f
 
 /**
+ * Shared container color for inner cards inside [CantaDialog]:
+ * - Material 3 Expressive: solid tonal container.
+ * - Power-save / reduced blur: 100% opaque neutral card (`#2C2C2E` / `#F5F5F7`).
+ * - Normal Liquid Glass: translucent frosted card in both Light and Dark modes.
+ */
+@Composable
+fun cantaDialogCardColor(available: Boolean = true): Color {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isReducedBlur = LocalReducedBlur.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return when {
+        isExpressive -> {
+            val base = if (isDark) {
+                MaterialTheme.colorScheme.surfaceContainerHighest
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLowest
+            }
+            if (available) base else base.copy(alpha = 0.55f)
+        }
+        isReducedBlur -> if (isDark) Color(0xFF2C2C2E) else Color(0xFFF5F5F7)
+        isDark -> Color(0xFF2C2C2E).copy(alpha = if (available) 0.72f else 0.42f)
+        else -> Color(0xFFF2F2F7).copy(alpha = if (available) 0.36f else 0.24f)
+    }
+}
+
+/**
  * Modern dialog scaffold shared across Canta.
  * When a screen provides [LocalLiquidBackdrop], renders as an in-window refractive
  * Liquid Glass card with crisp prism rim highlights, spring enter pop, and live
@@ -426,9 +452,9 @@ fun CantaDialog(
                     color = if (isExpressive) {
                         MaterialTheme.colorScheme.surfaceContainerHigh
                     } else if (isDark) {
-                        Color(0xF0262628)
+                        Color(0xFF262628)
                     } else {
-                        Color(0xF5FFFFFF)
+                        Color(0xFFFFFFFF)
                     },
                     border = BorderStroke(
                         if (isExpressive) 0.5.dp else 0.75.dp,

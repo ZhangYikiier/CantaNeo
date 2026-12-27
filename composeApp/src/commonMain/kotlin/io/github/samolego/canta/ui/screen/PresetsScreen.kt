@@ -164,6 +164,7 @@ import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
+import io.github.samolego.canta.ui.component.cantaDialogCardColor
 import io.github.samolego.canta.ui.component.fab.ExpandableFAB
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
@@ -783,10 +784,7 @@ private fun ApplyPresetDiffDialog(
                             color = when {
                                 isChecked && isExpressive -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.55f else 0.72f)
                                 isChecked -> MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.10f)
-                                isExpressive && isDark -> MaterialTheme.colorScheme.surfaceContainerHighest
-                                isExpressive -> MaterialTheme.colorScheme.surfaceContainerLowest
-                                isDark -> Color(0xFF2C2C2E).copy(alpha = 0.72f)
-                                else -> Color(0xFFF5F5F7).copy(alpha = 0.88f)
+                                else -> cantaDialogCardColor()
                             },
                             border = BorderStroke(
                                 width = if (isChecked) 1.dp else if (isExpressive) 0.5.dp else 0.75.dp,
@@ -1215,10 +1213,7 @@ private fun PresetOverviewDialog(
                                 color = when {
                                     isSelected && isExpressive -> MaterialTheme.colorScheme.errorContainer.copy(alpha = if (isDark) 0.55f else 0.72f)
                                     isSelected -> MaterialTheme.colorScheme.error.copy(alpha = if (isDark) 0.22f else 0.10f)
-                                    isExpressive && isDark -> MaterialTheme.colorScheme.surfaceContainerHighest
-                                    isExpressive -> MaterialTheme.colorScheme.surfaceContainerLowest
-                                    isDark -> Color(0xFF2C2C2E).copy(alpha = 0.72f)
-                                    else -> Color(0xFFF5F5F7).copy(alpha = 0.88f)
+                                    else -> cantaDialogCardColor()
                                 },
                                 border = BorderStroke(
                                     width = if (isSelected) 1.dp else if (isExpressive) 0.5.dp else 0.75.dp,

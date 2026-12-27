@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -65,6 +64,7 @@ import io.github.samolego.canta.ui.component.ExpressiveMotion
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
+import io.github.samolego.canta.ui.component.cantaDialogCardColor
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.theme.modeStyle
 import org.jetbrains.compose.resources.stringResource
@@ -245,14 +245,7 @@ private fun ActionOptionRow(
     } else {
         RoundedCornerShape(18.dp)
     }
-    val containerColor = if (isExpressive) {
-        val base = if (isDark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerLowest
-        if (available) base else base.copy(alpha = 0.55f)
-    } else if (isDark) {
-        Color(0xFF2C2C2E).copy(alpha = if (available) 0.72f else 0.42f)
-    } else {
-        Color(0xFFF5F5F7).copy(alpha = if (available) 0.88f else 0.52f)
-    }
+    val containerColor = cantaDialogCardColor(available = available)
     val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
         alpha = when {
             isExpressive && isDark -> 0.16f

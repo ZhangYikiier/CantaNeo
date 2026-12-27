@@ -153,9 +153,13 @@ fun AlphabetFastScroller(
         else -> Color(0xFF007AFF)
     }
     val populatedColor = if (isDark) Color.White else Color.Black
-    val emptyColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-        alpha = if (isDark) 0.36f else 0.34f,
-    )
+    val emptyColor = if (isExpressive) {
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(
+            alpha = if (isDark) 0.66f else 0.68f,
+        )
+    } else {
+        Color(0xFF8E8E93)
+    }
     val railPillColor = when {
         isExpressive -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f * railPillAlpha)
         isDark -> Color(0xFF2C2C2E).copy(alpha = 0.56f * railPillAlpha)

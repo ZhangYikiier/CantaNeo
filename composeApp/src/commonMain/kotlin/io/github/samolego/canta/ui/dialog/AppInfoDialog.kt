@@ -512,9 +512,9 @@ fun AppInspectorPane(
             color = if (isExpressive) {
                 if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
             } else if (isDark) {
-                Color(0xF0262628)
+                Color(0xFF262628)
             } else {
-                Color(0xF5FFFFFF)
+                Color(0xFFFFFFFF)
             },
             border = BorderStroke(
                 0.75.dp,
