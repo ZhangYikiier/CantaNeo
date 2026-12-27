@@ -59,6 +59,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
@@ -104,6 +105,7 @@ import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
+import kotlin.math.tanh
 
 /**
  * Dual-style icon badge:
@@ -608,7 +610,8 @@ private const val DISABLED_ALPHA = 0.4f
 
 /**
  * Compact dual-style inline action pill shown in a settings row header (e.g. Restore URL).
- * Adapts smoothly to Material 3 Expressive, Liquid Glass, Light/Dark, Power Save, and landscape.
+ * Adapts smoothly to Material 3 Expressive, Liquid Glass (with 2D elastic press-and-drag
+ * displacement and localized specular sheen), Light/Dark, Power Save, and landscape.
  */
 @Composable
 fun SettingInlineActionButton(
@@ -624,76 +627,123 @@ fun SettingInlineActionButton(
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed) (if (isExpressive) 0.95f else 0.94f) else 1f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-        label = "settingInlineActionScale",
-    )
-    val expressiveCorner by animateDpAsState(
-        targetValue = if (pressed) 10.dp else 16.dp,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
-        label = "settingInlineActionCorner",
-    )
-    val shape = if (isExpressive) RoundedCornerShape(expressiveCorner) else CAPSULE_SHAPE
-    val containerColor = if (isExpressive) {
-        MaterialTheme.colorScheme.secondaryContainer
-    } else {
-        MaterialTheme.colorScheme.primary.copy(
-            alpha = when {
-                isReducedBlur && isDark -> 0.20f
-                isReducedBlur -> 0.12f
-                isDark -> 0.18f
-                else -> 0.10f
+
+    if (isExpressive) {
+        val pressScale by animateFloatAsState(
+            targetValue = if (pressed) 0.95f else 1f,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+            label = "settingInlineActionScale",
+        )
+        val expressiveCorner by animateDpAsState(
+            targetValue = if (pressed) 10.dp else 16.dp,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+            label = "settingInlineActionCorner",
+        )
+        Surface(
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
             },
-        )
-    }
-    val contentColor = if (isExpressive) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.primary
-    }
-    val border = if (isExpressive) {
-        null
-    } else {
-        BorderStroke(
-            width = 0.75.dp,
-            color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.34f else 0.22f),
-        )
+            modifier = modifier.graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            },
+            shape = RoundedCornerShape(expressiveCorner),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            interactionSource = interactionSource,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = if (compact) 10.dp else 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+        return
     }
 
-    Surface(
-        onClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onClick()
+    val containerColor = MaterialTheme.colorScheme.primary.copy(
+        alpha = when {
+            isReducedBlur && isDark -> 0.20f
+            isReducedBlur -> 0.12f
+            isDark -> 0.18f
+            else -> 0.10f
         },
-        modifier = modifier.graphicsLayer {
-            scaleX = pressScale
-            scaleY = pressScale
-        },
-        shape = shape,
-        color = containerColor,
-        contentColor = contentColor,
-        border = border,
-        interactionSource = interactionSource,
+    )
+    val contentColor = MaterialTheme.colorScheme.primary
+    val borderColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.34f else 0.22f)
+    val animationScope = rememberCoroutineScope()
+    val interactiveHighlight = remember(animationScope) {
+        LiquidInteractiveHighlight(animationScope = animationScope)
+    }
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        label = "settingInlineActionPressScale",
+    )
+    val buttonTransform: GraphicsLayerScope.() -> Unit = {
+        val p = interactiveHighlight.pressProgress
+        val offset = interactiveHighlight.offset
+        val maxOffset = 10.dp.toPx().coerceAtLeast(1f)
+        val dragX = maxOffset * tanh(0.10f * offset.x / maxOffset)
+        val dragY = maxOffset * tanh(0.10f * offset.y / maxOffset)
+        val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+        val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+
+        scaleX = pressScale + 0.025f * p + 0.018f * normX - 0.006f * normY
+        scaleY = pressScale + 0.025f * p + 0.018f * normY - 0.006f * normX
+        translationX = dragX
+        translationY = dragY
+    }
+
+    Row(
+        modifier = modifier
+            .then(interactiveHighlight.gestureModifier)
+            .graphicsLayer(buttonTransform)
+            .background(containerColor, CAPSULE_SHAPE)
+            .border(0.75.dp, borderColor, CAPSULE_SHAPE)
+            .clip(CAPSULE_SHAPE)
+            .then(if (!isReducedBlur) interactiveHighlight.modifier else Modifier)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+            )
+            .padding(horizontal = if (compact) 10.dp else 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = if (compact) 10.dp else 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(15.dp),
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(15.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = contentColor,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
