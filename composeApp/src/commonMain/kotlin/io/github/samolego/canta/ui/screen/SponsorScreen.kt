@@ -156,7 +156,6 @@ fun SponsorScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(pageBg)
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
                 val canScroll by remember(scrollState) { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }

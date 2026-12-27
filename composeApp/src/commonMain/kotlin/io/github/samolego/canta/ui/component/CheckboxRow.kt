@@ -1,7 +1,11 @@
 package io.github.samolego.canta.ui.component
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,11 +19,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -36,15 +42,32 @@ fun CheckboxRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
-    contentPadding: PaddingValues = PaddingValues(vertical = 4.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
     shape: Shape = RoundedCornerShape(12.dp),
     interactionSource: MutableInteractionSource? = null,
-    showRipple: Boolean = true,
+    showRipple: Boolean = false,
 ) {
+    val ownsInteractionSource = interactionSource == null
     val resolvedInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
+    val pressed by resolvedInteractionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (ownsInteractionSource && pressed && enabled) 0.985f else 1f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+        label = "checkboxRowPressScale",
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .then(
+                if (scale != 1f) {
+                    Modifier.graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                } else {
+                    Modifier
+                },
+            )
             .clip(shape)
             .toggleable(
                 value = checked,

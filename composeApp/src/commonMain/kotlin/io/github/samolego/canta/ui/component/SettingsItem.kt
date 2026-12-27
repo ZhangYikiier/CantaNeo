@@ -56,8 +56,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -608,6 +610,8 @@ fun SettingsTextItem(
 ) {
     var value by remember(storedValue) { mutableStateOf(storedValue) }
     val commit = { if (value != storedValue) onCommit(value.trim()) }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
 
     val rowContent: @Composable () -> Unit = {
@@ -644,7 +648,13 @@ fun SettingsTextItem(
                     modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) commit() },
                     shape = RoundedCornerShape(if (isExpressive) 16.dp else 12.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { commit() }),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            commit()
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                        },
+                    ),
                     singleLine = true,
                 )
             }

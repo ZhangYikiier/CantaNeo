@@ -2,7 +2,7 @@ package io.github.samolego.canta.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayInputStream
+import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
@@ -26,11 +26,16 @@ class FileAppStorage(
 
     override fun read(): ByteArray? {
         if (!file.exists()) return null
-        val raw = file.readBytes()
-        return if (raw.size >= 2 && raw[0] == GZIP_MAGIC_0 && raw[1] == GZIP_MAGIC_1) {
-            GZIPInputStream(ByteArrayInputStream(raw)).use { it.readBytes() }
-        } else {
-            raw
+        BufferedInputStream(file.inputStream()).use { buffered ->
+            buffered.mark(2)
+            val b0 = buffered.read()
+            val b1 = buffered.read()
+            buffered.reset()
+            return if (b0 == GZIP_MAGIC_0_INT && b1 == GZIP_MAGIC_1_INT) {
+                GZIPInputStream(buffered).use { it.readBytes() }
+            } else {
+                buffered.readBytes()
+            }
         }
     }
 
@@ -65,7 +70,7 @@ class FileAppStorage(
     }
 
     private companion object {
-        const val GZIP_MAGIC_0: Byte = 0x1F.toByte()
-        const val GZIP_MAGIC_1: Byte = 0x8B.toByte()
+        const val GZIP_MAGIC_0_INT = 0x1F
+        const val GZIP_MAGIC_1_INT = 0x8B
     }
 }

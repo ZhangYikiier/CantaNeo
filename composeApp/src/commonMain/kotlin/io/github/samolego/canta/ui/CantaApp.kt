@@ -542,13 +542,12 @@ private fun CantaNavigation(
                             } else {
                                 appliedPreset?.let { preset ->
                                     val currentAppsType = AppsType.entries[pagerState.currentPage]
-                                    val byPackage = appListViewModel.apps.associateBy { it.packageName }
                                     appListViewModel.selectedApps.clear()
-                                    appListViewModel.selectedApps.addAll(
-                                        preset.apps.filter { pkg ->
-                                            byPackage[pkg]?.let { currentAppsType.matches(it) } == true
+                                    for (app in appListViewModel.apps) {
+                                        if (app.packageName in preset.apps && currentAppsType.matches(app)) {
+                                            appListViewModel.selectedApps.add(app.packageName)
                                         }
-                                    )
+                                    }
                                 }
                             }
                             navController.navigateUp()

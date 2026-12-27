@@ -19,8 +19,12 @@ class CantaApplication : Application(), ViewModelStoreOwner {
 
     override fun onCreate() {
         super.onCreate()
-        // Force-initialize dependencies (settings/presets load) eagerly.
+        // Force-initialize dependencies (settings load) eagerly, and warm presets off the main thread.
         dependencies.handler
+        Thread({ runCatching { dependencies.presetStore } }, "canta-preset-warmup").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     @Suppress("DEPRECATION")

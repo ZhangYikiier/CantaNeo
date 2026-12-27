@@ -261,7 +261,7 @@ fun TelemetryCleanerScreen(
                 .associateBy { it.packageName }
         }
     }
-    val inspectedApp by remember(appsByPackage) {
+    val inspectedApp by remember(appListViewModel) {
         derivedStateOf { inspectedPackageName?.let { appsByPackage[it] } }
     }
 
@@ -463,7 +463,6 @@ fun TelemetryCleanerScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(pageBg)
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
 

@@ -185,7 +185,6 @@ fun OpenSourceLicensesScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(pageBg)
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
 

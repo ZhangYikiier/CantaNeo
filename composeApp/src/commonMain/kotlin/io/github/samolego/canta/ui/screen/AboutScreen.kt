@@ -121,7 +121,6 @@ fun AboutScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(pageBg)
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
                 val groupHPad = if (isTwoColumn) 0.dp else 16.dp

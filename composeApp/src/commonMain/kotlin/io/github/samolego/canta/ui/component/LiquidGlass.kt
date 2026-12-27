@@ -168,11 +168,14 @@ fun Modifier.liquidGlassSurface(
     layerScale: Float = 1f,
     layerTransform: (GraphicsLayerScope.() -> Unit)? = null,
 ): Modifier {
-    if (backdrop == null || LocalReducedBlur.current) {
+    val reducedBlur = LocalReducedBlur.current
+    if (backdrop == null || reducedBlur) {
         val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
         val clampedAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
         val fallbackFill = if (tint.isSpecified) {
-            tint.copy(alpha = (tint.alpha * 1.15f).coerceAtMost(0.95f) * clampedAlpha)
+            tint.copy(alpha = (if (reducedBlur) 1f else (tint.alpha * 1.15f).coerceAtMost(0.95f)) * clampedAlpha)
+        } else if (reducedBlur) {
+            (if (isDark) Color(0xFF262628) else Color(0xFFFFFFFF)).copy(alpha = clampedAlpha)
         } else if (isDark) {
             Color(0xEB262628).copy(alpha = 0.92f * clampedAlpha)
         } else {

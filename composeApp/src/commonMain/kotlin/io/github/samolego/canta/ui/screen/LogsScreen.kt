@@ -137,7 +137,6 @@ fun LogsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(pageBg)
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
                 if (logs.isEmpty()) {

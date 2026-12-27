@@ -47,7 +47,7 @@
   - 应用预设时自动对比当前设备状态，列出全部差异项与通道提示，确认后一键同步执行。
 - **遥测组件与整机隐藏包探测（设置 → 遥测组件）**：
   - 设置页提供独立「遥测组件」分组，内置参考 [Eynnzerr/TelemetryCleaner](https://github.com/Eynnzerr/TelemetryCleaner)（MIT）的 **9 大厂商家族共 19 个运营商注册与遥测组件**（跨厂商、OPPO / 一加 / realme、小米 / Redmi / POCO、vivo / iQOO、华为、荣耀、魅族 / Flyme、摩托罗拉 / 联想、努比亚 / 红魔），自动识别当前设备品牌并优先匹配对应分组。
-  - **突破常规列表屏蔽**：在 Root / Shizuku 通道下通过单次高速 `dumpsys package p` 流式探测（带 15 秒硬超时断管保护），可检出被厂商隐藏的遥测组件（如 ColorOS 的 `com.coloros.regservice`）以及整机不在常规列表中的隐藏系统应用，自动过滤无效残留空壳记录，并兼容隐藏系统包的卸载 / 停用 / 重装 / 状态回读与一键解冻。
+  - **突破常规列表屏蔽**：在 Root / Shizuku 通道下通过单次高速 `dumpsys package p` 流式探测（带异步看门狗 15 秒硬超时断管保护），可检出被厂商隐藏的遥测组件（如 ColorOS 的 `com.coloros.regservice`）以及整机不在常规列表中的隐藏系统应用，自动过滤无效残留空壳记录，并兼容隐藏系统包的卸载 / 停用 / 重装 / 状态回读与一键解冻。
   - 清理遥测组件**不受「允许选择“危险勿删”项」开关限制**；受系统保护的组件（如 `com.oplus.olc`、`com.vivo.devicereg`）支持提示尝试 **Dhizuku、Root 或隐藏/停用**；概览卡片底部统一提供等宽双风格「全选运行中 / 清空勾选」按钮，竖屏支持双风格下拉刷新与右下角悬浮「操作 / 重装」胶囊（与主界面样式、配色与图标统一），横屏右上角提供与返回键等高的「操作 / 重装」胶囊及点击整圈旋转刷新按钮；多选状态下支持预测性返回手势实时缩放悬浮胶囊并清空勾选；操作未完成弹窗支持一键「查看日志」。
 - **关于 / 免责声明 / 开源声明 / 支持赞助**：
   - 设置页「关于」入口展示应用图标、名称与版本信息，并提供「项目地址」「免责声明」（与首次启动弹窗统一五大结构化板块与底部醒目红色确认提示，启动弹窗需滑到底部触发轻震动并完成 5 秒倒计时后方可点击「继续」）「开源声明」（LGPL-3.0 协议与第三方开源致谢）及「支持赞助」（微信 / 支付宝切换、二维码长按保存到相册），完整适配双界面风格与横屏等高双栏布局。
@@ -91,9 +91,9 @@
 > 后台切入并触发内存修剪后，实测常驻 `Java Heap` 约 **2.1 MB**、`Native Heap` 约 **33.8 MB**、`Graphics` **0 MB**、总 `PSS` 约 **83.3 MB**。
 
 - **图标与内存**：可见项按需懒加载 + `128px` 分辨率封顶 + 100 张真 LRU 缓存（命中自动刷新访问顺序），分级内存修剪（`UI_HIDDEN` 保留最近 24 张图标避免切回闪烁，`BACKGROUND` 清零图标并同步清理拼音排序缓存）；风险徽章加载完成后自动裁剪未命中本机的 UAD 全量条目；应用列表与风险徽章后台预热排序/搜索键后合并单次快照写入，降低重组与 GC 压力。
-- **扫描与存储**：Root / Shizuku 扫描合并为单次 `dumpsys package p` 流式读取；UAD 标注列表改用精简 DTO 单趟反序列化与直接序列化落盘（自动剔除空条目，彻底跳过完整 JSON DOM 树以压低解析与缓存期堆峰值），缓存启用透明 GZIP 压缩（兼容旧明文）与原子写入降级兜底；`ProtoBlobStore` 在设置或预设无实际变更时跳过编码与磁盘写入；预设导入复用已扫描清单（含厂商隐藏包）并在必要时批量探测。
+- **扫描与存储**：Root / Shizuku 扫描合并为单次 `dumpsys package p` 流式读取（均配备异步看门狗硬超时断管保护）；UAD 标注列表改用精简 DTO 单趟反序列化与直接序列化落盘（自动剔除空条目，彻底跳过完整 JSON DOM 树以压低解析与缓存期堆峰值），缓存启用透明 GZIP 流式解压与压缩（兼容旧明文、无整块压缩数组峰值分配）与原子写入降级兜底；启动后后台线程预热 `PresetStore` 避免首次进入预设页主线程读盘；`ProtoBlobStore` 在设置或预设无实际变更时跳过编码与磁盘写入；预设导入复用已扫描清单（含厂商隐藏包）并在必要时批量探测。
 - **网络栈与瘦身**：Android / Desktop 改用标准库 `HttpURLConnection`（支持 gzip 与超时）；移除重型 `materialIconsExtended` 替换为按需内联官方矢量图标；仅保留单一权威简体中文资源文件 `values/strings.xml` 并清理冗余未引用词条；`localeFilters` 仅保留 `zh-rCN` 并启用 `abiFilters`，启动图标转为无损 WebP，排除冗余元数据与 `kotlin_builtins`，并在 Release 包裁剪第三方 `Log.v/d` 调用。
-- **渲染、功耗与保活**：基于 `drawWithCache` 缓存渐近模糊边缘淡出画刷并缓存 `LiquidInteractiveHighlight` 的 `ShaderBrush`（零每帧分配）；短预设弹窗、大横屏短详情栏与短对话框按需跳过离屏 `layerBackdrop` 录制；索引栏 `scrollerBackdrop` 仅在菜单/弹窗打开及其退场动画窗口内按需录制；将 `WindowInsets.ime` 读取下沉至搜索相关的局部组件，消除键盘动画期间主界面整树逐帧重组；`AppList` 与 `AlphabetFastScroller` 共享按标签缓存的 `derivedStateOf` 列表消除重复过滤；液态玻璃开关轨道、顶栏胶囊与导航栏玻璃球在静止态跳过离屏层录制与冗余折射；应用退到后台自动解绑 Dhizuku 跨进程 `UserService`；核心设置与预设流改用零常驻协程的 `StateFlow` 映射/组合（`mapState` / `combineState`）；系统开启省电模式（Battery Saver）时自动降级关闭全部实时模糊、渐近模糊、边缘淡出离屏合成、按压跟手聚光着色器与折射着色器，同时保留弹簧动效、顶栏/底栏拖动跟手蓝色着色与 100% 不透明弹窗卡片；省电状态检测短路跳过多余 `Settings.Global` IPC；权限快照刷新在内部统一 `1s` 节流（手动切换强制刷新），避免回前台双触发 Binder / `su` 探测；核心 ViewModel 提升至进程级 `ViewModelStore`，配合 `singleTop`（规范覆写 `onNewIntent`）、`alwaysRetainTaskState` 与全量 `rememberSaveable` 状态持久化（含搜索词、筛选、仅系统、已勾选列表、详情包名、日志/预设/遥测展开项），确保热重启与极端杀进程重建后均能完整恢复现场。
+- **渲染、功耗与保活**：基于 `drawWithCache` 缓存渐近模糊边缘淡出画刷并缓存 `LiquidInteractiveHighlight` 的 `ShaderBrush`（零每帧分配）；移除 7 个二级页内层多余的全屏背景填充降低 GPU Overdraw；短预设弹窗、大横屏短详情栏与短对话框按需跳过离屏 `layerBackdrop` 录制；索引栏 `scrollerBackdrop` 仅在菜单/弹窗打开及其退场动画窗口内按需录制；将 `WindowInsets.ime` 读取下沉至搜索相关的局部组件，消除键盘动画期间主界面整树逐帧重组，并在搜索框及自定义 URL 输入框收起键盘 / 点击完成时自动清除焦点；`AppList` 与 `AlphabetFastScroller` 共享按标签缓存的 `derivedStateOf` 列表消除重复过滤；液态玻璃开关轨道、顶栏胶囊与导航栏玻璃球在静止态跳过离屏层录制与冗余折射；应用退到后台自动解绑 Dhizuku 跨进程 `UserService`；核心设置与预设流改用零常驻协程的 `StateFlow` 映射/组合（`mapState` / `combineState`）；系统开启省电模式（Battery Saver）时自动降级关闭全部实时模糊、渐近模糊、边缘淡出离屏合成、按压跟手聚光着色器与折射着色器，同时保留弹簧动效、顶栏/底栏拖动跟手蓝色着色与 100% 不透明回退底色及弹窗卡片；省电状态检测短路跳过多余 `Settings.Global` IPC；权限快照刷新在内部统一 `1s` 节流（手动切换强制刷新），避免回前台双触发 Binder / `su` 探测；核心 ViewModel 提升至进程级 `ViewModelStore`，配合 `singleTop`（规范覆写 `onNewIntent`）、`alwaysRetainTaskState` 与全量 `rememberSaveable` 状态持久化（含搜索词、筛选、仅系统、已勾选列表、详情包名、日志/预设/遥测展开项与预设概览待移除多选项），确保热重启与极端杀进程重建后均能完整恢复现场。
 
 ## 使用指南
 

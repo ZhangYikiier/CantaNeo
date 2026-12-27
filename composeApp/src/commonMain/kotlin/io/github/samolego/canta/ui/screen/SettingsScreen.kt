@@ -219,7 +219,6 @@ fun SettingsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(pageBg)
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
                 val hasPrivilegeGroup = supportsRoot || supportsShizuku || supportsDhizuku || deviceUsers.size > 1

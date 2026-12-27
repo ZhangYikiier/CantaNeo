@@ -14,6 +14,7 @@ import io.github.samolego.canta.util.LogUtils
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Root (`su`) privilege backend supporting Magisk, KernelSU, and APatch.
@@ -172,78 +173,90 @@ object RootShell {
     fun exec(command: String, timeoutSeconds: Long = 20L): Pair<Int, String> =
         execWithBinary(resolveSuExecutable(), command, timeoutSeconds)
 
+    private inline fun <T> withStreamingProcess(
+        command: String,
+        timeoutSeconds: Long,
+        defaultValue: T,
+        errorLabel: String,
+        crossinline parse: (Sequence<String>) -> T,
+    ): T {
+        return try {
+            val process = ProcessBuilder(resolveSuExecutable(), "-c", command)
+                .redirectErrorStream(true)
+                .start()
+            val finished = AtomicBoolean(false)
+            val watchdog = Thread({
+                try {
+                    Thread.sleep(timeoutSeconds * 1_000L)
+                    if (!finished.get()) {
+                        process.destroyForcibly()
+                        runCatching { process.inputStream.close() }
+                    }
+                } catch (_: InterruptedException) {
+                }
+            }, "canta-root-watchdog").apply {
+                isDaemon = true
+                start()
+            }
+            try {
+                val result = process.inputStream.bufferedReader(Charsets.UTF_8).useLines(parse)
+                if (!process.waitFor(2L, TimeUnit.SECONDS)) {
+                    process.destroyForcibly()
+                }
+                result
+            } finally {
+                finished.set(true)
+                watchdog.interrupt()
+            }
+        } catch (e: Exception) {
+            LogUtils.w(TAG, "$errorLabel：${e.message}")
+            defaultValue
+        }
+    }
+
     fun queryPackageRecords(filterPackages: Set<String>): Map<String, RootDumpsysParser.DumpsysPackageRecord> {
         if (filterPackages.isEmpty()) return emptyMap()
-        return try {
-            val process = ProcessBuilder(resolveSuExecutable(), "-c", "dumpsys package p")
-                .redirectErrorStream(true)
-                .start()
-            val result = process.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
-                RootDumpsysParser.parsePackageRecords(lines, currentUserId, filterPackages)
-            }
-            if (!process.waitFor(15L, TimeUnit.SECONDS)) {
-                process.destroyForcibly()
-            }
-            result
-        } catch (e: Exception) {
-            LogUtils.w(TAG, "Root 查询隐藏包记录失败：${e.message}")
-            emptyMap()
+        return withStreamingProcess(
+            command = "dumpsys package p",
+            timeoutSeconds = 15L,
+            defaultValue = emptyMap(),
+            errorLabel = "Root 查询隐藏包记录失败",
+        ) { lines ->
+            RootDumpsysParser.parsePackageRecords(lines, currentUserId, filterPackages)
         }
     }
 
-    fun queryAllStatesAndExtraRecords(knownPackages: Set<String>): RootDumpsysParser.DumpsysScanResult {
-        return try {
-            val process = ProcessBuilder(resolveSuExecutable(), "-c", "dumpsys package p")
-                .redirectErrorStream(true)
-                .start()
-            val result = process.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
-                RootDumpsysParser.parseAllStatesAndExtraRecords(lines, currentUserId, knownPackages)
-            }
-            if (!process.waitFor(15L, TimeUnit.SECONDS)) {
-                process.destroyForcibly()
-            }
-            result
-        } catch (e: Exception) {
-            LogUtils.w(TAG, "Root 全量扫描受控与隐藏包状态失败：${e.message}")
-            RootDumpsysParser.DumpsysScanResult(emptySet(), emptySet(), emptyMap())
+    fun queryAllStatesAndExtraRecords(knownPackages: Set<String>): RootDumpsysParser.DumpsysScanResult =
+        withStreamingProcess(
+            command = "dumpsys package p",
+            timeoutSeconds = 15L,
+            defaultValue = RootDumpsysParser.DumpsysScanResult(emptySet(), emptySet(), emptyMap()),
+            errorLabel = "Root 全量扫描受控与隐藏包状态失败",
+        ) { lines ->
+            RootDumpsysParser.parseAllStatesAndExtraRecords(lines, currentUserId, knownPackages)
         }
-    }
 
-    fun queryAllRestrictedStates(): Pair<Set<String>, Set<String>> {
-        return try {
-            val process = ProcessBuilder(resolveSuExecutable(), "-c", "dumpsys package p")
-                .redirectErrorStream(true)
-                .start()
-            val result = process.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
-                RootDumpsysParser.parseRestrictedStates(lines, currentUserId)
-            }
-            if (!process.waitFor(15L, TimeUnit.SECONDS)) {
-                process.destroyForcibly()
-            }
-            result
-        } catch (e: Exception) {
-            LogUtils.w(TAG, "Root 查询受控状态失败：${e.message}")
-            emptySet<String>() to emptySet()
+    fun queryAllRestrictedStates(): Pair<Set<String>, Set<String>> =
+        withStreamingProcess(
+            command = "dumpsys package p",
+            timeoutSeconds = 15L,
+            defaultValue = emptySet<String>() to emptySet(),
+            errorLabel = "Root 查询受控状态失败",
+        ) { lines ->
+            RootDumpsysParser.parseRestrictedStates(lines, currentUserId)
         }
-    }
 
     fun queryPackageRestrictedStates(packageName: String): Pair<Boolean, Boolean> {
         if (!RootDumpsysParser.isValidPackageName(packageName)) return false to false
-        return try {
-            val process = ProcessBuilder(resolveSuExecutable(), "-c", "dumpsys package $packageName")
-                .redirectErrorStream(true)
-                .start()
-            val (hidden, suspended) = process.inputStream.bufferedReader().useLines { lines ->
-                RootDumpsysParser.parseRestrictedStates(lines, currentUserId)
-            }
-            if (!process.waitFor(8L, TimeUnit.SECONDS)) {
-                process.destroyForcibly()
-            }
-            (packageName in hidden) to (packageName in suspended)
-        } catch (e: Exception) {
-            LogUtils.w(TAG, "Root 查询「$packageName」状态失败：${e.message}")
-            false to false
+        val (hidden, suspended) = withStreamingProcess(
+            command = "dumpsys package $packageName",
+            timeoutSeconds = 8L,
+            defaultValue = emptySet<String>() to emptySet(),
+            errorLabel = "Root 查询「$packageName」状态失败",
+        ) { lines ->
+            RootDumpsysParser.parseRestrictedStates(lines, currentUserId)
         }
+        return (packageName in hidden) to (packageName in suspended)
     }
 
     private fun invalidPackageResult(packageName: String): OperationResult = OperationResult(

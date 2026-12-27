@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -42,6 +43,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -59,8 +61,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateSet
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +83,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -281,7 +287,6 @@ fun PresetsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(pageBg)
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
                 if (presets.isEmpty()) {
@@ -1006,20 +1011,46 @@ private fun PresetOverviewDialog(
     var searchBackJob by remember { mutableStateOf<Job?>(null) }
     var searchBackEdge by remember { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable(preset.uuid) { mutableStateOf("") }
-    val selectedForRemoval = remember(preset.uuid) { mutableStateSetOf<String>() }
+    val selectedForRemoval = rememberSaveable(
+        preset.uuid,
+        saver = listSaver<SnapshotStateSet<String>, String>(
+            save = { it.toList() },
+            restore = { mutableStateSetOf<String>().apply { addAll(it) } },
+        ),
+    ) { mutableStateSetOf() }
     var lastRemoveCount by remember { mutableIntStateOf(0) }
     var showRemoveConfirm by remember { mutableStateOf(false) }
 
     val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val animationScope = rememberCoroutineScope()
 
-    val modeLabels = mapOf(
-        PresetAppAction.UNINSTALL to stringResource(Res.string.preset_mode_uninstall),
-        PresetAppAction.HIDE to stringResource(Res.string.preset_mode_hide),
-        PresetAppAction.DISABLE to stringResource(Res.string.preset_mode_disable),
-        PresetAppAction.SUSPEND to stringResource(Res.string.preset_mode_suspend),
-    )
+    val isImeVisible = if (searchActive) WindowInsets.ime.getBottom(LocalDensity.current) > 0 else false
+    var hadImeVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(searchActive, isImeVisible) {
+        if (!searchActive) {
+            hadImeVisible = false
+        } else if (isImeVisible) {
+            hadImeVisible = true
+        } else if (hadImeVisible) {
+            hadImeVisible = false
+            focusManager.clearFocus()
+        }
+    }
+
+    val modeUninstallLabel = stringResource(Res.string.preset_mode_uninstall)
+    val modeHideLabel = stringResource(Res.string.preset_mode_hide)
+    val modeDisableLabel = stringResource(Res.string.preset_mode_disable)
+    val modeSuspendLabel = stringResource(Res.string.preset_mode_suspend)
+    val modeLabels = remember(modeUninstallLabel, modeHideLabel, modeDisableLabel, modeSuspendLabel) {
+        mapOf(
+            PresetAppAction.UNINSTALL to modeUninstallLabel,
+            PresetAppAction.HIDE to modeHideLabel,
+            PresetAppAction.DISABLE to modeDisableLabel,
+            PresetAppAction.SUSPEND to modeSuspendLabel,
+        )
+    }
 
     LaunchedEffect(preset.apps) {
         selectedForRemoval.retainAll(preset.apps)
@@ -1045,6 +1076,7 @@ private fun PresetOverviewDialog(
             }
         },
         onBack = {
+            focusManager.clearFocus()
             keyboardController?.hide()
             searchActive = false
             searchQuery = ""
@@ -1472,6 +1504,7 @@ private fun PresetOverviewDialog(
                             onClick = {
                                 searchBackJob?.cancel()
                                 animationScope.launch { searchBackProgress.snapTo(0f) }
+                                focusManager.clearFocus()
                                 keyboardController?.hide()
                                 searchActive = false
                                 searchQuery = ""
@@ -1511,6 +1544,12 @@ private fun PresetOverviewDialog(
                                 ),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(
+                                    onSearch = {
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
+                                    },
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .focusRequester(focusRequester),
