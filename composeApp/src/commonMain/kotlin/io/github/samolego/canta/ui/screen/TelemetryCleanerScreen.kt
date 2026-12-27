@@ -840,10 +840,8 @@ fun TelemetryCleanerScreen(
                 maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
                 canScrollToTop = showTopBlur,
                 onScrollToTop = {
-                    scope.launch {
-                        scrollState.animateScrollTo(0)
-                        if (isTwoColumn) leftScrollState.animateScrollTo(0)
-                    }
+                    scope.launch { scrollState.animateScrollTo(0) }
+                    if (isTwoColumn) scope.launch { leftScrollState.animateScrollTo(0) }
                 },
                 modifier = Modifier.align(Alignment.TopCenter),
                 actions = {

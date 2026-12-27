@@ -770,6 +770,7 @@ fun MainScreen(
                     },
                     backdrop = topBarBackdrop,
                     isLandscape = isLandscapeLayout,
+                    canScrollToTop = showTopBlur,
                     onTitleDoubleTap = {
                         val targetGrid = gridStates[pagerState.currentPage]
                         coroutineScope.launch {

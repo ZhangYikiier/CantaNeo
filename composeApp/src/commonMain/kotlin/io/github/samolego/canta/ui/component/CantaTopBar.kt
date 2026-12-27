@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -120,8 +121,10 @@ fun CantaTopBar(
     activeMenuIndex: Int? = null,
     backdrop: Backdrop? = null,
     isLandscape: Boolean = false,
+    canScrollToTop: Boolean = false,
     onTitleDoubleTap: () -> Unit = {},
 ) {
+    val currentOnTitleDoubleTap by rememberUpdatedState(onTitleDoubleTap)
     var inlineSearchFocused by remember { mutableStateOf(false) }
     val searchBackProgress = remember { Animatable(0f) }
     var searchBackJob by remember { mutableStateOf<Job?>(null) }
@@ -161,6 +164,7 @@ fun CantaTopBar(
             moreLabel = moreLabel,
             onFilterClick = onFilterClick,
             onMoreClick = onMoreClick,
+            canScrollToTop = canScrollToTop,
             onTitleDoubleTap = onTitleDoubleTap,
         )
         return
@@ -218,6 +222,11 @@ fun CantaTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .doubleTapToScrollTop(
+                    enabled = canScrollToTop,
+                    consumeSingleTap = true,
+                    onScrollToTop = { currentOnTitleDoubleTap() },
+                )
                 .statusBarsPadding()
                 .horizontalSafeDrawingPadding()
                 .padding(start = 16.dp, end = 26.dp, top = 6.dp, bottom = 6.dp),
@@ -253,12 +262,12 @@ fun CantaTopBar(
                     )
                     .clip(capsuleShape)
                     .then(titleHighlight.modifier)
-                    .pointerInput(onTitleDoubleTap) {
+                    .pointerInput(Unit) {
                         detectTapGestures(
                             onTap = {},
                             onDoubleTap = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onTitleDoubleTap()
+                                currentOnTitleDoubleTap()
                             },
                         )
                     }
@@ -405,6 +414,11 @@ fun CantaTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .doubleTapToScrollTop(
+                enabled = canScrollToTop,
+                consumeSingleTap = true,
+                onScrollToTop = { currentOnTitleDoubleTap() },
+            )
             .statusBarsPadding()
             .horizontalSafeDrawingPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -444,12 +458,12 @@ fun CantaTopBar(
                 )
                 .clip(capsuleShape)
                 .then(titleHighlight.modifier)
-                .pointerInput(onTitleDoubleTap) {
+                .pointerInput(Unit) {
                     detectTapGestures(
                         onTap = {},
                         onDoubleTap = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onTitleDoubleTap()
+                            currentOnTitleDoubleTap()
                         },
                     )
                 }
@@ -496,8 +510,10 @@ private fun ExpressiveTopBarContent(
     moreLabel: String,
     onFilterClick: () -> Unit,
     onMoreClick: () -> Unit,
+    canScrollToTop: Boolean,
     onTitleDoubleTap: () -> Unit,
 ) {
+    val currentOnTitleDoubleTap by rememberUpdatedState(onTitleDoubleTap)
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -551,6 +567,11 @@ private fun ExpressiveTopBarContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .doubleTapToScrollTop(
+                    enabled = canScrollToTop,
+                    consumeSingleTap = true,
+                    onScrollToTop = { currentOnTitleDoubleTap() },
+                )
                 .statusBarsPadding()
                 .horizontalSafeDrawingPadding()
                 .padding(start = 16.dp, end = 26.dp, top = 6.dp, bottom = 6.dp),
@@ -559,7 +580,7 @@ private fun ExpressiveTopBarContent(
             Surface(
                 modifier = Modifier
                     .height(barHeight)
-                    .pointerInput(onTitleDoubleTap) {
+                    .pointerInput(Unit) {
                         detectTapGestures(
                             onPress = { offset ->
                                 val press = PressInteraction.Press(offset)
@@ -573,7 +594,7 @@ private fun ExpressiveTopBarContent(
                             onTap = {},
                             onDoubleTap = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onTitleDoubleTap()
+                                currentOnTitleDoubleTap()
                             },
                         )
                     },
@@ -695,6 +716,11 @@ private fun ExpressiveTopBarContent(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .doubleTapToScrollTop(
+                enabled = canScrollToTop,
+                consumeSingleTap = true,
+                onScrollToTop = { currentOnTitleDoubleTap() },
+            )
             .statusBarsPadding()
             .horizontalSafeDrawingPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -704,7 +730,7 @@ private fun ExpressiveTopBarContent(
         Surface(
             modifier = Modifier
                 .height(barHeight)
-                .pointerInput(onTitleDoubleTap) {
+                .pointerInput(Unit) {
                     detectTapGestures(
                         onPress = { offset ->
                             val press = PressInteraction.Press(offset)
@@ -718,7 +744,7 @@ private fun ExpressiveTopBarContent(
                         onTap = {},
                         onDoubleTap = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onTitleDoubleTap()
+                            currentOnTitleDoubleTap()
                         },
                     )
                 },

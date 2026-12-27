@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -181,37 +182,36 @@ fun CantaDialog(
     val direction = if (backEdge == 0) 1f else -1f
 
     val haptic = LocalHapticFeedback.current
+    val currentOnScrollToTop by rememberUpdatedState(onScrollToTop)
     val canScroll by remember(scrollState) { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
     val canScrollBackward by remember(scrollState) { derivedStateOf { scrollable && scrollState.canScrollBackward } }
     val effectiveCanScrollToTop = canScrollBackward || (onScrollToTop != null && canScrollToTop)
-    val triggerScrollToTop: () -> Unit = {
-        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        if (onScrollToTop != null) {
-            onScrollToTop()
+    val scrollDialogToTop: () -> Unit = {
+        val custom = currentOnScrollToTop
+        if (custom != null) {
+            custom()
         } else {
             backScope.launch { scrollState.animateScrollTo(0) }
         }
     }
-    val cardTapModifier = Modifier.pointerInput(effectiveCanScrollToTop, onScrollToTop) {
+    val cardTapModifier = Modifier.pointerInput(effectiveCanScrollToTop) {
         detectTapGestures(
             onTap = {},
             onDoubleTap = if (effectiveCanScrollToTop) {
-                { triggerScrollToTop() }
+                {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    scrollDialogToTop()
+                }
             } else {
                 null
             },
         )
     }
-    val headerDoubleTapModifier = if (effectiveCanScrollToTop) {
-        Modifier.pointerInput(onScrollToTop) {
-            detectTapGestures(
-                onTap = {},
-                onDoubleTap = { triggerScrollToTop() },
-            )
-        }
-    } else {
-        Modifier
-    }
+    val headerDoubleTapModifier = Modifier.doubleTapToScrollTop(
+        enabled = effectiveCanScrollToTop,
+        consumeSingleTap = true,
+        onScrollToTop = scrollDialogToTop,
+    )
 
     val cardBody: @Composable ColumnScope.() -> Unit = {
         if (title != null) {
@@ -437,7 +437,7 @@ fun CantaDialog(
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
                                     .fillMaxWidth()
-                                    .height(28.dp)
+                                    .height(topBlurHeight)
                                     .then(headerDoubleTapModifier),
                             )
                         }

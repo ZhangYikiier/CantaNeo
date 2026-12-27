@@ -11,7 +11,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -82,7 +81,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -174,6 +172,7 @@ import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.component.cantaDialogCardColor
+import io.github.samolego.canta.ui.component.doubleTapToScrollTop
 import io.github.samolego.canta.ui.component.fab.ExpandableFAB
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
@@ -645,7 +644,6 @@ private fun ApplyPresetDiffDialog(
     val appsByPackage = remember(allApps) { allApps.associateBy { it.packageName } }
     val diffListState = rememberLazyGridState()
     val diffScope = rememberCoroutineScope()
-    val haptic = LocalHapticFeedback.current
     val showDiffTopBlur by remember(diffListState) { derivedStateOf { diffListState.canScrollBackward } }
     val showDiffBottomBlur by remember(diffListState) { derivedStateOf { diffListState.canScrollForward } }
     val scrollDiffToTop: () -> Unit = {
@@ -947,20 +945,10 @@ private fun ApplyPresetDiffDialog(
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .then(if (isReducedBlur) Modifier.background(edgeTint) else Modifier)
-                    .then(
-                        if (showDiffTopBlur) {
-                            Modifier.pointerInput(Unit) {
-                                detectTapGestures(
-                                    onTap = {},
-                                    onDoubleTap = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        scrollDiffToTop()
-                                    },
-                                )
-                            }
-                        } else {
-                            Modifier
-                        },
+                    .doubleTapToScrollTop(
+                        enabled = showDiffTopBlur,
+                        consumeSingleTap = true,
+                        onScrollToTop = scrollDiffToTop,
                     )
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -1447,6 +1435,11 @@ private fun PresetOverviewDialog(
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .then(if (isReducedBlur) Modifier.background(edgeTint) else Modifier)
+                    .doubleTapToScrollTop(
+                        enabled = showOverviewTopBlur && !searchActive,
+                        consumeSingleTap = true,
+                        onScrollToTop = scrollOverviewToTop,
+                    )
                     .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
             ) {
                 val headerSbp = searchBackProgress.value
@@ -1470,22 +1463,7 @@ private fun PresetOverviewDialog(
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(end = 12.dp)
-                                    .alpha(headerAlpha)
-                                    .then(
-                                        if (showOverviewTopBlur) {
-                                            Modifier.pointerInput(Unit) {
-                                                detectTapGestures(
-                                                    onTap = {},
-                                                    onDoubleTap = {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        scrollOverviewToTop()
-                                                    },
-                                                )
-                                            }
-                                        } else {
-                                            Modifier
-                                        },
-                                    ),
+                                    .alpha(headerAlpha),
                             ) {
                                 Text(
                                     text = stringResource(Res.string.preset_overview_title),
@@ -1516,24 +1494,7 @@ private fun PresetOverviewDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .alpha(headerAlpha)
-                                .then(
-                                    if (showOverviewTopBlur) {
-                                        Modifier.pointerInput(Unit) {
-                                            detectTapGestures(
-                                                onTap = {},
-                                                onDoubleTap = {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    scrollOverviewToTop()
-                                                },
-                                            )
-                                        }
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
+                            modifier = Modifier.alpha(headerAlpha),
                         )
                     }
                 }

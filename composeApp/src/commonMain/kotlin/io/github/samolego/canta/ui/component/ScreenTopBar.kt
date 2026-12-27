@@ -8,7 +8,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -34,15 +33,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -73,7 +70,8 @@ fun ScreenTopBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val capsuleShape = CAPSULE_SHAPE
-    val haptic = LocalHapticFeedback.current
+    val currentOnNavigateBack by rememberUpdatedState(onNavigateBack)
+    val currentOnScrollToTop by rememberUpdatedState(onScrollToTop)
     val enableDoubleTapScroll = onScrollToTop != null && canScrollToTop
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     if (isExpressive) {
@@ -94,6 +92,11 @@ fun ScreenTopBar(
         Box(
             modifier = modifier
                 .fillMaxWidth()
+                .doubleTapToScrollTop(
+                    enabled = enableDoubleTapScroll,
+                    consumeSingleTap = true,
+                    onScrollToTop = { currentOnScrollToTop?.invoke() },
+                )
                 .statusBarsPadding()
                 .horizontalSafeDrawingPadding(),
             contentAlignment = Alignment.Center,
@@ -129,7 +132,7 @@ fun ScreenTopBar(
                                     interactionSource = interactionSource,
                                     indication = null,
                                     role = Role.Button,
-                                    onClick = onNavigateBack,
+                                    onClick = { currentOnNavigateBack() },
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -142,28 +145,13 @@ fun ScreenTopBar(
                         }
                     }
                     Spacer(modifier = Modifier.width(12.dp))
-                    Box(
-                        modifier = if (enableDoubleTapScroll) {
-                            Modifier.pointerInput(onScrollToTop) {
-                                detectTapGestures(
-                                    onDoubleTap = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onScrollToTop?.invoke()
-                                    },
-                                )
-                            }
-                        } else {
-                            Modifier
-                        },
+                    ProvideTextStyle(
+                        MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
                     ) {
-                        ProvideTextStyle(
-                            MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            ),
-                        ) {
-                            title()
-                        }
+                        title()
                     }
                 }
                 Row(
@@ -184,6 +172,11 @@ fun ScreenTopBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .doubleTapToScrollTop(
+                enabled = enableDoubleTapScroll,
+                consumeSingleTap = true,
+                onScrollToTop = { currentOnScrollToTop?.invoke() },
+            )
             .statusBarsPadding()
             .horizontalSafeDrawingPadding(),
         contentAlignment = Alignment.Center,
@@ -251,7 +244,7 @@ fun ScreenTopBar(
                                 interactionSource = interactionSource,
                                 indication = null,
                                 role = Role.Button,
-                                onClick = onNavigateBack,
+                                onClick = { currentOnNavigateBack() },
                             )
                             .padding(start = 14.dp, end = 4.dp),
                         contentAlignment = Alignment.Center,
@@ -266,15 +259,11 @@ fun ScreenTopBar(
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
-                            .pointerInput(onNavigateBack, onScrollToTop) {
-                                detectTapGestures(
-                                    onTap = { onNavigateBack() },
-                                    onDoubleTap = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onScrollToTop?.invoke()
-                                    },
-                                )
-                            }
+                            .doubleTapToScrollTop(
+                                enabled = true,
+                                onSingleTap = { currentOnNavigateBack() },
+                                onScrollToTop = { currentOnScrollToTop?.invoke() },
+                            )
                             .padding(start = 4.dp, end = 20.dp),
                         contentAlignment = Alignment.Center,
                     ) {

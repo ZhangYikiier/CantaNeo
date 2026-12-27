@@ -356,10 +356,8 @@ fun OpenSourceLicensesScreen(
                 maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
                 canScrollToTop = showTopBlur,
                 onScrollToTop = {
-                    licensesScope.launch {
-                        scrollState.animateScrollTo(0)
-                        if (isTwoColumn) leftScrollState.animateScrollTo(0)
-                    }
+                    licensesScope.launch { scrollState.animateScrollTo(0) }
+                    if (isTwoColumn) licensesScope.launch { leftScrollState.animateScrollTo(0) }
                 },
                 modifier = Modifier.align(Alignment.TopCenter),
             )

@@ -15,7 +15,6 @@ import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,9 +51,6 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -90,6 +86,7 @@ import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.SuspendedBadge
 import io.github.samolego.canta.ui.component.SystemBadge
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
+import io.github.samolego.canta.ui.component.doubleTapToScrollTop
 import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.progressiveScrollEdgeFade
 import io.github.samolego.canta.ui.component.rememberUnclippedShadowElevation
@@ -334,14 +331,10 @@ fun AppInspectorPane(
                 .then(if (isExpressive || backdrop == null) Modifier.alpha(surfaceAlpha) else Modifier),
         ) { targetApp ->
             val scrollState = rememberScrollState()
-            val haptic = LocalHapticFeedback.current
             val canScroll by remember { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
             val showTopBlur by remember { derivedStateOf { scrollState.canScrollBackward } }
             val scrollInspectorToTop: () -> Unit = {
-                if (scrollState.canScrollBackward) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    scope.launch { scrollState.animateScrollTo(0) }
-                }
+                scope.launch { scrollState.animateScrollTo(0) }
             }
             val showBottomBlur by remember { derivedStateOf { scrollState.canScrollForward } }
             val topEdgeAlpha by animateFloatAsState(
@@ -379,14 +372,11 @@ fun AppInspectorPane(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(showTopBlur) {
-                        if (showTopBlur) {
-                            detectTapGestures(
-                                onTap = {},
-                                onDoubleTap = { scrollInspectorToTop() },
-                            )
-                        }
-                    },
+                    .doubleTapToScrollTop(
+                        enabled = showTopBlur,
+                        consumeSingleTap = true,
+                        onScrollToTop = scrollInspectorToTop,
+                    ),
             ) {
                 Box(modifier = Modifier.fillMaxSize().then(scrollFadeModifier)) {
                     Box(
@@ -482,13 +472,12 @@ fun AppInspectorPane(
                             .align(Alignment.TopStart)
                             .fillMaxWidth()
                             .padding(end = 52.dp)
-                            .height(28.dp)
-                            .pointerInput(Unit) {
-                                detectTapGestures(
-                                    onTap = {},
-                                    onDoubleTap = { scrollInspectorToTop() },
-                                )
-                            },
+                            .height(44.dp)
+                            .doubleTapToScrollTop(
+                                enabled = true,
+                                consumeSingleTap = true,
+                                onScrollToTop = scrollInspectorToTop,
+                            ),
                     )
                 }
                 ProgressiveEdgeBlur(
