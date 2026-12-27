@@ -55,8 +55,15 @@ class BloatRepository(
     @Volatile
     private var lastRemoteCheckMs: Long = 0L
 
+    /** Dispatcher used for background parsing and sorting off the main thread. */
+    internal val computeDispatcher: CoroutineDispatcher get() = workDispatcher
+
     /** Returns the already-parsed in-memory bloat list, or null if not yet loaded. */
     fun peekCached(): Map<String, BloatData>? = memoryCache
+
+    /** Loads the local cached bloat list without triggering any network check. */
+    suspend fun loadCachedOnly(): Map<String, BloatData>? =
+        memoryCache ?: withContext(workDispatcher) { readCache() }?.also { memoryCache = it }
 
     /** Clears the in-memory parsed list when the OS reports memory pressure. */
     fun clearMemoryCache() {

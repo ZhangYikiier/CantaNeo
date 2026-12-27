@@ -53,6 +53,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -213,14 +214,14 @@ fun SettingsScreen(
     val showTopBlur by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
 
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
-        Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
-            BoxWithConstraints(
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageBg)) {
+            val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(pageBg)
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
-                val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
                 val hasPrivilegeGroup = supportsRoot || supportsShizuku || supportsDhizuku || deviceUsers.size > 1
                 val groupHPad = if (isTwoColumn) 0.dp else 16.dp
                 val titleHPad = if (isTwoColumn) 8.dp else 24.dp
@@ -575,6 +576,7 @@ fun SettingsScreen(
                 onNavigateBack = onNavigateBack,
                 title = { Text(stringResource(Res.string.settings)) },
                 backdrop = activeBackdrop,
+                maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
             val uiStyleGlassLabel = stringResource(Res.string.ui_style_liquid_glass)

@@ -221,16 +221,24 @@ fun CantaDialog(
             val isLandscape = maxWidth > maxHeight
             val verticalMargin = if (isLandscape) 14.dp else 24.dp
             val maxCardHeight = (maxHeight - verticalMargin * 2).coerceAtLeast(180.dp).coerceAtMost(680.dp)
-            val cardSizeModifier = Modifier
-                .padding(horizontal = if (widthFraction != null) 18.dp else 28.dp, vertical = verticalMargin)
-                .then(
-                    if (widthFraction != null) {
-                        Modifier.widthIn(max = if (isLandscape) 660.dp else 520.dp).fillMaxWidth()
-                    } else {
-                        Modifier.widthIn(min = 280.dp, max = 420.dp).fillMaxWidth()
-                    }
-                )
-                .heightIn(max = maxCardHeight)
+            val cardSizeModifier = if (isLandscape) {
+                Modifier
+                    .padding(horizontal = if (widthFraction != null) 18.dp else 28.dp, vertical = verticalMargin)
+                    .then(
+                        if (widthFraction != null) {
+                            Modifier.widthIn(max = 660.dp).fillMaxWidth()
+                        } else {
+                            Modifier.widthIn(min = 280.dp, max = 420.dp).fillMaxWidth()
+                        },
+                    )
+                    .heightIn(max = maxCardHeight)
+            } else {
+                Modifier
+                    .padding(horizontal = 16.dp, vertical = verticalMargin)
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = maxCardHeight)
+            }
             val cardInner: @Composable (Modifier) -> Unit = { innerModifier ->
                 val innerHPadding = if (isLandscape && contentPadding >= 20.dp) 20.dp else contentPadding
                 val innerVPadding = if (isLandscape && contentPadding >= 20.dp) 18.dp else contentPadding
@@ -471,7 +479,7 @@ fun CantaDialog(
         )
         BasicAlertDialog(
             onDismissRequest = onDismissRequest,
-            modifier = if (widthFraction != null) Modifier.fillMaxWidth(widthFraction) else Modifier,
+            modifier = if (widthFraction != null) Modifier.fillMaxWidth().padding(horizontal = 16.dp) else Modifier,
             properties = DialogProperties(
                 dismissOnBackPress = dismissible,
                 dismissOnClickOutside = dismissible,

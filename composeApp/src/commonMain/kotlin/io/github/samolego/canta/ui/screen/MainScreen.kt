@@ -245,7 +245,7 @@ fun MainScreen(
             val isLandscapeLayout = maxWidth > maxHeight && maxWidth >= 600.dp
             val useSplitInspector = isLandscapeLayout && maxWidth >= 720.dp
             val inspectorWidth = (maxWidth * 0.38f).coerceIn(296.dp, 368.dp)
-            val railStartClearance = if (isLandscapeLayout) 94.dp else 0.dp
+            val railStartClearance = if (isLandscapeLayout) 98.dp else 0.dp
             val animatedInspectorClearance by animateDpAsState(
                 targetValue = if (useSplitInspector && inspectedApp != null) inspectorWidth + 12.dp else 0.dp,
                 animationSpec = spring(
@@ -471,13 +471,18 @@ fun MainScreen(
                     (if (showSelectAll) 1 else 0) + (if (hasSelected) 1 else 0)
                 }
             }
+            val scrollerBottomPadding = if (isLandscapeLayout) {
+                navBarBottom + 66.dp
+            } else {
+                navBarBottom + FLOATING_BOTTOM_NAV_CLEARANCE + 64.dp
+            }
             AlphabetFastScroller(
                 apps = currentTabApps,
                 headerItemCount = currentHeaderCount,
                 gridState = gridStates[pagerState.currentPage],
                 backdrop = activeBackdrop,
                 topPadding = topClearance,
-                bottomPadding = bottomClearance,
+                bottomPadding = scrollerBottomPadding,
                 endPadding = inspectorClearance,
                 visible = currentTabApps.isNotEmpty() && !anyOverlayOpen && !appListViewModel.isLoading,
                 modifier = Modifier.align(Alignment.CenterEnd),
@@ -793,7 +798,7 @@ fun MainScreen(
                     .align(Alignment.CenterStart)
                     .horizontalSafeDrawingPadding()
                     .padding(
-                        start = 12.dp,
+                        start = 16.dp,
                         top = statusBarTop + 58.dp,
                         bottom = navBarBottom + 8.dp,
                     )
@@ -816,7 +821,7 @@ fun MainScreen(
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .horizontalSafeDrawingPadding()
-                    .padding(horizontal = 24.dp, vertical = 10.dp)
+                    .padding(horizontal = 28.dp, vertical = 10.dp)
                 if (isExpressive) {
                     ExpressiveBottomNavBar(
                         selectedIndex = pagerState.targetPage,

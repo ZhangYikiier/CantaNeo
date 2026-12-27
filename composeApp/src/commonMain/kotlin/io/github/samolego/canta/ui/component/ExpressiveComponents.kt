@@ -110,7 +110,7 @@ fun ExpressiveBottomNavBar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .widthIn(max = 420.dp)
+            .widthIn(max = 460.dp)
             .height(64.dp),
         shape = containerShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,

@@ -3,8 +3,11 @@ package io.github.samolego.canta.util
 import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 private val COMBINING_MARKS_REGEX = Regex("\\p{M}+")
+private const val MAX_JVM_SORT_KEY_CACHE_SIZE = 4096
+private val jvmSortKeyCache = ConcurrentHashMap<String, AppSortKey>()
 
 /**
  * Thread-safe JVM/Android API 28 fallback that maps Han characters to Pinyin
@@ -63,23 +66,31 @@ private object JvmChinaCollatorPinyin {
 }
 
 internal fun buildJvmCollatorPinyinSortKey(text: String): AppSortKey {
+    jvmSortKeyCache[text]?.let { return it }
     val trimmed = text.trim()
-    if (trimmed.isEmpty()) return sortKeyFromTransliterated(text, "")
-
-    val normalized = Normalizer.normalize(trimmed, Normalizer.Form.NFKD)
-        .replace(COMBINING_MARKS_REGEX, "")
-    val sb = StringBuilder(normalized.length)
-    var index = 0
-    while (index < normalized.length) {
-        val cp = normalized.codePointAt(index)
-        val charCount = Character.charCount(cp)
-        if (Character.UnicodeScript.of(cp) == Character.UnicodeScript.HAN) {
-            val ch = String(Character.toChars(cp))
-            sb.append(JvmChinaCollatorPinyin.mapHanInitial(ch))
-        } else {
-            sb.appendCodePoint(cp)
+    val computed = if (trimmed.isEmpty()) {
+        sortKeyFromTransliterated(text, "")
+    } else {
+        val normalized = Normalizer.normalize(trimmed, Normalizer.Form.NFKD)
+            .replace(COMBINING_MARKS_REGEX, "")
+        val sb = StringBuilder(normalized.length)
+        var index = 0
+        while (index < normalized.length) {
+            val cp = normalized.codePointAt(index)
+            val charCount = Character.charCount(cp)
+            if (Character.UnicodeScript.of(cp) == Character.UnicodeScript.HAN) {
+                val ch = String(Character.toChars(cp))
+                sb.append(JvmChinaCollatorPinyin.mapHanInitial(ch))
+            } else {
+                sb.appendCodePoint(cp)
+            }
+            index += charCount
         }
-        index += charCount
+        sortKeyFromTransliterated(text, sb.toString())
     }
-    return sortKeyFromTransliterated(text, sb.toString())
+    if (jvmSortKeyCache.size > MAX_JVM_SORT_KEY_CACHE_SIZE) {
+        jvmSortKeyCache.clear()
+    }
+    jvmSortKeyCache[text] = computed
+    return computed
 }

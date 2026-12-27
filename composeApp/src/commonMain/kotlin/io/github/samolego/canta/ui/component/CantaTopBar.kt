@@ -221,7 +221,7 @@ fun CantaTopBar(
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .horizontalSafeDrawingPadding()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val titleTransform: GraphicsLayerScope.() -> Unit = {
@@ -438,7 +438,7 @@ fun CantaTopBar(
             .fillMaxWidth()
             .statusBarsPadding()
             .horizontalSafeDrawingPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         if (searchProgress < 0.995f) {
             val topBarAlpha = (1f - searchProgress).fastCoerceIn(0f, 1f)
@@ -728,7 +728,7 @@ private fun ExpressiveTopBarContent(
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .horizontalSafeDrawingPadding()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
@@ -872,7 +872,7 @@ private fun ExpressiveTopBarContent(
             .fillMaxWidth()
             .statusBarsPadding()
             .horizontalSafeDrawingPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         if (searchProgress < 0.99f) {
             val topRowAlpha = (1f - searchProgress).fastCoerceIn(0f, 1f)

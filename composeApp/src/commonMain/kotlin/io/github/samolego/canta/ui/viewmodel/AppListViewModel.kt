@@ -19,6 +19,7 @@ import io.github.samolego.canta.data.bloat.BloatData
 import io.github.samolego.canta.data.bloat.BloatRepository
 import io.github.samolego.canta.data.preset.PresetAppAction
 import io.github.samolego.canta.data.preset.PresetDiffItem
+import io.github.samolego.canta.packages.displayName
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.canta_description
 import io.github.samolego.canta.ui.AppAction
@@ -29,6 +30,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 
 data class AppOperationSummary(
@@ -81,7 +83,6 @@ class AppListViewModel(
 
     private val sortedList by derivedStateOf {
         _apps.filter { selectedFilter.shouldShow(it) }
-            .sortedWith(APP_NAME_COMPARATOR)
     }
 
     /** The apps matching the search query and filters. */
@@ -182,18 +183,26 @@ class AppListViewModel(
         try {
             val start = currentTimeMillis()
             val badgesStart = start
-            // Load bloat badges in parallel with package enumeration to cut startup wait time.
-            val bloatDeferred = async { bloatRepository.load() }
+            // Load local cached badges in parallel with package enumeration (no network wait before first frame).
+            val localBloatDeferred = async { bloatRepository.loadCachedOnly() }
             val all = cantaHandler.loadApps().distinctBy { it.packageName }
             LogUtils.i(TAG, "已加载 ${all.size} 个应用（已卸载 ${all.count { it.isUninstalled }} 个），耗时 ${currentTimeMillis() - start}ms")
 
-            // Show the list right away; reuse previous or in-memory cached badges until refresh completes.
             val previous = _apps.associateBy { it.packageName }
-            val cachedBloat = bloatRepository.peekCached()
-            val updatedApps = all.map { app ->
-                app.copy(
-                    bloatData = app.bloatData ?: previous[app.packageName]?.bloatData ?: cachedBloat?.get(app.packageName),
-                )
+            val localBloat = localBloatDeferred.await()
+            val cantaBloat = BloatData(description = getString(Res.string.canta_description, UAD_CREDIT), badgeInfo = null)
+            // Merge cached badges, warm Pinyin sort keys, and sort off the main thread so first frame never stutters.
+            val updatedApps = withContext(bloatRepository.computeDispatcher) {
+                all.map { app ->
+                    val resolvedBloat = app.bloatData
+                        ?: (if (app.packageName == CANTA_PACKAGE_NAME) cantaBloat else localBloat?.get(app.packageName))
+                        ?: previous[app.packageName]?.bloatData
+                    val entry = if (resolvedBloat !== app.bloatData) app.copy(bloatData = resolvedBloat) else app
+                    entry.sortKey
+                    entry.nameLower
+                    entry.packageNameLower
+                    entry
+                }.sortedWith(APP_NAME_COMPARATOR)
             }
             val bundledIcons = buildMap {
                 all.forEach { app -> app.icon?.let { put(app.packageName, it) } }
@@ -216,8 +225,11 @@ class AppListViewModel(
                 _apps.addAll(updatedApps)
             }
             isLoading = false
+            if (localBloat != null) {
+                isLoadingBadges = false
+            }
 
-            // Icons and badges finish in parallel without blocking the list.
+            // Icons and remote badge refresh finish in parallel without blocking the list.
             if (!cantaHandler.supportsOnDemandIcons) {
                 val missingPackages = all.asSequence()
                     .filter { it.icon == null && it.packageName !in _appIcons && it.packageName !in attemptedIconPackages }
@@ -228,7 +240,10 @@ class AppListViewModel(
                     launch { streamIcons(skipPackages, missingPackages) }
                 }
             }
-            applyBloatData(bloatDeferred.await())
+            val refreshedBloat = bloatRepository.load()
+            if (refreshedBloat !== localBloat) {
+                applyBloatData(refreshedBloat)
+            }
             bloatRepository.retainOnly(all.mapTo(HashSet(all.size)) { it.packageName })
             LogUtils.i(TAG, "已加载特殊标志，耗时 ${currentTimeMillis() - badgesStart}ms")
         } finally {
@@ -441,12 +456,26 @@ class AppListViewModel(
         }
         val index = _apps.indexOfFirst { it.packageName == packageName }
         if (index < 0) return
+        val current = _apps[index]
         val refreshed = cantaHandler.readPackageDetails(packageName)
-        _apps[index] = if (refreshed != null) {
-            _apps[index].withDetails(refreshed)
+        if (refreshed != null) {
+            val updated = current.withDetails(refreshed)
+            if (refreshed.displayName != current.name) {
+                val resorted = withContext(bloatRepository.computeDispatcher) {
+                    updated.sortKey
+                    updated.nameLower
+                    updated.packageNameLower
+                    _apps.toMutableList().apply { set(index, updated) }.sortedWith(APP_NAME_COMPARATOR)
+                }
+                Snapshot.withMutableSnapshot {
+                    _apps.clear()
+                    _apps.addAll(resorted)
+                }
+            } else {
+                _apps[index] = updated
+            }
         } else {
-            val current = _apps[index]
-            when (action) {
+            _apps[index] = when (action) {
                 AppAction.UNINSTALL -> current.withUninstalled(true)
                 AppAction.REINSTALL -> current.withUninstalled(false)
                 AppAction.HIDE -> current.withHidden(true)

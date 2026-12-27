@@ -180,14 +180,14 @@ fun OpenSourceLicensesScreen(
     }
 
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
-        Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
-            BoxWithConstraints(
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageBg)) {
+            val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(pageBg)
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
-                val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
 
                 val projectLicenseCard: @Composable (Dp) -> Unit = { horizontalPadding ->
                     val projectCardShape = RoundedCornerShape(if (isExpressive) 28.dp else 24.dp)
@@ -351,6 +351,7 @@ fun OpenSourceLicensesScreen(
                     )
                 },
                 backdrop = activeBackdrop,
+                maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }

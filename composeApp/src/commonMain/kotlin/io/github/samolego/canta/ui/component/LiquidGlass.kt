@@ -409,7 +409,7 @@ fun LiquidBottomNavBar(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .widthIn(max = 420.dp)
+            .widthIn(max = 460.dp)
             .height(64.dp)
             .then(interactiveHighlight.gestureModifier)
             .graphicsLayer {

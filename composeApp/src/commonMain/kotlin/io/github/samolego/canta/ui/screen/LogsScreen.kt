@@ -159,8 +159,8 @@ fun LogsScreen(
                         columns = GridCells.Adaptive(minSize = 340.dp),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            start = 12.dp + safeStart,
-                            end = 12.dp + safeEnd,
+                            start = 16.dp + safeStart,
+                            end = 16.dp + safeEnd,
                             top = statusBarTop + 72.dp,
                             bottom = navBottom + 88.dp,
                         ),

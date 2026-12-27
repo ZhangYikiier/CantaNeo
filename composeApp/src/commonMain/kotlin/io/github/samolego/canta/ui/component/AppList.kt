@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.component
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -154,39 +156,46 @@ fun AppList(
             )
         }
 
-        if (appListModel.isLoading && appListModel.apps.isEmpty() && !isPullRefreshing) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(
-                        start = safeStart + safeExtraStart,
-                        end = safeEnd + safeExtraEnd,
-                        top = safeTopPadding,
-                        bottom = safeBottomPadding,
-                    ),
-            ) {
-                LoadingAppsInfo()
-            }
-        } else {
-            val showSelectAll = appType == AppsType.RESTRICTED ||
-                appType == AppsType.UNINSTALLED ||
-                (enableSelectAll && appListModel.selectedFilter.badgeInfo == AppBadgeInfo.RECOMMENDED)
+        val showInitialLoading = appListModel.isLoading && appListModel.apps.isEmpty() && !isPullRefreshing
+        Crossfade(
+            targetState = showInitialLoading,
+            animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+            label = "appListLoadCrossfade",
+            modifier = Modifier.fillMaxSize(),
+        ) { loading ->
+            if (loading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            start = safeStart + safeExtraStart,
+                            end = safeEnd + safeExtraEnd,
+                            top = safeTopPadding,
+                            bottom = safeBottomPadding,
+                        ),
+                ) {
+                    LoadingAppsInfo()
+                }
+            } else {
+                val showSelectAll = appType == AppsType.RESTRICTED ||
+                    appType == AppsType.UNINSTALLED ||
+                    (enableSelectAll && appListModel.selectedFilter.badgeInfo == AppBadgeInfo.RECOMMENDED)
 
-            if (appList.isNotEmpty()) {
-                // Adaptive columns: single column on phone portrait, multiple
-                // tiles per row on tablets, desktop and wide browser windows.
-                // Headers (loading badges, Select All, selected apps dropdown) live inside
-                // the grid so all tabs scroll cleanly underneath the top progressive blur.
-                LazyVerticalGrid(
-                    state = gridState,
-                    columns = GridCells.Adaptive(minSize = MIN_TILE_WIDTH),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 12.dp + safeStart + safeExtraStart,
-                        end = (if (appList.isNotEmpty()) 26.dp else 12.dp) + safeEnd + safeExtraEnd,
-                        top = safeTopPadding + 4.dp,
-                        bottom = safeBottomPadding,
-                    ),
+                if (appList.isNotEmpty()) {
+                    // Adaptive columns: single column on phone portrait, multiple
+                    // tiles per row on tablets, desktop and wide browser windows.
+                    // Headers (loading badges, Select All, selected apps dropdown) live inside
+                    // the grid so all tabs scroll cleanly underneath the top progressive blur.
+                    LazyVerticalGrid(
+                        state = gridState,
+                        columns = GridCells.Adaptive(minSize = MIN_TILE_WIDTH),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp + safeStart + safeExtraStart,
+                            end = (if (appList.isNotEmpty()) 26.dp else 16.dp) + safeEnd + safeExtraEnd,
+                            top = safeTopPadding + 4.dp,
+                            bottom = safeBottomPadding,
+                        ),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -278,7 +287,7 @@ fun AppList(
                     ) { appInfo ->
                         AppTile(
                             modifier = Modifier.animateItem(
-                                fadeInSpec = tween(durationMillis = 220),
+                                fadeInSpec = null,
                                 fadeOutSpec = tween(durationMillis = 180),
                                 placementSpec = spring(
                                     dampingRatio = 0.85f,
@@ -356,6 +365,7 @@ fun AppList(
                         }
                     }
                 }
+            }
             }
         }
     }

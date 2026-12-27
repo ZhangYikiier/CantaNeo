@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -149,14 +150,14 @@ fun SponsorScreen(
     val alipayLabel = stringResource(Res.string.sponsor_alipay)
 
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
-        Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
-            BoxWithConstraints(
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageBg)) {
+            val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(pageBg)
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
-                val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
                 val canScroll by remember(scrollState) { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
                 val cardShape = RoundedCornerShape(if (isExpressive) 32.dp else 28.dp)
                 val cardColor = if (isExpressive) {
@@ -256,7 +257,7 @@ fun SponsorScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .widthIn(max = 880.dp)
-                                .padding(horizontal = 20.dp),
+                                .padding(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(28.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -340,7 +341,7 @@ fun SponsorScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp),
+                                    .padding(horizontal = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text(
@@ -424,6 +425,7 @@ fun SponsorScreen(
                     )
                 },
                 backdrop = activeBackdrop,
+                maxContentWidth = if (isTwoColumn) 880.dp else Dp.Unspecified,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }

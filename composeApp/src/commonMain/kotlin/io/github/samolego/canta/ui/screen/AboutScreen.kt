@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -115,14 +116,14 @@ fun AboutScreen(
     var showDisclaimerDialog by rememberSaveable { mutableStateOf(false) }
 
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
-        Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
-            BoxWithConstraints(
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageBg)) {
+            val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(pageBg)
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
-                val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
                 val groupHPad = if (isTwoColumn) 0.dp else 16.dp
                 val canScroll by remember(scrollState) { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
 
@@ -349,6 +350,7 @@ fun AboutScreen(
                     )
                 },
                 backdrop = activeBackdrop,
+                maxContentWidth = if (isTwoColumn) 920.dp else Dp.Unspecified,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
 

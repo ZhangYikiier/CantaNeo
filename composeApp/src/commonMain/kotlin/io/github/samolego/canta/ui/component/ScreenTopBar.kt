@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import io.github.samolego.canta.data.AppUiStyle
@@ -60,6 +62,7 @@ fun ScreenTopBar(
     title: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
+    maxContentWidth: Dp = Dp.Unspecified,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val capsuleShape = CAPSULE_SHAPE
@@ -79,64 +82,71 @@ fun ScreenTopBar(
         )
         val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
         val backShape = RoundedCornerShape(corner)
-        Row(
+        Box(
             modifier = modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .horizontalSafeDrawingPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+                .horizontalSafeDrawingPadding(),
+            contentAlignment = Alignment.Center,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                        },
-                    shape = backShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    border = BorderStroke(
-                        0.5.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.2f else 0.25f),
-                    ),
-                    shadowElevation = if (isDark) 2.dp else 3.dp,
-                ) {
-                    Box(
+            Row(
+                modifier = Modifier
+                    .then(if (maxContentWidth != Dp.Unspecified) Modifier.widthIn(max = maxContentWidth) else Modifier)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                                role = Role.Button,
-                                onClick = onNavigateBack,
-                            ),
-                        contentAlignment = Alignment.Center,
+                            .size(44.dp)
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            },
+                        shape = backShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        border = BorderStroke(
+                            0.5.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.2f else 0.25f),
+                        ),
+                        shadowElevation = if (isDark) 2.dp else 3.dp,
                     ) {
-                        Icon(
-                            imageVector = CantaIcons.ArrowBack,
-                            contentDescription = stringResource(Res.string.back),
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(22.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = onNavigateBack,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = CantaIcons.ArrowBack,
+                                contentDescription = stringResource(Res.string.back),
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    ProvideTextStyle(
+                        MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    ) {
+                        title()
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                ProvideTextStyle(
-                    MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
-                ) {
-                    title()
-                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = actions,
+                )
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                content = actions,
-            )
         }
         return
     }
@@ -147,74 +157,81 @@ fun ScreenTopBar(
     }
     val interactionSource = remember { MutableInteractionSource() }
 
-    Row(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .horizontalSafeDrawingPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+            .horizontalSafeDrawingPadding(),
+        contentAlignment = Alignment.Center,
     ) {
-        val pillTransform: GraphicsLayerScope.() -> Unit = {
-            val offset = pillHighlight.offset
-            val p = pillHighlight.pressProgress
-            val maxOffset = 18.dp.toPx().coerceAtLeast(1f)
-            val dragX = maxOffset * tanh(0.10f * offset.x / maxOffset)
-            val dragY = maxOffset * tanh(0.10f * offset.y / maxOffset)
-            val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-            val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-
-            translationX = dragX
-            translationY = dragY
-            scaleX = 1f + 0.03f * p + 0.020f * normX - 0.006f * normY
-            scaleY = 1f + 0.03f * p + 0.020f * normY - 0.006f * normX
-        }
         Row(
             modifier = Modifier
-                .height(48.dp)
-                .then(pillHighlight.gestureModifier)
-                .then(if (!useGlass) Modifier.graphicsLayer(pillTransform) else Modifier)
-                .liquidGlassSurface(
-                    backdrop = backdrop,
-                    shape = capsuleShape,
-                    blurRadius = SaltGlassDefaults.RegularBlurRadius,
-                    refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
-                    refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
-                    chromaticAberration = false,
-                    layerTransform = pillTransform,
-                )
-                .clip(capsuleShape)
-                .then(pillHighlight.modifier)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    role = Role.Button,
-                    onClick = onNavigateBack,
-                )
-                .padding(start = 14.dp, end = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .then(if (maxContentWidth != Dp.Unspecified) Modifier.widthIn(max = maxContentWidth) else Modifier)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = CantaIcons.ArrowBack,
-                contentDescription = stringResource(Res.string.back),
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(22.dp),
-            )
-            ProvideTextStyle(
-                MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                ),
-            ) {
-                title()
-            }
-        }
+            val pillTransform: GraphicsLayerScope.() -> Unit = {
+                val offset = pillHighlight.offset
+                val p = pillHighlight.pressProgress
+                val maxOffset = 18.dp.toPx().coerceAtLeast(1f)
+                val dragX = maxOffset * tanh(0.10f * offset.x / maxOffset)
+                val dragY = maxOffset * tanh(0.10f * offset.y / maxOffset)
+                val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            content = actions,
-        )
+                translationX = dragX
+                translationY = dragY
+                scaleX = 1f + 0.03f * p + 0.020f * normX - 0.006f * normY
+                scaleY = 1f + 0.03f * p + 0.020f * normY - 0.006f * normX
+            }
+            Row(
+                modifier = Modifier
+                    .height(48.dp)
+                    .then(pillHighlight.gestureModifier)
+                    .then(if (!useGlass) Modifier.graphicsLayer(pillTransform) else Modifier)
+                    .liquidGlassSurface(
+                        backdrop = backdrop,
+                        shape = capsuleShape,
+                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
+                        chromaticAberration = false,
+                        layerTransform = pillTransform,
+                    )
+                    .clip(capsuleShape)
+                    .then(pillHighlight.modifier)
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onNavigateBack,
+                    )
+                    .padding(start = 14.dp, end = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = CantaIcons.ArrowBack,
+                    contentDescription = stringResource(Res.string.back),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+                ProvideTextStyle(
+                    MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                ) {
+                    title()
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions,
+            )
+        }
     }
 }

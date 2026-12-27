@@ -838,6 +838,7 @@ fun TelemetryCleanerScreen(
                     )
                 },
                 backdrop = activeBackdrop,
+                maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
                 modifier = Modifier.align(Alignment.TopCenter),
                 actions = {
                     if (isTwoColumn) {
