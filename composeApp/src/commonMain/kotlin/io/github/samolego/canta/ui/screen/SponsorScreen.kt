@@ -152,6 +152,7 @@ fun SponsorScreen(
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageBg)) {
             val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
+            val screenMaxHeight = maxHeight
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -240,7 +241,7 @@ fun SponsorScreen(
                 }
 
                 if (isTwoColumn) {
-                    val availableHeight = (maxHeight - statusBarTop - navBottom - 72.dp).coerceAtLeast(180.dp)
+                    val availableHeight = (screenMaxHeight - statusBarTop - navBottom - 72.dp).coerceAtLeast(180.dp)
                     val landscapeQrSize = (availableHeight - 36.dp).coerceIn(160.dp, 250.dp)
                     Box(
                         modifier = Modifier
