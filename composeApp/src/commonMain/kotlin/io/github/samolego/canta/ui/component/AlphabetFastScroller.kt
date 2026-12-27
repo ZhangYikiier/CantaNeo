@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,9 +61,8 @@ import kotlin.math.roundToInt
 
 private val COMPACT_RAIL_LABELS = listOf("0", "·", "A", "·", "I", "·", "R", "·", "Z", "·", "#")
 private val ULTRA_COMPACT_RAIL_LABELS = listOf("0", "·", "A", "·", "N", "·", "Z", "·", "#")
-private val RAIL_WIDTH = 20.dp
-private val ACTIVE_BADGE_SIZE = 15.dp
-private val BUBBLE_SIZE = 54.dp
+private val RAIL_WIDTH = 22.dp
+private val BUBBLE_SIZE = 52.dp
 
 /** Resolves the exact grid item index for [section], or the nearest populated section. */
 private fun resolveTargetIndex(section: Char, sectionToIndex: Map<Char, Int>): Int? {
@@ -82,9 +79,9 @@ private fun resolveTargetIndex(section: Char, sectionToIndex: Map<Char, Int>): I
 }
 
 /**
- * Right-edge floating capsule alphabet index rail (`0`, `A`–`Z`, `#`) for the main app lists.
- * Vertically centered with a compact height cap, circular active-letter badge, and a
- * finger-tracking preview bubble adapted to Liquid Glass, Material 3 Expressive, and Battery Saver.
+ * Right-edge alphabet fast-scroll rail (`0`, `A`–`Z`, `#`) for the main app lists.
+ * Expands to all 28 sections in portrait and collapses to a dotted rail in landscape
+ * while still dragging continuously across every section.
  */
 @Composable
 fun AlphabetFastScroller(
@@ -145,24 +142,24 @@ fun AlphabetFastScroller(
         },
         label = "alphabetBubbleProgress",
     )
-    val railScale by animateFloatAsState(
-        targetValue = if (isDragging) 1.05f else 1f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
-        label = "alphabetRailScale",
-    )
-    val smoothedDragY by animateFloatAsState(
-        targetValue = dragCenterY,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 750f),
-        label = "alphabetBubbleY",
+    val railPillAlpha by animateFloatAsState(
+        targetValue = if (isDragging) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
+        label = "alphabetRailPillAlpha",
     )
     val accentColor = when {
         isExpressive -> MaterialTheme.colorScheme.primary
         isDark -> Color(0xFF0A84FF)
         else -> Color(0xFF007AFF)
     }
-    val populatedColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
-    val unpopulatedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.34f)
-    val useGlassDrag = !isExpressive && isDragging && backdrop != null && !isReducedBlur
+    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+        alpha = if (isDark) 0.72f else 0.68f,
+    )
+    val railPillColor = when {
+        isExpressive -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f * railPillAlpha)
+        isDark -> Color(0xFF2C2C2E).copy(alpha = 0.56f * railPillAlpha)
+        else -> Color.White.copy(alpha = 0.72f * railPillAlpha)
+    }
 
     val displaySection = draggedSection ?: visibleSection ?: 'A'
 
@@ -171,97 +168,33 @@ fun AlphabetFastScroller(
             .fillMaxHeight()
             .horizontalSafeDrawingPadding()
             .padding(
-                top = topPadding + 16.dp,
-                bottom = bottomPadding + 16.dp,
-                end = endPadding + 5.dp,
+                top = topPadding + 6.dp,
+                bottom = bottomPadding + 6.dp,
+                end = endPadding + 2.dp,
             ),
         contentAlignment = Alignment.CenterEnd,
     ) {
         val displayedLabels = remember(maxHeight) {
             when {
-                maxHeight >= 376.dp -> ALPHABET_INDEX_SECTIONS.map { it.toString() }
+                maxHeight >= 392.dp -> ALPHABET_INDEX_SECTIONS.map { it.toString() }
                 maxHeight >= 170.dp -> COMPACT_RAIL_LABELS
                 else -> ULTRA_COMPACT_RAIL_LABELS
             }
         }
         val showFullRail = displayedLabels.size == ALPHABET_INDEX_SECTIONS.size
-        val railMaxHeight = when {
-            showFullRail -> 420.dp
-            displayedLabels === COMPACT_RAIL_LABELS -> 204.dp
-            else -> 156.dp
-        }
-        val fontSize = if (showFullRail) 9.sp else 9.5.sp
+        val fontSize = if (showFullRail) 9.5.sp else 10.sp
         val bubbleSizePx = with(density) { BUBBLE_SIZE.toPx() }
-        val railGapPx = with(density) { (RAIL_WIDTH + 14.dp).toPx() }
+        val railGapPx = with(density) { (RAIL_WIDTH + 12.dp).toPx() }
 
-        Box(
-            modifier = Modifier
-                .heightIn(max = railMaxHeight)
-                .fillMaxHeight(),
-            contentAlignment = Alignment.CenterEnd,
-        ) {
-            val railSurfaceModifier = when {
-                isExpressive -> {
-                    val fill = if (isDragging) {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.84f)
-                    }
-                    val borderColor = if (isDragging) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                    } else {
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.24f else 0.32f)
-                    }
-                    Modifier
-                        .background(fill, CAPSULE_SHAPE)
-                        .border(0.5.dp, borderColor, CAPSULE_SHAPE)
-                }
-                useGlassDrag -> {
-                    Modifier.liquidGlassSurface(
-                        backdrop = backdrop,
-                        shape = CAPSULE_SHAPE,
-                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
-                        refractionHeight = 10.dp,
-                        refractionAmount = 14.dp,
-                        chromaticAberration = false,
-                        shadowRadius = 12.dp,
-                        shadowOffsetY = 3.dp,
-                        layerScale = railScale,
-                    )
-                }
-                else -> {
-                    val fill = if (isDark) {
-                        Color(0xFF2C2C2E).copy(alpha = if (isDragging) 0.78f else 0.58f)
-                    } else {
-                        Color.White.copy(alpha = if (isDragging) 0.86f else 0.68f)
-                    }
-                    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
-                        alpha = if (isDragging) 0.40f else 0.28f,
-                    )
-                    Modifier
-                        .background(fill, CAPSULE_SHAPE)
-                        .border(0.5.dp, borderColor, CAPSULE_SHAPE)
-                }
-            }
-
-            // Right-edge vertically centered floating capsule rail.
+        Box(modifier = Modifier.fillMaxHeight()) {
+            // Right-edge draggable index rail.
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight()
                     .width(RAIL_WIDTH)
-                    .then(
-                        if (!useGlassDrag && railScale != 1f) {
-                            Modifier.graphicsLayer {
-                                scaleX = railScale
-                                scaleY = railScale
-                            }
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .then(railSurfaceModifier)
-                    .padding(vertical = 6.dp)
+                    .background(railPillColor, CAPSULE_SHAPE)
+                    .padding(vertical = 4.dp)
                     .onSizeChanged { barHeightPx = it.height.toFloat().coerceAtLeast(1f) }
                     .clearAndSetSemantics { }
                     .pointerInput(Unit) {
@@ -314,54 +247,32 @@ fun AlphabetFastScroller(
                     val isDot = label == "·"
                     val isHighlighted = !isDot && activeSection != null && label[0] == activeSection
                     val isPopulated = isDot || label[0] in sectionToFirstGridIndex
-                    val badgeBg = when {
-                        !isHighlighted -> Color.Transparent
-                        isExpressive && isDragging -> MaterialTheme.colorScheme.primary
-                        isExpressive -> MaterialTheme.colorScheme.primaryContainer
-                        isDragging -> accentColor
-                        else -> accentColor.copy(alpha = 0.16f)
-                    }
-                    val textColor = when {
-                        isHighlighted && isExpressive && isDragging -> MaterialTheme.colorScheme.onPrimary
-                        isHighlighted && isExpressive -> MaterialTheme.colorScheme.onPrimaryContainer
-                        isHighlighted && isDragging -> Color.White
-                        isHighlighted -> accentColor
-                        !isPopulated -> unpopulatedColor
-                        else -> populatedColor
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(ACTIVE_BADGE_SIZE)
-                            .then(if (isHighlighted) Modifier.background(badgeBg, CircleShape) else Modifier),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = label,
-                            fontSize = fontSize,
-                            lineHeight = fontSize,
-                            fontWeight = if (isHighlighted) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            color = textColor,
-                            maxLines = 1,
-                        )
-                    }
+                    Text(
+                        text = label,
+                        fontSize = fontSize,
+                        lineHeight = fontSize,
+                        fontWeight = if (isHighlighted) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        color = when {
+                            isHighlighted -> accentColor
+                            !isPopulated -> inactiveColor.copy(alpha = inactiveColor.alpha * 0.45f)
+                            else -> inactiveColor
+                        },
+                        maxLines = 1,
+                    )
                 }
             }
 
-            // Finger-tracking floating letter preview bubble clamped inside the capsule bounds.
+            // Finger-tracking floating letter preview bubble placed outside the rail.
             if (bubbleProgress > 0.005f) {
                 val maxOffsetY = (barHeightPx - bubbleSizePx).coerceAtLeast(0f)
-                val offsetY = (smoothedDragY - bubbleSizePx / 2f).coerceIn(0f, maxOffsetY).roundToInt()
+                val offsetY = (dragCenterY - bubbleSizePx / 2f).coerceIn(0f, maxOffsetY).roundToInt()
                 val bubbleTransform: GraphicsLayerScope.() -> Unit = {
                     val s = lerp(0.72f, 1f, bubbleProgress)
                     scaleX = s
                     scaleY = s
                 }
-                val useGlassBubble = !isExpressive && backdrop != null && !isReducedBlur
-                val bubbleShape = if (isExpressive) {
-                    RoundedCornerShape(topStart = 27.dp, bottomStart = 27.dp, topEnd = 27.dp, bottomEnd = 7.dp)
-                } else {
-                    CircleShape
-                }
+                val useGlass = !isExpressive && backdrop != null && !isReducedBlur
+                val bubbleShape = if (isExpressive) RoundedCornerShape(18.dp) else CircleShape
 
                 Box(
                     modifier = Modifier
@@ -369,14 +280,14 @@ fun AlphabetFastScroller(
                         .offset { IntOffset(x = -railGapPx.roundToInt(), y = offsetY) }
                         .size(BUBBLE_SIZE)
                         .then(
-                            if (useGlassBubble) {
+                            if (useGlass) {
                                 Modifier.liquidGlassSurface(
                                     backdrop = backdrop,
                                     shape = CircleShape,
-                                    blurRadius = 10.dp,
+                                    blurRadius = SaltGlassDefaults.RegularBlurRadius,
                                     refractionHeight = 14.dp,
                                     refractionAmount = 22.dp,
-                                    chromaticAberration = true,
+                                    chromaticAberration = false,
                                     surfaceAlpha = bubbleProgress,
                                     shadowRadius = 16.dp,
                                     shadowOffsetY = 4.dp,
@@ -391,22 +302,22 @@ fun AlphabetFastScroller(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (useGlassBubble) {
+                    if (useGlass) {
                         Text(
                             text = displaySection.toString(),
-                            fontSize = 24.sp,
+                            style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = accentColor,
                             maxLines = 1,
                         )
                     } else {
                         val containerColor = when {
-                            isExpressive -> MaterialTheme.colorScheme.primary
+                            isExpressive -> MaterialTheme.colorScheme.primaryContainer
                             isDark -> Color(0xEB262628).copy(alpha = 0.94f)
                             else -> Color(0xF5FFFFFF)
                         }
                         val contentColor = if (isExpressive) {
-                            MaterialTheme.colorScheme.onPrimary
+                            MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
                             accentColor
                         }
@@ -424,12 +335,12 @@ fun AlphabetFastScroller(
                             color = containerColor,
                             contentColor = contentColor,
                             border = border,
-                            shadowElevation = 6.dp,
+                            shadowElevation = if (isExpressive) 4.dp else 6.dp,
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     text = displaySection.toString(),
-                                    fontSize = 24.sp,
+                                    style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                 )

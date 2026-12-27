@@ -481,9 +481,9 @@ fun MainScreen(
                 }
             }
             val scrollerBottomPadding = if (isLandscapeLayout) {
-                navBarBottom + 66.dp
+                navBarBottom + 14.dp
             } else {
-                navBarBottom + FLOATING_BOTTOM_NAV_CLEARANCE + 64.dp
+                navBarBottom + FLOATING_BOTTOM_NAV_CLEARANCE
             }
             AlphabetFastScroller(
                 apps = currentTabApps,
@@ -530,6 +530,8 @@ fun MainScreen(
                     },
                     backdrop = activeBackdrop,
                     isLandscape = isLandscapeLayout,
+                    searchActive = portraitSearchActive,
+                    onSearchActiveChange = { portraitSearchActive = it },
                     onTitleDoubleTap = {
                         val targetGrid = gridStates[pagerState.currentPage]
                         coroutineScope.launch {
@@ -829,9 +831,15 @@ fun MainScreen(
                 PortraitBottomDock(
                     selectedIndex = pagerState.targetPage,
                     onSelectTab = switchToTab,
-                    appListViewModel = appListViewModel,
                     searchActive = portraitSearchActive,
-                    onSearchActiveChange = { portraitSearchActive = it },
+                    onSearchClick = {
+                        if (portraitSearchActive) {
+                            appListViewModel.searchQuery = ""
+                            portraitSearchActive = false
+                        } else {
+                            portraitSearchActive = true
+                        }
+                    },
                     backdrop = activeBackdrop,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
