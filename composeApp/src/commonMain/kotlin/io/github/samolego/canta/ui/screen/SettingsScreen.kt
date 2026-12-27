@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,6 +39,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +52,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -64,6 +68,8 @@ import io.github.samolego.canta.core.DeviceUser
 import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.data.AppThemeMode
 import io.github.samolego.canta.data.AppUiStyle
+import io.github.samolego.canta.data.bloat.DEFAULT_BLOAT_COMMITS_URL
+import io.github.samolego.canta.data.bloat.DEFAULT_BLOAT_URL
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.about_subtitle
 import io.github.samolego.canta.generated.resources.about_title
@@ -76,9 +82,11 @@ import io.github.samolego.canta.generated.resources.auto_update_bloat_list
 import io.github.samolego.canta.generated.resources.auto_update_bloat_list_description
 import io.github.samolego.canta.generated.resources.bloat_list_url
 import io.github.samolego.canta.generated.resources.bloat_list_url_description
+import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.click_to_expand
 import io.github.samolego.canta.generated.resources.commits_url
 import io.github.samolego.canta.generated.resources.commits_url_description
+import io.github.samolego.canta.generated.resources.confirm
 import io.github.samolego.canta.generated.resources.device_user
 import io.github.samolego.canta.generated.resources.device_user_description
 import io.github.samolego.canta.generated.resources.dhizuku_setting_title
@@ -91,6 +99,9 @@ import io.github.samolego.canta.generated.resources.predictive_back_description
 import io.github.samolego.canta.generated.resources.predictive_back_title
 import io.github.samolego.canta.generated.resources.require_auth_setting
 import io.github.samolego.canta.generated.resources.require_auth_setting_desc
+import io.github.samolego.canta.generated.resources.reset_to_default
+import io.github.samolego.canta.generated.resources.reset_url_confirm_message
+import io.github.samolego.canta.generated.resources.reset_url_confirm_title
 import io.github.samolego.canta.generated.resources.root_mode_title
 import io.github.samolego.canta.generated.resources.root_status_active
 import io.github.samolego.canta.generated.resources.root_status_available
@@ -117,7 +128,10 @@ import io.github.samolego.canta.generated.resources.ui_style_liquid_glass
 import io.github.samolego.canta.generated.resources.ui_style_material_expressive
 import io.github.samolego.canta.generated.resources.ui_style_title
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
+import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.ExpandIcon
+import io.github.samolego.canta.ui.component.LiquidButtonTone
+import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
@@ -125,11 +139,13 @@ import io.github.samolego.canta.ui.component.SaltGroupDivider
 import io.github.samolego.canta.ui.component.SaltRoundedGroup
 import io.github.samolego.canta.ui.component.SaltSectionTitle
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.SettingInlineActionButton
 import io.github.samolego.canta.ui.component.SettingRowPosition
 import io.github.samolego.canta.ui.component.SettingsItem
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.SettingsTextItem
 import io.github.samolego.canta.ui.component.SwitchSettingsItem
+import io.github.samolego.canta.ui.component.cantaDialogCardColor
 import io.github.samolego.canta.ui.menu.GlassMenuActionRow
 import io.github.samolego.canta.ui.menu.GlassSlidingMenuEntry
 import io.github.samolego.canta.ui.menu.LiquidGlassAnchoredMenu
@@ -180,12 +196,17 @@ fun SettingsScreen(
     var themeMenuAnchor by remember { mutableStateOf(Offset.Zero) }
     var showUiStyleMenu by remember { mutableStateOf(false) }
     var uiStyleMenuAnchor by remember { mutableStateOf(Offset.Zero) }
+    var pendingResetUrlTarget by rememberSaveable { mutableStateOf<String?>(null) }
+    var bloatUrlResetToken by remember { mutableIntStateOf(0) }
+    var commitsUrlResetToken by remember { mutableIntStateOf(0) }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val authRequiredTitle = stringResource(Res.string.auth_required)
     val authRequiredSubtitle = stringResource(Res.string.auth_required_description)
 
     // Predictive back collapses the expanded advanced section first before leaving settings.
     PlatformPredictiveBackHandler(
-        enabled = advancedSettingsExpanded && !showUserMenu && !showThemeMenu && !showUiStyleMenu,
+        enabled = advancedSettingsExpanded && !showUserMenu && !showThemeMenu && !showUiStyleMenu && pendingResetUrlTarget == null,
         onProgress = { progress, _ -> advancedBackProgress = progress },
         onCancel = { advancedBackProgress = 0f },
         onBack = {
@@ -468,6 +489,20 @@ fun SettingsScreen(
                                     position = SettingRowPosition.MIDDLE,
                                     keyboardType = KeyboardType.Uri,
                                     storedValue = bloatListUrl,
+                                    resetToken = bloatUrlResetToken,
+                                    imeBottomClearance = if (isTwoColumn) 28.dp else 48.dp,
+                                    headerAction = {
+                                        SettingInlineActionButton(
+                                            label = stringResource(Res.string.reset_to_default),
+                                            icon = CantaIcons.Restore,
+                                            compact = isTwoColumn,
+                                            onClick = {
+                                                focusManager.clearFocus()
+                                                keyboardController?.hide()
+                                                pendingResetUrlTarget = "bloat"
+                                            },
+                                        )
+                                    },
                                     onCommit = settingsViewModel::saveBloatListUrl,
                                 )
                                 SaltGroupDivider()
@@ -479,6 +514,20 @@ fun SettingsScreen(
                                     position = SettingRowPosition.BOTTOM,
                                     keyboardType = KeyboardType.Uri,
                                     storedValue = commitsUrl,
+                                    resetToken = commitsUrlResetToken,
+                                    imeBottomClearance = if (isTwoColumn) 28.dp else 48.dp,
+                                    headerAction = {
+                                        SettingInlineActionButton(
+                                            label = stringResource(Res.string.reset_to_default),
+                                            icon = CantaIcons.Restore,
+                                            compact = isTwoColumn,
+                                            onClick = {
+                                                focusManager.clearFocus()
+                                                keyboardController?.hide()
+                                                pendingResetUrlTarget = "commits"
+                                            },
+                                        )
+                                    },
                                     onCommit = settingsViewModel::saveCommitsUrl,
                                 )
                             }
@@ -511,6 +560,7 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .imePadding()
                         .verticalScroll(scrollState)
                         .horizontalSafeDrawingPadding()
                         .padding(
@@ -666,6 +716,55 @@ fun SettingsScreen(
                         }
                     },
                 )
+            }
+            pendingResetUrlTarget?.let { target ->
+                val isBloatList = target == "bloat"
+                val targetTitle = stringResource(if (isBloatList) Res.string.bloat_list_url else Res.string.commits_url)
+                val defaultUrl = if (isBloatList) DEFAULT_BLOAT_URL else DEFAULT_BLOAT_COMMITS_URL
+                CantaDialog(
+                    onDismissRequest = { pendingResetUrlTarget = null },
+                    title = stringResource(Res.string.reset_url_confirm_title),
+                    buttons = {
+                        LiquidDialogButton(
+                            text = stringResource(Res.string.cancel),
+                            tone = LiquidButtonTone.Neutral,
+                            onClick = { pendingResetUrlTarget = null },
+                        )
+                        LiquidDialogButton(
+                            text = stringResource(Res.string.confirm),
+                            tone = LiquidButtonTone.Primary,
+                            onClick = {
+                                if (isBloatList) {
+                                    settingsViewModel.saveBloatListUrl("")
+                                    bloatUrlResetToken++
+                                } else {
+                                    settingsViewModel.saveCommitsUrl("")
+                                    commitsUrlResetToken++
+                                }
+                                pendingResetUrlTarget = null
+                            },
+                        )
+                    },
+                ) {
+                    Text(
+                        text = stringResource(Res.string.reset_url_confirm_message, targetTitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = cantaDialogCardColor(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = defaultUrl,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        )
+                    }
+                }
             }
         }
     }

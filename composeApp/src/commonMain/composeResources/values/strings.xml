@@ -204,6 +204,9 @@
     <string name="click_to_expand">点击以展开</string>
     <string name="bloat_list_url">软件标记列表 URL</string>
     <string name="bloat_list_url_description">从哪里获取特殊标志和描述。</string>
+    <string name="reset_to_default">还原</string>
+    <string name="reset_url_confirm_title">还原默认链接</string>
+    <string name="reset_url_confirm_message">确定要将「%1$s」还原为默认链接吗？</string>
     <string name="allow_unsafe_selections">允许选择“危险勿删”项</string>
     <string name="allow_unsafe_uninstalls_description">是否允许选择被标记为“危险勿删”的应用（应用预设及遥测组件清理时将跳过此限制）。</string>
     <string name="success">成功 %1$s！</string>

@@ -12,18 +12,27 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -47,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
@@ -55,6 +65,7 @@ import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -63,9 +74,12 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
@@ -593,9 +607,100 @@ fun ExpandIcon(expanded: Boolean) {
 private const val DISABLED_ALPHA = 0.4f
 
 /**
- * A settings row with a text field. The field is seeded from [storedValue]
- * (and re-seeded when it changes), and edits are only saved through
- * [onCommit] on the keyboard's Done action or when the field loses focus.
+ * Compact dual-style inline action pill shown in a settings row header (e.g. Restore URL).
+ * Adapts smoothly to Material 3 Expressive, Liquid Glass, Light/Dark, Power Save, and landscape.
+ */
+@Composable
+fun SettingInlineActionButton(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isReducedBlur = LocalReducedBlur.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) (if (isExpressive) 0.95f else 0.94f) else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+        label = "settingInlineActionScale",
+    )
+    val expressiveCorner by animateDpAsState(
+        targetValue = if (pressed) 10.dp else 16.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        label = "settingInlineActionCorner",
+    )
+    val shape = if (isExpressive) RoundedCornerShape(expressiveCorner) else CAPSULE_SHAPE
+    val containerColor = if (isExpressive) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.primary.copy(
+            alpha = when {
+                isReducedBlur && isDark -> 0.20f
+                isReducedBlur -> 0.12f
+                isDark -> 0.18f
+                else -> 0.10f
+            },
+        )
+    }
+    val contentColor = if (isExpressive) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+    val border = if (isExpressive) {
+        null
+    } else {
+        BorderStroke(
+            width = 0.75.dp,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.34f else 0.22f),
+        )
+    }
+
+    Surface(
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        modifier = modifier.graphicsLayer {
+            scaleX = pressScale
+            scaleY = pressScale
+        },
+        shape = shape,
+        color = containerColor,
+        contentColor = contentColor,
+        border = border,
+        interactionSource = interactionSource,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = if (compact) 10.dp else 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(15.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
+
+/**
+ * A settings row with a text field backed by [rememberTextFieldState] so cursor placement
+ * and horizontal scroll position stay stable when the soft keyboard opens or resizes.
+ * Edits are saved through [onCommit] on keyboard Done, keyboard dismissal, or focus loss.
  */
 @Composable
 fun SettingsTextItem(
@@ -607,12 +712,81 @@ fun SettingsTextItem(
     iconTint: Color = MaterialTheme.colorScheme.primary,
     position: SettingRowPosition = SettingRowPosition.SINGLE,
     keyboardType: KeyboardType = KeyboardType.Text,
+    resetToken: Int = 0,
+    imeBottomClearance: Dp = 48.dp,
+    headerAction: (@Composable () -> Unit)? = null,
 ) {
-    var value by remember(storedValue) { mutableStateOf(storedValue) }
-    val commit = { if (value != storedValue) onCommit(value.trim()) }
+    val textFieldState = rememberTextFieldState(initialText = storedValue, initialSelection = TextRange.Zero)
+    val horizontalScrollState = rememberScrollState()
+    var isFocused by remember { mutableStateOf(false) }
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    var fieldSize by remember { mutableStateOf(IntSize.Zero) }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val density = LocalDensity.current
+    val currentStoredValue by rememberUpdatedState(storedValue)
+    val currentOnCommit by rememberUpdatedState(onCommit)
+    val commit: () -> Unit = {
+        val trimmed = textFieldState.text.toString().trim()
+        if (trimmed != currentStoredValue) {
+            currentOnCommit(trimmed)
+            if (trimmed.isEmpty()) {
+                textFieldState.edit {
+                    replace(0, length, currentStoredValue)
+                    selection = TextRange.Zero
+                }
+            }
+        }
+    }
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+
+    LaunchedEffect(storedValue, resetToken) {
+        val current = textFieldState.text.toString()
+        if (current != storedValue) {
+            textFieldState.edit {
+                replace(0, length, storedValue)
+                selection = TextRange.Zero
+            }
+            if (!isFocused) {
+                horizontalScrollState.scrollTo(0)
+            }
+        } else if (resetToken > 0) {
+            textFieldState.edit { selection = TextRange.Zero }
+            horizontalScrollState.scrollTo(0)
+        }
+    }
+
+    // Scope IME reads to the focused field only so idle settings scrolling pays zero overhead.
+    if (isFocused) {
+        val imeBottomPx = WindowInsets.ime.getBottom(density)
+        val isImeVisible = imeBottomPx > 0
+        var hadImeVisible by remember { mutableStateOf(isImeVisible) }
+
+        LaunchedEffect(isImeVisible) {
+            if (isImeVisible) {
+                hadImeVisible = true
+            } else if (hadImeVisible) {
+                commit()
+                focusManager.clearFocus()
+            }
+        }
+
+        LaunchedEffect(imeBottomPx, fieldSize) {
+            if (imeBottomPx > 0 && fieldSize.height > 0) {
+                delay(60)
+                val extraTopPx = with(density) { 16.dp.toPx() }
+                val extraBottomPx = with(density) { imeBottomClearance.toPx() }
+                bringIntoViewRequester.bringIntoView(
+                    Rect(
+                        left = 0f,
+                        top = -extraTopPx,
+                        right = fieldSize.width.toFloat(),
+                        bottom = fieldSize.height.toFloat() + extraBottomPx,
+                    ),
+                )
+            }
+        }
+    }
 
     val rowContent: @Composable () -> Unit = {
         Row(
@@ -628,35 +802,56 @@ fun SettingsTextItem(
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (isExpressive) FontWeight.Bold else FontWeight.Medium,
-                    modifier = Modifier.padding(bottom = 2.dp),
-                )
-                if (description != null) {
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = if (isExpressive) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier.padding(bottom = if (description != null) 2.dp else 0.dp),
+                        )
+                        if (description != null) {
+                            Text(
+                                text = description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (headerAction != null) {
+                        headerAction()
+                    }
                 }
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = { value = it },
-                    modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) commit() },
-                    shape = RoundedCornerShape(if (isExpressive) 16.dp else 12.dp),
-                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { fieldSize = it }
+                        .bringIntoViewRequester(bringIntoViewRequester),
+                ) {
+                    OutlinedTextField(
+                        state = textFieldState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { focusState ->
+                                val wasFocused = isFocused
+                                isFocused = focusState.isFocused
+                                if (wasFocused && !focusState.isFocused) commit()
+                            },
+                        scrollState = horizontalScrollState,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        shape = RoundedCornerShape(if (isExpressive) 16.dp else 12.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
+                        onKeyboardAction = {
                             commit()
                             focusManager.clearFocus()
                             keyboardController?.hide()
                         },
-                    ),
-                    singleLine = true,
-                )
+                    )
+                }
             }
         }
     }
