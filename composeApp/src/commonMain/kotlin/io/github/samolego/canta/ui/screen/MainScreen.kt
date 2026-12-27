@@ -173,11 +173,22 @@ fun MainScreen(
             drawContent()
         }
     }
+    val scrollerBackdrop = if (isExpressive || isReducedBlur) null else rememberLayerBackdrop()
     val inspectorBackdrop = if (isExpressive || isReducedBlur) null else rememberLayerBackdrop()
-    val combinedOverlayBackdrop = if (activeBackdrop != null && inspectorBackdrop != null) {
+    val scrollerOverlayBackdrop = if (activeBackdrop != null && scrollerBackdrop != null) {
+        rememberCombinedBackdrop(activeBackdrop, scrollerBackdrop)
+    } else {
+        activeBackdrop
+    }
+    val inspectorOverlayBackdrop = if (activeBackdrop != null && inspectorBackdrop != null) {
         rememberCombinedBackdrop(activeBackdrop, inspectorBackdrop)
     } else {
         activeBackdrop
+    }
+    val fullOverlayBackdrop = if (scrollerOverlayBackdrop != null && inspectorBackdrop != null) {
+        rememberCombinedBackdrop(scrollerOverlayBackdrop, inspectorBackdrop)
+    } else {
+        inspectorOverlayBackdrop
     }
 
     var showFiltersMenu by remember { mutableStateOf(false) }
@@ -840,19 +851,28 @@ fun MainScreen(
                 portraitDockBottomInset + FLOATING_BOTTOM_NAV_CLEARANCE
             }
             val scrollerAvailableHeight = maxHeight - topClearance - scrollerBottomPadding
-            AlphabetFastScroller(
-                apps = currentTabApps,
-                headerItemCount = currentHeaderCount,
-                gridState = gridStates[pagerState.currentPage],
-                backdrop = activeBackdrop,
-                topPadding = topClearance,
-                bottomPadding = scrollerBottomPadding,
-                endPadding = inspectorClearance,
-                visible = currentTabApps.isNotEmpty() &&
-                    !appListViewModel.isLoading &&
-                    scrollerAvailableHeight >= 110.dp,
-                modifier = Modifier.align(Alignment.CenterEnd),
-            )
+            val isScrollerVisible = currentTabApps.isNotEmpty() &&
+                !appListViewModel.isLoading &&
+                scrollerAvailableHeight >= 110.dp
+            if (isScrollerVisible) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (scrollerBackdrop != null) Modifier.layerBackdrop(scrollerBackdrop) else Modifier),
+                ) {
+                    AlphabetFastScroller(
+                        apps = currentTabApps,
+                        headerItemCount = currentHeaderCount,
+                        gridState = gridStates[pagerState.currentPage],
+                        backdrop = activeBackdrop,
+                        topPadding = topClearance,
+                        bottomPadding = scrollerBottomPadding,
+                        endPadding = inspectorClearance,
+                        visible = true,
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                    )
+                }
+            }
 
             // Wide landscape Master-Detail Liquid Glass side inspector pane.
             val inspectorOpenProgress by animateFloatAsState(
@@ -908,8 +928,13 @@ fun MainScreen(
                 }
             }
 
-            // Include the split inspector pane in the backdrop sampled by overlays above it.
-            val overlayBackdrop = if (isInspectorVisible) combinedOverlayBackdrop else activeBackdrop
+            // Include the index rail and split inspector pane in the backdrop sampled by overlays above them.
+            val overlayBackdrop = when {
+                isScrollerVisible && isInspectorVisible -> fullOverlayBackdrop
+                isScrollerVisible -> scrollerOverlayBackdrop
+                isInspectorVisible -> inspectorOverlayBackdrop
+                else -> activeBackdrop
+            }
 
             // In-window Liquid Glass popover menus (outside layerBackdrop to prevent recursive capture).
             FiltersMenu(
@@ -927,19 +952,19 @@ fun MainScreen(
                 backdrop = overlayBackdrop,
             )
 
-            // On portrait or narrower landscape screens, show AppInfoDialog modally.
-            val modalApp = inspectedApp
-            if (!useSplitInspector && modalApp != null) {
-                AppInfoDialog(
-                    appInfo = modalApp,
-                    platform = platform,
-                    handler = handler,
-                    onDismiss = { selectedAppPackageName = null },
-                    icon = appListViewModel.iconFor(modalApp),
-                )
-            }
-
             CompositionLocalProvider(LocalLiquidBackdrop provides overlayBackdrop) {
+                // On portrait or narrower landscape screens, show AppInfoDialog modally.
+                val modalApp = inspectedApp
+                if (!useSplitInspector && modalApp != null) {
+                    AppInfoDialog(
+                        appInfo = modalApp,
+                        platform = platform,
+                        handler = handler,
+                        onDismiss = { selectedAppPackageName = null },
+                        icon = appListViewModel.iconFor(modalApp),
+                    )
+                }
+
                 MainDialogs(
                     handler = handler,
                     platform = platform,
