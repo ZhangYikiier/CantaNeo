@@ -158,12 +158,22 @@ fun AppList(
     ) {
         if (onAppClick == null && showAppDialog != null) {
             val info = showAppDialog!!
+            val selectionEnabled = info.badgeInfo != AppBadgeInfo.UNSAFE || allowUnsafeUninstalls
             AppInfoDialog(
                 appInfo = info,
                 platform = platform,
                 handler = handler,
                 onDismiss = { showAppDialog = null },
                 icon = appListModel.iconFor(info),
+                isSelected = info.packageName in appListModel.selectedApps,
+                selectionEnabled = selectionEnabled,
+                onToggleSelect = { checked ->
+                    if (checked) {
+                        appListModel.selectedApps.add(info.packageName)
+                    } else {
+                        appListModel.selectedApps.remove(info.packageName)
+                    }
+                },
             )
         }
 
@@ -218,6 +228,7 @@ fun AppList(
                         ) {
                             SelectAllOption(
                                 checked = allSelected,
+                                isDark = isDark,
                                 onCheckedChange = { selectAll ->
                                     if (selectAll) {
                                         appListModel.selectedApps.addAll(appList.map { it.packageName })
@@ -386,9 +397,9 @@ fun AppList(
 fun SelectAllOption(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    isDark: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(

@@ -1433,7 +1433,7 @@ fun LiquidDialogButton(
                 }
             )
             .clip(pillShape)
-            .then(if (useGlass) interactiveHighlight.modifier else Modifier)
+            .then(if (!LocalReducedBlur.current) interactiveHighlight.modifier else Modifier)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

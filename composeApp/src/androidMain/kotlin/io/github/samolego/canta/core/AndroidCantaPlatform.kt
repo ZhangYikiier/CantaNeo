@@ -11,6 +11,7 @@ import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.widget.Toast
@@ -40,7 +41,11 @@ class AndroidCantaPlatform(
 
     companion object {
         private const val TAG = "AndroidCantaPlatform"
+        private const val POWER_SAVE_REFRESH_THROTTLE_MS = 500L
     }
+
+    @Volatile
+    private var lastPowerSaveRefreshMs: Long = 0L
 
     @Volatile
     private var biometricActivity: FragmentActivity? = null
@@ -65,7 +70,7 @@ class AndroidCantaPlatform(
     private val powerSaveReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
             if (intent?.action == PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) {
-                refreshPowerSaveMode()
+                refreshPowerSaveMode(force = true)
             }
         }
     }
@@ -89,7 +94,12 @@ class AndroidCantaPlatform(
     }
 
     /** Re-reads the system Battery Saver flag to keep UI rendering in sync on focus regain. */
-    fun refreshPowerSaveMode() {
+    fun refreshPowerSaveMode(force: Boolean = false) {
+        val now = SystemClock.elapsedRealtime()
+        if (!force && lastPowerSaveRefreshMs > 0L && now - lastPowerSaveRefreshMs < POWER_SAVE_REFRESH_THROTTLE_MS) {
+            return
+        }
+        lastPowerSaveRefreshMs = now
         _isPowerSaveMode.value = readPowerSaveMode()
     }
 

@@ -257,19 +257,19 @@ class AndroidCantaHandler(
         // Reading labels loads each app's resources, which is slow on a cold
         // start; read packages in parallel, like the ADB helper does.
         val raw = packageManager.getAllPackages()
-            .map { info -> async { readSafely(info) { info.toPackageDetails(packageManager) to info.applicationInfo } } }
+            .map { info -> async { readSafely(info) { info.toPackageDetails(packageManager) } } }
             .awaitAll()
             .filterNotNull()
         val (dpmHidden, dpmSuspended) = if (isDhizukuUsable()) {
             runCatching {
-                DhizukuDevicePolicy.queryRestrictedStates(context, raw.map { it.first.packageName })
+                DhizukuDevicePolicy.queryRestrictedStates(context, raw.map { it.packageName })
             }.onFailure {
                 LogUtils.w(TAG, "查询 Dhizuku 受控状态失败：$it")
             }.getOrDefault(emptySet<String>() to emptySet<String>())
         } else {
             emptySet<String>() to emptySet()
         }
-        val foundPackages = raw.mapTo(HashSet(raw.size)) { it.first.packageName }
+        val foundPackages = raw.mapTo(HashSet(raw.size)) { it.packageName }
         val rootScan = if (isRootActive) {
             runCatching { RootShell.queryAllStatesAndExtraRecords(foundPackages) }
                 .onFailure { LogUtils.w(TAG, "查询 Root 受控状态与隐藏包失败：$it") }
@@ -280,7 +280,7 @@ class AndroidCantaHandler(
         val rootHidden = rootScan?.hiddenPackages.orEmpty()
         val rootSuspended = rootScan?.suspendedPackages.orEmpty()
 
-        val baseList = raw.map { (details, _) ->
+        val baseList = raw.map { details ->
             val pkg = details.packageName
             val enriched = details.copy(
                 hidden = pkg in dpmHidden || pkg in rootHidden,

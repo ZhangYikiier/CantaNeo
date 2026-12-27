@@ -838,6 +838,12 @@ fun TelemetryCleanerScreen(
                 },
                 backdrop = activeBackdrop,
                 maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
+                onScrollToTop = {
+                    scope.launch {
+                        scrollState.animateScrollTo(0)
+                        if (isTwoColumn) leftScrollState.animateScrollTo(0)
+                    }
+                },
                 modifier = Modifier.align(Alignment.TopCenter),
                 actions = {
                     if (isTwoColumn) {
@@ -908,6 +914,15 @@ fun TelemetryCleanerScreen(
                     handler = handler,
                     onDismiss = { inspectedPackageName = null },
                     icon = appListViewModel.iconFor(info),
+                    isSelected = info.packageName in selectedPackages,
+                    selectionEnabled = true,
+                    onToggleSelect = { checked ->
+                        if (checked) {
+                            selectedPackages.add(info.packageName)
+                        } else {
+                            selectedPackages.remove(info.packageName)
+                        }
+                    },
                 )
             }
 

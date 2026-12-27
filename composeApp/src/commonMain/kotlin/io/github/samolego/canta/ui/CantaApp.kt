@@ -169,6 +169,16 @@ private fun CantaNavigation(
     val presetViewModel: PresetsViewModel = viewModel(viewModelStoreOwner = vmOwner) {
         PresetsViewModel(deps.presetStore, handler, platform)
     }
+    var savedEditingPresetUuid by rememberSaveable { mutableStateOf(presetViewModel.editingPreset?.uuid) }
+    remember(savedEditingPresetUuid) {
+        if (presetViewModel.editingPreset == null && savedEditingPresetUuid != null) {
+            presetViewModel.restoreEditingPreset(savedEditingPresetUuid)
+        }
+        true
+    }
+    LaunchedEffect(presetViewModel.editingPreset) {
+        savedEditingPresetUuid = presetViewModel.editingPreset?.uuid
+    }
     val mainViewModel: MainViewModel = viewModel(viewModelStoreOwner = vmOwner) {
         MainViewModel(handler, platform, deps.settings, appListViewModel)
     }
@@ -264,6 +274,7 @@ private fun CantaNavigation(
                             onSuccess = {
                                 appListViewModel.selectedApps.clear()
                                 presetViewModel.editingPreset = null
+                                savedEditingPresetUuid = null
                                 coroutineScope.launch {
                                     platform.showMessage(
                                         getString(Res.string.preset_edit_saved_summary, newApps.size, addedCount, removedCount)
@@ -279,6 +290,7 @@ private fun CantaNavigation(
                     onPresetEditCancel = {
                         appListViewModel.selectedApps.clear()
                         presetViewModel.editingPreset = null
+                        savedEditingPresetUuid = null
                         navController.navigate(Screen.Presets.route) { launchSingleTop = true }
                     },
                     navigateToPage = { navController.navigate(it) { launchSingleTop = true } },

@@ -3,18 +3,31 @@ package io.github.samolego.canta.ui.dialog.preset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.data.preset.CantaPresetData
 import io.github.samolego.canta.data.preset.PresetAppAction
 import io.github.samolego.canta.generated.resources.Res
@@ -37,10 +50,13 @@ import io.github.samolego.canta.generated.resources.preset_name_placeholder
 import io.github.samolego.canta.generated.resources.preset_save_error
 import io.github.samolego.canta.generated.resources.save
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.ClearFocusOnImeDismissEffect
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.PresetsViewModel
+import kotlinx.coroutines.flow.drop
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -53,9 +69,25 @@ private fun PresetDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, description: String) -> Unit
 ) {
-    var name by rememberSaveable(initialName) { mutableStateOf(initialName) }
-    var presetDescription by rememberSaveable(initialDescription) { mutableStateOf(initialDescription) }
-    var nameError by rememberSaveable(initialName) { mutableStateOf(false) }
+    val nameState = rememberTextFieldState(initialText = initialName)
+    val descState = rememberTextFieldState(initialText = initialDescription)
+    var nameTouched by rememberSaveable(initialName) { mutableStateOf(false) }
+    LaunchedEffect(nameState) {
+        snapshotFlow { nameState.text.toString() }
+            .drop(1)
+            .collect { nameTouched = true }
+    }
+    val nameText = nameState.text.toString()
+    val nameError = nameTouched && nameText.isBlank()
+    var nameFocused by remember { mutableStateOf(false) }
+    var descFocused by remember { mutableStateOf(false) }
+    val descFocusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val fieldShape = RoundedCornerShape(
+        if (LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE) 16.dp else 12.dp,
+    )
+    ClearFocusOnImeDismissEffect(isFocused = nameFocused || descFocused)
 
     CantaDialog(
         onDismissRequest = onDismiss,
@@ -70,8 +102,8 @@ private fun PresetDialog(
             LiquidDialogButton(
                 text = stringResource(Res.string.save),
                 tone = LiquidButtonTone.Primary,
-                enabled = name.isNotBlank(),
-                onClick = { onConfirm(name.trim(), presetDescription.trim()) },
+                enabled = nameText.isNotBlank(),
+                onClick = { onConfirm(nameText.trim(), descState.text.toString().trim()) },
             )
         },
     ) {
@@ -91,11 +123,7 @@ private fun PresetDialog(
             }
 
             OutlinedTextField(
-                value = name,
-                onValueChange = {
-                    name = it
-                    nameError = it.isBlank()
-                },
+                state = nameState,
                 label = { Text(stringResource(Res.string.preset_name)) },
                 placeholder = { Text(stringResource(Res.string.preset_name_placeholder)) },
                 isError = nameError,
@@ -103,17 +131,30 @@ private fun PresetDialog(
                 if (nameError) {
                     { Text(stringResource(Res.string.preset_name_missing_error)) }
                 } else null,
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+                shape = fieldShape,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                onKeyboardAction = { descFocusRequester.requestFocus() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { nameFocused = it.isFocused },
             )
 
             OutlinedTextField(
-                value = presetDescription,
-                onValueChange = { presetDescription = it },
+                state = descState,
                 label = { Text(stringResource(Res.string.optional_description)) },
                 placeholder = { Text(stringResource(Res.string.preset_description_placeholder)) },
-                modifier = Modifier.fillMaxWidth(),
-                maxLines = 3
+                shape = fieldShape,
+                lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 3),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                onKeyboardAction = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(descFocusRequester)
+                    .onFocusChanged { descFocused = it.isFocused },
             )
         }
     }

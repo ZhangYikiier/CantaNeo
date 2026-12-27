@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -63,9 +67,23 @@ fun ScreenTopBar(
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
     maxContentWidth: Dp = Dp.Unspecified,
+    onScrollToTop: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val capsuleShape = CAPSULE_SHAPE
+    val haptic = LocalHapticFeedback.current
+    val doubleTapModifier = if (onScrollToTop != null) {
+        Modifier.pointerInput(onScrollToTop) {
+            detectTapGestures(
+                onDoubleTap = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onScrollToTop()
+                },
+            )
+        }
+    } else {
+        Modifier
+    }
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     if (isExpressive) {
         val interactionSource = remember { MutableInteractionSource() }
@@ -133,14 +151,24 @@ fun ScreenTopBar(
                         }
                     }
                     Spacer(modifier = Modifier.width(12.dp))
-                    ProvideTextStyle(
-                        MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        ),
-                    ) {
-                        title()
+                    Box(modifier = doubleTapModifier) {
+                        ProvideTextStyle(
+                            MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            ),
+                        ) {
+                            title()
+                        }
                     }
+                }
+                if (onScrollToTop != null) {
+                    Spacer(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .then(doubleTapModifier),
+                    )
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -226,6 +254,15 @@ fun ScreenTopBar(
                 ) {
                     title()
                 }
+            }
+
+            if (onScrollToTop != null) {
+                Spacer(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .then(doubleTapModifier),
+                )
             }
 
             Row(

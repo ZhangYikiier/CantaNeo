@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -15,9 +18,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,6 +39,7 @@ import io.github.samolego.canta.generated.resources.paste_preset_json
 import io.github.samolego.canta.generated.resources.paste_preset_json_here
 import io.github.samolego.canta.generated.resources.text
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.ClearFocusOnImeDismissEffect
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.SegmentedPillSwitcher
@@ -49,7 +55,10 @@ fun ImportPresetDialog(
 ) {
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
     val selectedTab = ImportSource.entries[selectedTabIndex.coerceIn(0, ImportSource.entries.lastIndex)]
-    var jsonText by rememberSaveable { mutableStateOf("") }
+    val jsonState = rememberTextFieldState()
+    val jsonText = jsonState.text.toString()
+    var jsonFocused by remember { mutableStateOf(false) }
+    ClearFocusOnImeDismissEffect(isFocused = jsonFocused)
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val clipboardLabel = stringResource(Res.string.clipboard)
@@ -127,12 +136,13 @@ fun ImportPresetDialog(
                         )
 
                         OutlinedTextField(
-                            value = jsonText,
-                            onValueChange = { jsonText = it },
+                            state = jsonState,
                             placeholder = { Text(stringResource(Res.string.paste_preset_json_here)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            minLines = 3,
-                            maxLines = 6,
+                            shape = RoundedCornerShape(if (isExpressive) 16.dp else 12.dp),
+                            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 6),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { jsonFocused = it.isFocused },
                         )
                     }
                 }

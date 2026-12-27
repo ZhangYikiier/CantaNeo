@@ -30,6 +30,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -61,6 +62,7 @@ import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.theme.LocalReducedBlur
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private data class OpenSourceLibrary(
@@ -175,6 +177,7 @@ fun OpenSourceLicensesScreen(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scrollState = rememberScrollState()
     val leftScrollState = rememberScrollState()
+    val licensesScope = rememberCoroutineScope()
     val showTopBlur by remember(scrollState, leftScrollState) {
         derivedStateOf { scrollState.canScrollBackward || leftScrollState.canScrollBackward }
     }
@@ -351,6 +354,12 @@ fun OpenSourceLicensesScreen(
                 },
                 backdrop = activeBackdrop,
                 maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
+                onScrollToTop = {
+                    licensesScope.launch {
+                        scrollState.animateScrollTo(0)
+                        if (isTwoColumn) leftScrollState.animateScrollTo(0)
+                    }
+                },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }

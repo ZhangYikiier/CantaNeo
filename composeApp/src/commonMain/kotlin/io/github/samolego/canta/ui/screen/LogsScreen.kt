@@ -52,6 +52,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateSet
@@ -87,6 +88,7 @@ import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.util.LogUtils
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -109,6 +111,7 @@ fun LogsScreen(
     }
     val logsCopiedText = stringResource(Res.string.log_copied)
     val listState = rememberLazyGridState()
+    val logsScope = rememberCoroutineScope()
     val layoutDirection = LocalLayoutDirection.current
     val safeHorizontal = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
     val safeStart = safeHorizontal.calculateStartPadding(layoutDirection)
@@ -197,6 +200,18 @@ fun LogsScreen(
                 onNavigateBack = onNavigateBack,
                 title = { Text(stringResource(Res.string.logs)) },
                 backdrop = activeBackdrop,
+                onScrollToTop = if (logs.isNotEmpty()) {
+                    {
+                        logsScope.launch {
+                            if (listState.firstVisibleItemIndex > 12) {
+                                listState.scrollToItem(12)
+                            }
+                            listState.animateScrollToItem(0)
+                        }
+                    }
+                } else {
+                    null
+                },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
             if (logs.isNotEmpty()) {

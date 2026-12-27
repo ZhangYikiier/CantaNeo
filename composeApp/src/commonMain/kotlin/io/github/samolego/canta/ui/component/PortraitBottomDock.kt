@@ -26,8 +26,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -378,26 +378,26 @@ fun PortraitBottomDock(
                                 contentDescription = stringResource(Res.string.back),
                             )
                         }
+                        val searchFieldState = rememberSyncedTextFieldState(appListViewModel.searchQuery) {
+                            appListViewModel.searchQuery = it
+                        }
                         BasicTextField(
-                            value = appListViewModel.searchQuery,
-                            onValueChange = { appListViewModel.searchQuery = it },
+                            state = searchFieldState,
                             modifier = Modifier
                                 .weight(1f)
                                 .then(childAlphaMod)
                                 .focusRequester(searchFocusRequester),
-                            singleLine = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(
                                 color = MaterialTheme.colorScheme.onSurface,
                             ),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(
-                                onSearch = {
-                                    focusManager.clearFocus()
-                                    keyboardController?.hide()
-                                },
-                            ),
-                            decorationBox = { innerTextField ->
+                            onKeyboardAction = {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                            },
+                            decorator = { innerTextField ->
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()

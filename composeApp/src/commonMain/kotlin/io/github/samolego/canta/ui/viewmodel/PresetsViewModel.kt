@@ -30,6 +30,11 @@ class PresetsViewModel(
     /** The preset whose apps are being edited on the main screen, if any. */
     var editingPreset by mutableStateOf<CantaPresetData?>(null)
 
+    /** Restores [editingPreset] by UUID after process-death recreation. */
+    fun restoreEditingPreset(uuid: String?) {
+        editingPreset = uuid?.let { id -> presets.value.firstOrNull { it.uuid == id } }
+    }
+
     val presets: StateFlow<List<CantaPresetData>> = presetStore.presetsFlow
 
     /** Runs a store [operation], then reports its outcome to [onSuccess] / [onError]. */

@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import io.github.samolego.canta.core.AndroidCantaHandler
 import io.github.samolego.canta.core.AndroidCantaPlatform
 import io.github.samolego.canta.core.CantaAppDependencies
+import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.clearAndroidPinyinSortCache
 
 class CantaApplication : Application(), ViewModelStoreOwner {
@@ -35,6 +36,7 @@ class CantaApplication : Application(), ViewModelStoreOwner {
             (dependencies.handler as? AndroidCantaHandler)?.onBackgroundTrim()
             dependencies.bloatRepository.clearMemoryCache()
             clearAndroidPinyinSortCache()
+            LogUtils.trimToRecent(keepMax = 100)
         } else if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
             platform.notifyMemoryTrim(keepMax = 24)
             (dependencies.handler as? AndroidCantaHandler)?.onBackgroundTrim()

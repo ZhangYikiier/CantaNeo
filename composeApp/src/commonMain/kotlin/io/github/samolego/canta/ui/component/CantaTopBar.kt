@@ -30,8 +30,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -327,26 +327,26 @@ fun CantaTopBar(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
+                    val searchFieldState = rememberSyncedTextFieldState(appListViewModel.searchQuery) {
+                        appListViewModel.searchQuery = it
+                    }
                     BasicTextField(
-                        value = appListViewModel.searchQuery,
-                        onValueChange = { appListViewModel.searchQuery = it },
+                        state = searchFieldState,
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(searchFocusRequester)
                             .onFocusChanged { inlineSearchFocused = it.isFocused },
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(
                             color = MaterialTheme.colorScheme.onSurface,
                         ),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(
-                            onSearch = {
-                                focusManager.clearFocus()
-                                keyboardController?.hide()
-                            },
-                        ),
-                        decorationBox = { innerTextField ->
+                        onKeyboardAction = {
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                        },
+                        decorator = { innerTextField ->
                             Box(
                                 modifier = Modifier.fillMaxWidth(),
                                 contentAlignment = Alignment.CenterStart,
@@ -625,26 +625,26 @@ private fun ExpressiveTopBarContent(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(modifier = Modifier.width(8.dp))
+                        val expressiveSearchFieldState = rememberSyncedTextFieldState(appListViewModel.searchQuery) {
+                            appListViewModel.searchQuery = it
+                        }
                         BasicTextField(
-                            value = appListViewModel.searchQuery,
-                            onValueChange = { appListViewModel.searchQuery = it },
+                            state = expressiveSearchFieldState,
                             modifier = Modifier
                                 .weight(1f)
                                 .focusRequester(searchFocusRequester)
                                 .onFocusChanged { onInlineSearchFocusedChange(it.isFocused) },
-                            singleLine = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(
                                 color = MaterialTheme.colorScheme.onSurface,
                             ),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(
-                                onSearch = {
-                                    focusManager.clearFocus()
-                                    keyboardController?.hide()
-                                },
-                            ),
-                            decorationBox = { innerTextField ->
+                            onKeyboardAction = {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                            },
+                            decorator = { innerTextField ->
                                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                                     if (appListViewModel.searchQuery.isEmpty()) {
                                         Text(

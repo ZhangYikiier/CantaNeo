@@ -407,7 +407,7 @@ fun MainScreen(
 
             // Pressing back during preset-add cancels edit mode and returns to Presets with live preview.
             PlatformPredictiveBackHandler(
-                enabled = presetEditMode && !anyOverlayOpen,
+                enabled = presetEditMode && !portraitSearchActive && !anyOverlayOpen,
                 onProgress = { progress, edge ->
                     presetEditBackProgress = progress
                     presetEditBackEdge = edge
@@ -491,7 +491,13 @@ fun MainScreen(
                         gridState = gridStates[page],
                         isPullRefreshing = isPullRefreshing,
                         includeImeBottomPadding = !isLandscapeLayout && portraitSearchActive,
-                        onAppClick = { selectedAppPackageName = it.packageName },
+                        onAppClick = { info ->
+                            selectedAppPackageName = if (useSplitInspector && selectedAppPackageName == info.packageName) {
+                                null
+                            } else {
+                                info.packageName
+                            }
+                        },
                     )
                 }
             }
@@ -885,8 +891,12 @@ fun MainScreen(
                     val pillShape = CAPSULE_SHAPE
                     val totalSelected = appListViewModel.selectedApps.size
                     val baseline = presetEditBaseline.orEmpty()
-                    val addedCount = appListViewModel.selectedApps.count { it !in baseline }
-                    val removedCount = baseline.count { it !in appListViewModel.selectedApps }
+                    val addedCount by remember(baseline, appListViewModel) {
+                        derivedStateOf { appListViewModel.selectedApps.count { it !in baseline } }
+                    }
+                    val removedCount by remember(baseline, appListViewModel) {
+                        derivedStateOf { baseline.count { it !in appListViewModel.selectedApps } }
+                    }
                     val editBackDir = if (presetEditBackEdge == 0) 1f else -1f
                     val bannerAlpha = (editBannerProgress * (1f - 0.40f * presetEditBackProgress)).fastCoerceIn(0f, 1f)
                     val bannerTransform: GraphicsLayerScope.() -> Unit = {
@@ -990,12 +1000,22 @@ fun MainScreen(
                 // On portrait or narrower landscape screens, show AppInfoDialog modally.
                 val modalApp = inspectedApp
                 if (!useSplitInspector && modalApp != null) {
+                    val modalSelectionEnabled = modalApp.badgeInfo != AppBadgeInfo.UNSAFE || allowUnsafeUninstalls
                     AppInfoDialog(
                         appInfo = modalApp,
                         platform = platform,
                         handler = handler,
                         onDismiss = { selectedAppPackageName = null },
                         icon = appListViewModel.iconFor(modalApp),
+                        isSelected = modalApp.packageName in appListViewModel.selectedApps,
+                        selectionEnabled = modalSelectionEnabled,
+                        onToggleSelect = { checked ->
+                            if (checked) {
+                                appListViewModel.selectedApps.add(modalApp.packageName)
+                            } else {
+                                appListViewModel.selectedApps.remove(modalApp.packageName)
+                            }
+                        },
                     )
                 }
 
@@ -1074,7 +1094,8 @@ private fun MainAlphabetFastScroller(
             val showSelectAll = currentAppType == AppsType.RESTRICTED ||
                 currentAppType == AppsType.UNINSTALLED ||
                 (enableSelectAll && appListViewModel.selectedFilter.badgeInfo == AppBadgeInfo.RECOMMENDED)
-            val hasSelected = appListViewModel.selectedAppsSorted.any(currentAppType::matches)
+            val hasSelected = appListViewModel.selectedApps.isNotEmpty() &&
+                appListViewModel.selectedAppsSorted.any(currentAppType::matches)
             (if (showSelectAll) 1 else 0) + (if (hasSelected) 1 else 0)
         }
     }

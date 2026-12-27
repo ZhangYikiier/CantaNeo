@@ -56,9 +56,11 @@ import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.util.ALPHABET_INDEX_SECTIONS
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+private val FULL_RAIL_LABELS = ALPHABET_INDEX_SECTIONS.map { it.toString() }
 private val COMPACT_RAIL_LABELS = listOf("0", "·", "A", "·", "I", "·", "R", "·", "Z", "·", "#")
 private val ULTRA_COMPACT_RAIL_LABELS = listOf("0", "·", "A", "·", "N", "·", "Z", "·", "#")
 private val RAIL_WIDTH = 22.dp
@@ -183,7 +185,7 @@ fun AlphabetFastScroller(
     ) {
         val displayedLabels = remember(maxHeight) {
             when {
-                maxHeight >= 392.dp -> ALPHABET_INDEX_SECTIONS.map { it.toString() }
+                maxHeight >= 392.dp -> FULL_RAIL_LABELS
                 maxHeight >= 170.dp -> COMPACT_RAIL_LABELS
                 else -> ULTRA_COMPACT_RAIL_LABELS
             }
@@ -210,6 +212,8 @@ fun AlphabetFastScroller(
                             down.consume()
                             isDragging = true
                             var gestureSection: Char? = null
+                            var lastTargetIndex: Int? = null
+                            var scrollJob: Job? = null
 
                             fun handleY(y: Float) {
                                 val h = latestBarHeightPx.coerceAtLeast(1f)
@@ -223,8 +227,11 @@ fun AlphabetFastScroller(
                                     gestureSection = sec
                                     draggedSection = sec
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    resolveTargetIndex(sec, latestSectionMap)?.let { target ->
-                                        coroutineScope.launch {
+                                    val target = resolveTargetIndex(sec, latestSectionMap)
+                                    if (target != null && target != lastTargetIndex) {
+                                        lastTargetIndex = target
+                                        scrollJob?.cancel()
+                                        scrollJob = coroutineScope.launch {
                                             latestGridState.scrollToItem(target)
                                         }
                                     }

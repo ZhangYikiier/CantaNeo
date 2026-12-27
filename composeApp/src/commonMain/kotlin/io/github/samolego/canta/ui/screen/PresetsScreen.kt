@@ -43,8 +43,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,6 +56,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
@@ -176,6 +177,7 @@ import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
 import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.progressiveScrollEdgeFade
+import io.github.samolego.canta.ui.component.rememberSyncedTextFieldState
 import io.github.samolego.canta.ui.dialog.preset.ImportPresetDialog
 import io.github.samolego.canta.ui.dialog.preset.PresetCreateDialog
 import io.github.samolego.canta.ui.dialog.preset.PresetEditDialog
@@ -278,6 +280,7 @@ fun PresetsScreen(
     val shareLabel = stringResource(Res.string.share)
     val deleteLabel = stringResource(Res.string.delete)
     val presetsListState = rememberLazyGridState()
+    val presetsScope = rememberCoroutineScope()
     val showTopBlur by remember(presetsListState) { derivedStateOf { presetsListState.canScrollBackward } }
 
     CompositionLocalProvider(
@@ -347,6 +350,18 @@ fun PresetsScreen(
                 onNavigateBack = { onNavigateBack(null) },
                 title = { Text(stringResource(Res.string.presets)) },
                 backdrop = activeBackdrop,
+                onScrollToTop = if (presets.isNotEmpty()) {
+                    {
+                        presetsScope.launch {
+                            if (presetsListState.firstVisibleItemIndex > 12) {
+                                presetsListState.scrollToItem(12)
+                            }
+                            presetsListState.animateScrollToItem(0)
+                        }
+                    }
+                } else {
+                    null
+                },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
             if (presets.isNotEmpty()) {
@@ -628,8 +643,17 @@ private fun ApplyPresetDiffDialog(
     val diffListState = rememberLazyGridState()
     val showDiffTopBlur by remember(diffListState) { derivedStateOf { diffListState.canScrollBackward } }
     val showDiffBottomBlur by remember(diffListState) { derivedStateOf { diffListState.canScrollForward } }
-    val selectedPackages = remember(report.preset.uuid, report.diffs) {
+    val selectedPackages = rememberSaveable(
+        report.preset.uuid,
+        saver = listSaver<SnapshotStateSet<String>, String>(
+            save = { it.toList() },
+            restore = { mutableStateSetOf<String>().apply { addAll(it) } },
+        ),
+    ) {
         mutableStateSetOf<String>().apply { addAll(report.diffs.map { it.packageName }) }
+    }
+    LaunchedEffect(report.diffs) {
+        selectedPackages.retainAll(report.diffs.mapTo(HashSet(report.diffs.size)) { it.packageName })
     }
 
     if (report.diffs.isEmpty()) {
@@ -1019,7 +1043,9 @@ private fun PresetOverviewDialog(
         ),
     ) { mutableStateSetOf() }
     var lastRemoveCount by remember { mutableIntStateOf(0) }
-    var showRemoveConfirm by remember { mutableStateOf(false) }
+    var showRemoveConfirm by rememberSaveable(preset.uuid) { mutableStateOf(false) }
+    var removalBackProgress by remember { mutableFloatStateOf(0f) }
+    var removalBackEdge by remember { mutableIntStateOf(0) }
 
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -1058,6 +1084,19 @@ private fun PresetOverviewDialog(
     if (selectedForRemoval.isNotEmpty()) {
         lastRemoveCount = selectedForRemoval.size
     }
+
+    PlatformPredictiveBackHandler(
+        enabled = selectedForRemoval.isNotEmpty() && !searchActive && !showRemoveConfirm,
+        onProgress = { progress, edge ->
+            removalBackProgress = progress
+            removalBackEdge = edge
+        },
+        onCancel = { removalBackProgress = 0f },
+        onBack = {
+            removalBackProgress = 0f
+            selectedForRemoval.clear()
+        },
+    )
 
     PlatformPredictiveBackHandler(
         enabled = searchActive && !showRemoveConfirm,
@@ -1157,7 +1196,7 @@ private fun PresetOverviewDialog(
     CantaDialog(
         onDismissRequest = onDismiss,
         widthFraction = WIDE_DIALOG_WIDTH,
-        dismissible = !searchActive && !showRemoveConfirm,
+        dismissible = !searchActive && !showRemoveConfirm && selectedForRemoval.isEmpty(),
         contentPadding = 0.dp,
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -1535,21 +1574,19 @@ private fun PresetOverviewDialog(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            val searchFieldState = rememberSyncedTextFieldState(searchQuery) { searchQuery = it }
                             BasicTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                singleLine = true,
+                                state = searchFieldState,
+                                lineLimits = TextFieldLineLimits.SingleLine,
                                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 ),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(
-                                    onSearch = {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                    },
-                                ),
+                                onKeyboardAction = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .focusRequester(focusRequester),
@@ -1595,6 +1632,8 @@ private fun PresetOverviewDialog(
                         tint = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
                         backdrop = overviewOverlayBackdrop,
+                        predictiveBackProgress = removalBackProgress,
+                        swipeEdge = removalBackEdge,
                         surfaceAlpha = deleteProgress,
                         height = 44.dp,
                         horizontalPadding = 16.dp,
@@ -1836,10 +1875,10 @@ private fun PresetCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(if (isExpressive) 26.dp else 20.dp),
-        color = when {
-            isExpressive && isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
-            isDark -> MaterialTheme.colorScheme.surfaceContainer
-            else -> MaterialTheme.colorScheme.surfaceContainerLowest
+        color = if (isExpressive) {
+            if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+        } else {
+            liquidGlassCardContainerColor()
         },
         border = BorderStroke(
             if (isExpressive) 0.5.dp else 0.75.dp,

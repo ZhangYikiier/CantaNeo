@@ -68,8 +68,26 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setAutoUpdateBloatList(autoUpdate: Boolean) = update { it.copy(autoUpdateBloatList = autoUpdate) }
     suspend fun setDisableRiskDialog(disable: Boolean) = update { it.copy(disableRiskDialog = disable) }
     suspend fun setLatestCommitHash(hash: String) = update { it.copy(latestBloatCommitHash = hash) }
-    suspend fun setBloatListUrl(url: String) = update { it.copy(bloatListUrl = url) }
-    suspend fun setCommitsUrl(url: String) = update { it.copy(commitsUrl = url) }
+    suspend fun setBloatListUrl(url: String) = update { current ->
+        val normalized = url.trim().let { if (it == DEFAULT_BLOAT_URL) "" else it }
+        val prevEffective = current.bloatListUrl.ifEmpty { DEFAULT_BLOAT_URL }
+        val nextEffective = normalized.ifEmpty { DEFAULT_BLOAT_URL }
+        if (nextEffective != prevEffective) {
+            current.copy(bloatListUrl = normalized, latestBloatCommitHash = "")
+        } else {
+            current.copy(bloatListUrl = normalized)
+        }
+    }
+    suspend fun setCommitsUrl(url: String) = update { current ->
+        val normalized = url.trim().let { if (it == DEFAULT_BLOAT_COMMITS_URL) "" else it }
+        val prevEffective = current.commitsUrl.ifEmpty { DEFAULT_BLOAT_COMMITS_URL }
+        val nextEffective = normalized.ifEmpty { DEFAULT_BLOAT_COMMITS_URL }
+        if (nextEffective != prevEffective) {
+            current.copy(commitsUrl = normalized, latestBloatCommitHash = "")
+        } else {
+            current.copy(commitsUrl = normalized)
+        }
+    }
     suspend fun setAllowUnsafeUninstalls(allow: Boolean) = update { it.copy(allowUnsafeUninstalls = allow) }
     suspend fun setAuthEnabled(enabled: Boolean) = update { it.copy(authEnabled = enabled) }
     suspend fun setThemeMode(mode: AppThemeMode) = update { it.copy(themeMode = mode.protoValue) }

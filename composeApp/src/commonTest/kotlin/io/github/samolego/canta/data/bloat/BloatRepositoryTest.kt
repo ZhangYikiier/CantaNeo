@@ -134,4 +134,32 @@ class BloatRepositoryTest {
         val cachedKeys = Json.parseToJsonElement(cache.content!!.decodeToString()).jsonObject.keys
         assertEquals(setOf("com.keep", "com.badge_only"), cachedKeys)
     }
+
+    @Test
+    fun changingBloatUrlBypassesCooldownAndRefetches() = runTest {
+        val altUrl = "https://example.com/custom_uad.json"
+        val altJson = """{"com.alt": {"description": "Alt", "removal": "Recommended"}}"""
+        val requestedUrls = mutableListOf<String>()
+        val fetcher = HttpTextFetcher { url, _ ->
+            requestedUrls += url
+            when {
+                url == altUrl -> altJson
+                "api.github.com" in url -> """[{"sha": "same"}]"""
+                else -> listJson
+            }
+        }
+        val settings = settings(latestHash = "same", autoUpdate = true)
+        val cache = MemoryStorage(cachedJson.encodeToByteArray())
+        val repo = BloatRepository(fetcher, cache, settings)
+
+        val first = repo.load()
+        assertEquals(setOf("com.cached"), first.keys)
+
+        settings.setBloatListUrl(altUrl)
+        assertEquals("", settings.latestCommitHashFlow.first())
+
+        val second = repo.load()
+        assertEquals(setOf("com.alt"), second.keys)
+        assertTrue(altUrl in requestedUrls)
+    }
 }

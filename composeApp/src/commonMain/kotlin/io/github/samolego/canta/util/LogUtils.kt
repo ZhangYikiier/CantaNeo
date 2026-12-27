@@ -21,6 +21,8 @@ internal expect fun platformLog(level: LogUtils.LogLevel, tag: String, message: 
  */
 object LogUtils {
     internal const val MAX_LOGS = 500
+    internal const val MAX_MESSAGE_LENGTH = 4_000
+    private const val TRUNCATION_SUFFIX = "\n…(已截断)"
 
     data class LogSnapshot(
         val nextId: Long = 1L,
@@ -48,7 +50,12 @@ object LogUtils {
 
     private fun log(level: LogLevel, tag: String, message: String, throwable: Throwable? = null) {
         platformLog(level, tag, message, throwable)
-        val text = throwable?.let { "$message\n${it.stackTraceToString()}" } ?: message
+        val rawText = throwable?.let { "$message\n${it.stackTraceToString()}" } ?: message
+        val text = if (rawText.length > MAX_MESSAGE_LENGTH) {
+            rawText.take(MAX_MESSAGE_LENGTH) + TRUNCATION_SUFFIX
+        } else {
+            rawText
+        }
         val now = currentTimeMillis()
         val formattedTime = formatTimestamp(now)
         _snapshot.update { current ->
@@ -71,6 +78,23 @@ object LogUtils {
     }
 
     fun getLogs(): List<LogEntry> = _snapshot.value.entries
+
+    /** Keeps at most the most recent [keepMax] entries to reduce memory under background trim. */
+    fun trimToRecent(keepMax: Int = 100) {
+        val target = keepMax.coerceAtLeast(0)
+        _snapshot.update { current ->
+            if (current.entries.size <= target) {
+                current
+            } else {
+                val trimmed = if (target == 0) {
+                    emptyList()
+                } else {
+                    current.entries.subList(current.entries.size - target, current.entries.size)
+                }
+                current.copy(entries = trimmed)
+            }
+        }
+    }
 
     fun clear() {
         _snapshot.update { it.copy(entries = emptyList()) }

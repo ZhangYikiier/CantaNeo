@@ -55,6 +55,9 @@ class BloatRepository(
     @Volatile
     private var lastRemoteCheckMs: Long = 0L
 
+    @Volatile
+    private var lastCheckedUrls: Pair<String, String>? = null
+
     /** Dispatcher used for background parsing and sorting off the main thread. */
     internal val computeDispatcher: CoroutineDispatcher get() = workDispatcher
 
@@ -83,12 +86,16 @@ class BloatRepository(
 
     suspend fun load(): Map<String, BloatData> {
         val cached = memoryCache ?: withContext(workDispatcher) { readCache() }?.also { memoryCache = it }
+        val currentUrls = settings.bloatListUrlFlow.first() to settings.commitsUrlFlow.first()
+        val urlsChanged = lastCheckedUrls != null && lastCheckedUrls != currentUrls
         if (cached == null) {
             LogUtils.i(TAG, "本地无标注列表缓存，正在下载")
-        } else if (!settings.autoUpdateBloatListFlow.first()) {
+        } else if (!urlsChanged && !settings.autoUpdateBloatListFlow.first()) {
+            lastCheckedUrls = currentUrls
             LogUtils.i(TAG, "自动更新标注列表已关闭，使用本地缓存")
             return cached
-        } else if (lastRemoteCheckMs > 0L && currentTimeMillis() - lastRemoteCheckMs < REMOTE_CHECK_COOLDOWN_MS) {
+        } else if (!urlsChanged && lastRemoteCheckMs > 0L && currentTimeMillis() - lastRemoteCheckMs < REMOTE_CHECK_COOLDOWN_MS) {
+            lastCheckedUrls = currentUrls
             return cached
         }
 
@@ -100,12 +107,20 @@ class BloatRepository(
         val remoteHash = fetchLatestHash()
         if (cached != null) {
             if (remoteHash.isEmpty()) {
-                LogUtils.w(TAG, "无法检查标注列表更新，继续使用本地缓存")
-                return cached
+                if (!urlsChanged) {
+                    lastCheckedUrls = currentUrls
+                    LogUtils.w(TAG, "无法检查标注列表更新，继续使用本地缓存")
+                    return cached
+                }
+                LogUtils.w(TAG, "URL 已变更且未获取到提交信息，尝试直接拉取新列表")
+            } else {
+                val needsUpdate = remoteHash != settings.latestCommitHashFlow.first()
+                LogUtils.i(TAG, "标注列表是否需要更新：$needsUpdate（提交 ${remoteHash.take(7)}）")
+                if (!needsUpdate && !urlsChanged) {
+                    lastCheckedUrls = currentUrls
+                    return cached
+                }
             }
-            val needsUpdate = remoteHash != settings.latestCommitHashFlow.first()
-            LogUtils.i(TAG, "标注列表是否需要更新：$needsUpdate（提交 ${remoteHash.take(7)}）")
-            if (!needsUpdate) return cached
         }
 
         val start = currentTimeMillis()
@@ -121,6 +136,7 @@ class BloatRepository(
 
         memoryCache = parsed
         lastRemoteCheckMs = currentTimeMillis()
+        lastCheckedUrls = currentUrls
         try {
             // Persist a stripped compact JSON keeping only fields the app reads (~70% smaller on disk).
             val compact = withContext(workDispatcher) { serializeCompactBloatList(parsed) }

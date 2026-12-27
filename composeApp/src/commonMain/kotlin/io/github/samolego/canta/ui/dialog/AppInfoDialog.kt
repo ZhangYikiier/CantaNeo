@@ -102,6 +102,9 @@ fun AppInfoDialog(
     handler: CantaHandler,
     onDismiss: () -> Unit,
     icon: ImageBitmap? = appInfo.icon,
+    isSelected: Boolean? = null,
+    selectionEnabled: Boolean = true,
+    onToggleSelect: ((Boolean) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val packageNameCopiedText = stringResource(Res.string.package_name_copied)
@@ -109,7 +112,30 @@ fun AppInfoDialog(
         onDismissRequest = onDismiss,
         widthFraction = WIDE_DIALOG_WIDTH,
         buttons = {
-            if (appInfo.isUninstalled) {
+            if (onToggleSelect != null && isSelected != null) {
+                LiquidDialogButton(
+                    text = stringResource(if (isSelected) Res.string.inspector_selected else Res.string.inspector_select),
+                    icon = if (isSelected) CantaIcons.Check else CantaIcons.CheckBoxOutlineBlank,
+                    tone = if (isSelected) LiquidButtonTone.Primary else LiquidButtonTone.Neutral,
+                    enabled = selectionEnabled,
+                    onClick = { onToggleSelect(!isSelected) },
+                )
+                if (appInfo.isUninstalled) {
+                    LiquidDialogButton(
+                        text = stringResource(Res.string.close),
+                        icon = CantaIcons.Close,
+                        tone = LiquidButtonTone.Neutral,
+                        onClick = onDismiss,
+                    )
+                } else {
+                    LiquidDialogButton(
+                        text = stringResource(Res.string.app_settings),
+                        icon = CantaIcons.OpenInNew,
+                        tone = LiquidButtonTone.Neutral,
+                        onClick = { scope.launch { handler.openAppDetails(appInfo.packageName) } },
+                    )
+                }
+            } else if (appInfo.isUninstalled) {
                 LiquidDialogButton(
                     text = stringResource(Res.string.close),
                     icon = CantaIcons.Close,

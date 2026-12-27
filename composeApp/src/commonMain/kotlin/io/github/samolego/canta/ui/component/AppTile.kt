@@ -33,7 +33,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -86,44 +88,67 @@ fun AppTile(
         else -> MaterialTheme.colorScheme.surfaceContainerLowest
     }
     val expressiveSelectedColor = MaterialTheme.colorScheme.secondaryContainer
-    val containerColor by animateColorAsState(
-        targetValue = when {
-            isSelected && isExpressive -> expressiveSelectedColor
-            isSelected -> resolvedCheckedBg
-            isInspected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.24f else 0.28f)
-            else -> baseColor
-        },
-        animationSpec = tween(durationMillis = 180),
-        label = "appTileContainerColor",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            showBorder -> checkedColor
-            isInspected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.60f)
-            isExpressive -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.14f else 0.20f)
-            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.34f else 0.52f)
-        },
-        animationSpec = tween(durationMillis = 180),
-        label = "appTileBorderColor",
-    )
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) (if (isExpressive) 0.972f else 0.985f) else 1f,
-        animationSpec = if (isExpressive) ExpressiveMotion.SpatialSpring else spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
-        label = "appTilePressScale",
-    )
+    var hasAnimatedState by remember { mutableStateOf(isSelected || isInspected) }
+    if (pressed || isSelected || isInspected) {
+        hasAnimatedState = true
+    }
+
+    val targetContainerColor = when {
+        isSelected && isExpressive -> expressiveSelectedColor
+        isSelected -> resolvedCheckedBg
+        isInspected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.24f else 0.28f)
+        else -> baseColor
+    }
+    val targetBorderColor = when {
+        showBorder -> checkedColor
+        isInspected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.60f)
+        isExpressive -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.14f else 0.20f)
+        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.34f else 0.52f)
+    }
+    val containerColor = if (hasAnimatedState) {
+        animateColorAsState(
+            targetValue = targetContainerColor,
+            animationSpec = tween(durationMillis = 180),
+            label = "appTileContainerColor",
+        ).value
+    } else {
+        targetContainerColor
+    }
+    val borderColor = if (hasAnimatedState) {
+        animateColorAsState(
+            targetValue = targetBorderColor,
+            animationSpec = tween(durationMillis = 180),
+            label = "appTileBorderColor",
+        ).value
+    } else {
+        targetBorderColor
+    }
+    val scale = if (hasAnimatedState) {
+        animateFloatAsState(
+            targetValue = if (pressed) (if (isExpressive) 0.972f else 0.985f) else 1f,
+            animationSpec = if (isExpressive) ExpressiveMotion.SpatialSpring else spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+            label = "appTilePressScale",
+        ).value
+    } else {
+        1f
+    }
     val tileShape = if (isExpressive) {
-        val cardCorner by animateDpAsState(
-            targetValue = when {
-                pressed -> 19.dp
-                isSelected || isInspected -> 16.dp
-                else -> 24.dp
-            },
-            animationSpec = ExpressiveMotion.SpatialDpSpring,
-            label = "appTileCorner",
-        )
-        if (cardCorner == 24.dp) EXPRESSIVE_TILE_SHAPE_REST else RoundedCornerShape(cardCorner)
+        if (hasAnimatedState) {
+            val cardCorner by animateDpAsState(
+                targetValue = when {
+                    pressed -> 19.dp
+                    isSelected || isInspected -> 16.dp
+                    else -> 24.dp
+                },
+                animationSpec = ExpressiveMotion.SpatialDpSpring,
+                label = "appTileCorner",
+            )
+            if (cardCorner == 24.dp) EXPRESSIVE_TILE_SHAPE_REST else RoundedCornerShape(cardCorner)
+        } else {
+            EXPRESSIVE_TILE_SHAPE_REST
+        }
     } else {
         APP_TILE_SHAPE
     }

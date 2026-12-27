@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -152,6 +153,7 @@ import io.github.samolego.canta.ui.menu.LiquidGlassAnchoredMenu
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private const val CANTA_WEBSITE = "https://github.com/ZhangYikiier/CantaNeo"
@@ -232,6 +234,7 @@ fun SettingsScreen(
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scrollState = rememberScrollState()
+    val settingsScope = rememberCoroutineScope()
     val showTopBlur by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
 
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
@@ -626,6 +629,7 @@ fun SettingsScreen(
                 title = { Text(stringResource(Res.string.settings)) },
                 backdrop = activeBackdrop,
                 maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
+                onScrollToTop = { settingsScope.launch { scrollState.animateScrollTo(0) } },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
             val uiStyleGlassLabel = stringResource(Res.string.ui_style_liquid_glass)
