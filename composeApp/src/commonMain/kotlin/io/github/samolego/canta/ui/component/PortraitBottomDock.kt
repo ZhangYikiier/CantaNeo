@@ -133,8 +133,6 @@ fun PortraitBottomDock(
             keyboardController?.hide()
             appListViewModel.searchQuery = ""
             onSearchActiveChange(false)
-            searchBackJob?.cancel()
-            animationScope.launch { searchBackProgress.snapTo(0f) }
         },
     )
 
@@ -487,9 +485,10 @@ fun PortraitBottomDock(
                                 refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
                                 refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                                 chromaticAberration = false,
-                                surfaceAlpha = searchAlpha,
+                                surfaceAlpha = searchProgress,
                                 shadowRadius = 18.dp,
                                 shadowOffsetY = 6.dp,
+                                shadowAlphaScale = (1f - sbp).fastCoerceIn(0f, 1f),
                                 layerTransform = searchTransform,
                             )
                             .clip(CAPSULE_SHAPE)

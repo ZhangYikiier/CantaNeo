@@ -352,7 +352,6 @@ fun MainScreen(
                 },
                 onCancel = { inspectorBackProgress = 0f },
                 onBack = {
-                    inspectorBackProgress = 0f
                     selectedAppPackageName = null
                 },
             )
@@ -370,7 +369,6 @@ fun MainScreen(
                 },
                 onCancel = { selectionBackProgress = 0f },
                 onBack = {
-                    selectionBackProgress = 0f
                     appListViewModel.selectedApps.clear()
                 },
             )
@@ -545,6 +543,11 @@ fun MainScreen(
                 animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
                 label = "actionPillProgress",
             )
+            LaunchedEffect(actionPillVisible, actionPillProgress <= 0.005f) {
+                if (!actionPillVisible && actionPillProgress <= 0.005f) {
+                    selectionBackProgress = 0f
+                }
+            }
             if (actionPillProgress > 0.005f) {
                 Box(
                     modifier = Modifier
@@ -677,6 +680,16 @@ fun MainScreen(
                 label = "inspectorOpenProgress",
             )
             val isInspectorVisible = useSplitInspector && inspectorOpenProgress > 0.005f && lastInspectedApp != null
+            LaunchedEffect(isInspectorVisible) {
+                if (!isInspectorVisible) {
+                    inspectorBackProgress = 0f
+                }
+            }
+            LaunchedEffect(inspectedApp != null) {
+                if (inspectedApp != null && !isInspectorVisible) {
+                    inspectorBackProgress = 0f
+                }
+            }
             if (isInspectorVisible) {
                 val displayApp = inspectedApp ?: lastInspectedApp!!
                 val inspectorBackDir = if (inspectorBackEdge == 0) 1f else -1f

@@ -193,14 +193,18 @@ fun CantaTopBar(
                 keyboardController?.hide()
                 appListViewModel.searchQuery = ""
                 searchBackJob?.cancel()
-                animationScope.launch { searchBackProgress.snapTo(0f) }
+                searchBackJob = animationScope.launch {
+                    searchBackProgress.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium))
+                }
             },
         )
 
         LaunchedEffect(appListViewModel.searchQuery) {
-            if (appListViewModel.searchQuery.isEmpty()) {
+            if (appListViewModel.searchQuery.isEmpty() && searchBackProgress.value > 0f) {
                 searchBackJob?.cancel()
-                searchBackProgress.snapTo(0f)
+                searchBackJob = animationScope.launch {
+                    searchBackProgress.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium))
+                }
             }
         }
 
@@ -291,7 +295,6 @@ fun CantaTopBar(
             ) {
                 val direction = if (searchBackEdge == 0) 1f else -1f
                 val sbp = searchBackProgress.value
-                val searchAlpha = (1f - 0.25f * sbp).fastCoerceIn(0f, 1f)
                 val landscapeSearchTransform: GraphicsLayerScope.() -> Unit = {
                     val offset = searchHighlight.offset
                     val p = searchHighlight.pressProgress
@@ -322,7 +325,8 @@ fun CantaTopBar(
                             refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
                             refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                             chromaticAberration = false,
-                            surfaceAlpha = searchAlpha,
+                            surfaceAlpha = 1f,
+                            shadowAlphaScale = (1f - sbp).fastCoerceIn(0f, 1f),
                             layerTransform = landscapeSearchTransform,
                         )
                         .clip(capsuleShape)

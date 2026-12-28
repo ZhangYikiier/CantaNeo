@@ -442,6 +442,11 @@ fun TelemetryCleanerScreen(
 
     var selectionBackProgress by remember { mutableFloatStateOf(0f) }
     var selectionBackEdge by remember { mutableIntStateOf(0) }
+    LaunchedEffect(selectedPackages.isEmpty(), actionPillProgress <= 0.005f) {
+        if (selectedPackages.isEmpty() && actionPillProgress <= 0.005f) {
+            selectionBackProgress = 0f
+        }
+    }
     PlatformPredictiveBackHandler(
         enabled = selectedPackages.isNotEmpty() && !appListViewModel.isOperating && inspectedApp == null && activeDialog == null,
         onProgress = { progress, edge ->
@@ -450,7 +455,6 @@ fun TelemetryCleanerScreen(
         },
         onCancel = { selectionBackProgress = 0f },
         onBack = {
-            selectionBackProgress = 0f
             selectedPackages.clear()
         },
     )
