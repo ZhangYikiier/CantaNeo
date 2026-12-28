@@ -122,6 +122,8 @@ class DampedDragAnimation(
     val scaleX: Float get() = scaleXAnimation.value
     val scaleY: Float get() = scaleYAnimation.value
     val velocity: Float get() = velocityAnimation.value
+    var isInteracting by mutableStateOf(false)
+        private set
 
     /** Velocity-driven horizontal stretch factor derived cleanly from [velocity]. */
     val jellyFactorX: Float
@@ -171,6 +173,7 @@ class DampedDragAnimation(
 
     fun press() {
         pressReleaseJob?.cancel()
+        isInteracting = true
         velocityTracker.resetTracking()
         pressReleaseJob = animationScope.launch {
             launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
@@ -190,10 +193,12 @@ class DampedDragAnimation(
                     .filter { abs(it - valueAnimation.targetValue) < threshold }
                     .first()
             }
-            launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
+            val pressJob = launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
             launch { scaleXAnimation.animateTo(initialScale, scaleXAnimationSpec) }
             launch { scaleYAnimation.animateTo(initialScale, scaleYAnimationSpec) }
             launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
+            pressJob.join()
+            isInteracting = false
         }
     }
 

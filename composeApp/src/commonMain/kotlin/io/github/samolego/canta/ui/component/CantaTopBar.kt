@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -973,11 +974,27 @@ private fun TopBarDraggableActionsPill(
             }
         }
 
-        val isDropletActive = isGlassMode && actionsBackdrop != null && dropletProgress > 0.005f
+        val shouldRecordLayer2 = isGlassMode && actionsBackdrop != null && (drag.isInteracting || dropletProgress > 0.005f)
+        var layer2Ready by remember { mutableStateOf(false) }
+        LaunchedEffect(shouldRecordLayer2) {
+            if (shouldRecordLayer2) {
+                withFrameNanos { }
+                layer2Ready = true
+            } else {
+                layer2Ready = false
+            }
+        }
+        val combinedBackdrop = if (isGlassMode && actionsBackdrop != null) {
+            rememberCombinedBackdrop(backdrop, actionsBackdrop)
+        } else {
+            null
+        }
+        val dropletShadowAllowed = clampedSurfaceAlpha >= 0.995f
+        val isDropletActive = shouldRecordLayer2 && layer2Ready && dropletProgress > 0.005f
 
         // Layer 2: zhihu-plus-plus concentric 40dp inner capsule backdrop (4dp top/bottom step-in
         // with crisp Highlight.Default rim) for balanced 8dp crystal margins on all 4 sides.
-        if (isDropletActive) {
+        if (shouldRecordLayer2) {
             Row(
                 modifier = Modifier
                     .clearAndSetSemantics { }
@@ -1010,6 +1027,11 @@ private fun TopBarDraggableActionsPill(
                     .padding(horizontal = pad),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val lensIconTint = lerpColor(
+                    MaterialTheme.colorScheme.onSurface,
+                    accentColor,
+                    if (activeMenuIndex != null) 1f else dropletProgress,
+                )
                 items.forEach { (icon, _) ->
                     val scale = lerp(1f, 1.16f, drag.pressProgress)
                     Box(
@@ -1025,7 +1047,7 @@ private fun TopBarDraggableActionsPill(
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = accentColor,
+                            tint = lensIconTint,
                             modifier = Modifier.size(22.dp),
                         )
                     }
@@ -1034,9 +1056,8 @@ private fun TopBarDraggableActionsPill(
         }
 
         // Layer 3: Unified zhihu-plus-plus liquid glass droplet lens.
-        if (isDropletActive) {
-            val combinedBackdrop = rememberCombinedBackdrop(backdrop, actionsBackdrop)
-            val lensAlpha = (dropletProgress * surfaceAlpha).fastCoerceIn(0f, 1f)
+        if (isDropletActive && combinedBackdrop != null) {
+            val lensAlpha = (dropletProgress * clampedSurfaceAlpha).fastCoerceIn(0f, 1f)
             Box(
                 modifier = Modifier
                     .padding(horizontal = pad)
@@ -1063,11 +1084,15 @@ private fun TopBarDraggableActionsPill(
                         },
                         highlight = { Highlight.Default.copy(alpha = lensAlpha) },
                         shadow = {
-                            Shadow(
-                                radius = 20.dp,
-                                offset = DpOffset(0.dp, 4.dp),
-                                color = Color.Black.copy(alpha = (if (isDark) 0.24f else 0.10f) * lensAlpha),
-                            )
+                            if (dropletShadowAllowed && lensAlpha > 0.005f) {
+                                Shadow(
+                                    radius = 20.dp,
+                                    offset = DpOffset(0.dp, 4.dp),
+                                    color = Color.Black.copy(alpha = (if (isDark) 0.24f else 0.10f) * lensAlpha),
+                                )
+                            } else {
+                                null
+                            }
                         },
                         innerShadow = {
                             InnerShadow(
@@ -1078,7 +1103,9 @@ private fun TopBarDraggableActionsPill(
                             )
                         },
                         layerBlock = {
-                            alpha = (if (activeMenuIndex != null) surfaceAlpha else lensAlpha).fastCoerceIn(0f, 1f)
+                            if (!dropletShadowAllowed) {
+                                alpha = clampedSurfaceAlpha
+                            }
                             scaleX = drag.scaleX
                             scaleY = drag.scaleY
                             val velocity = drag.velocity / 10f

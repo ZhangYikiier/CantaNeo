@@ -52,6 +52,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -276,6 +277,7 @@ fun LiquidBottomNavBar(
     onSelect: (Int) -> Unit,
     backdrop: Backdrop?,
     modifier: Modifier = Modifier,
+    surfaceAlpha: Float = 1f,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val tabs = AppsType.entries
@@ -296,6 +298,15 @@ fun LiquidBottomNavBar(
     val isReducedBlur = LocalReducedBlur.current
     val useGlass = backdrop != null && !isReducedBlur
     val tabsBackdrop = if (useGlass) rememberLayerBackdrop() else null
+    val clampedSurfaceAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
+    val trackShadowAllowed = clampedSurfaceAlpha >= 0.995f
+    val smoothTrackShadowAlpha by animateFloatAsState(
+        targetValue = if (trackShadowAllowed) 1f else 0f,
+        animationSpec = tween(durationMillis = if (trackShadowAllowed) 120 else 0),
+        label = "liquidBottomNavShadowAlpha",
+    )
+    val effectiveTrackShadowAlpha = if (trackShadowAllowed) smoothTrackShadowAlpha else 0f
+    val resolvedContainerColor = containerColor.copy(alpha = containerColor.alpha * clampedSurfaceAlpha)
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val animationScope = rememberCoroutineScope()
@@ -445,43 +456,63 @@ fun LiquidBottomNavBar(
                             backdrop = backdrop,
                             shape = { capsuleShape },
                             effects = {
-                                vibrancy()
-                                blur(SaltGlassDefaults.RegularBlurRadius.toPx())
-                                lens(
-                                    refractionHeight = SaltGlassDefaults.RegularRefractionHeight.toPx(),
-                                    refractionAmount = SaltGlassDefaults.RegularRefractionAmount.toPx(),
-                                    depthEffect = true,
-                                    chromaticAberration = false,
-                                )
+                                if (clampedSurfaceAlpha > 0.01f) {
+                                    vibrancy()
+                                    blur(SaltGlassDefaults.RegularBlurRadius.toPx() * clampedSurfaceAlpha)
+                                    lens(
+                                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight.toPx() * clampedSurfaceAlpha,
+                                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount.toPx() * clampedSurfaceAlpha,
+                                        depthEffect = true,
+                                        chromaticAberration = false,
+                                    )
+                                }
                             },
                             highlight = {
                                 Highlight.Default.copy(
-                                    alpha = if (isDark) SaltGlassDefaults.RimHighlightDark else SaltGlassDefaults.RimHighlightLight,
+                                    alpha = (if (isDark) SaltGlassDefaults.RimHighlightDark else SaltGlassDefaults.RimHighlightLight) * clampedSurfaceAlpha,
                                 )
                             },
                             shadow = {
-                                Shadow(
-                                    radius = 18.dp,
-                                    offset = DpOffset(0.dp, 6.dp),
-                                    color = Color.Black.copy(alpha = if (isDark) 0.30f else 0.12f),
-                                )
+                                if (trackShadowAllowed && effectiveTrackShadowAlpha > 0.005f) {
+                                    Shadow(
+                                        radius = 18.dp,
+                                        offset = DpOffset(0.dp, 6.dp),
+                                        color = Color.Black.copy(alpha = (if (isDark) 0.30f else 0.12f) * effectiveTrackShadowAlpha),
+                                    )
+                                } else {
+                                    null
+                                }
                             },
                             innerShadow = {
                                 InnerShadow(
                                     radius = 6.dp,
                                     offset = DpOffset(0.dp, 1.dp),
-                                    color = Color.White.copy(alpha = if (isDark) 0.12f else 0.40f),
-                                    alpha = 0.7f,
+                                    color = Color.White.copy(alpha = (if (isDark) 0.12f else 0.40f) * clampedSurfaceAlpha),
+                                    alpha = 0.7f * clampedSurfaceAlpha,
                                 )
                             },
-                            onDrawSurface = { drawRect(containerColor) },
+                            layerBlock = if (!trackShadowAllowed) {
+                                { alpha = clampedSurfaceAlpha }
+                            } else {
+                                null
+                            },
+                            onDrawSurface = { drawRect(resolvedContainerColor) },
                         )
                     } else {
-                        val fallbackFill = if (isDark) Color(0xEB262628) else Color(0xF0FFFFFF)
-                        val fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.42f)
+                        val fallbackShadow = rememberUnclippedShadowElevation(
+                            targetElevation = if (isDark) 6.dp else 4.dp,
+                            alpha = clampedSurfaceAlpha,
+                        )
+                        val fallbackFill = (if (isDark) Color(0xEB262628) else Color(0xF0FFFFFF)).let {
+                            it.copy(alpha = it.alpha * clampedSurfaceAlpha)
+                        }
+                        val fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(
+                            alpha = (if (isDark) 0.30f else 0.42f) * clampedSurfaceAlpha,
+                        )
                         Modifier
+                            .graphicsLayer { alpha = clampedSurfaceAlpha }
                             .shadow(
-                                elevation = if (isDark) 6.dp else 4.dp,
+                                elevation = fallbackShadow,
                                 shape = capsuleShape,
                                 ambientColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.12f),
                                 spotColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.12f),
@@ -510,7 +541,7 @@ fun LiquidBottomNavBar(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Icon(
-                        imageVector = tab.icon,
+                        imageVector = if (index == committedIndex) tab.selectedIcon else tab.unselectedIcon,
                         contentDescription = null,
                         tint = itemColor,
                         modifier = Modifier.size(20.dp),
@@ -529,12 +560,28 @@ fun LiquidBottomNavBar(
         }
 
         val dropletProgress = barDrag.pressProgress
-        val isDropletActive = useGlass && tabsBackdrop != null && dropletProgress > 0.005f
+        val shouldRecordLayer2 = useGlass && tabsBackdrop != null && trackShadowAllowed &&
+            (barDrag.isInteracting || dropletProgress > 0.005f)
+        var layer2Ready by remember { mutableStateOf(false) }
+        LaunchedEffect(shouldRecordLayer2) {
+            if (shouldRecordLayer2) {
+                withFrameNanos { }
+                layer2Ready = true
+            } else {
+                layer2Ready = false
+            }
+        }
+        val combinedBackdrop = if (useGlass && tabsBackdrop != null) {
+            rememberCombinedBackdrop(backdrop, tabsBackdrop)
+        } else {
+            null
+        }
+        val isDropletActive = shouldRecordLayer2 && layer2Ready && dropletProgress > 0.005f
 
         // Layer 2: zhihu-plus-plus concentric 56dp inner capsule backdrop (4dp top/bottom step-in
         // with crisp Highlight.Default rim) so the glass sphere refracts the inner bar and leaves
         // a balanced transparent crystal rim around all 4 sides.
-        if (isDropletActive) {
+        if (shouldRecordLayer2) {
             Row(
                 modifier = Modifier
                     .clearAndSetSemantics { }
@@ -565,7 +612,7 @@ fun LiquidBottomNavBar(
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                tabs.forEach { tab ->
+                tabs.forEachIndexed { index, tab ->
                     val scale = lerp(1f, 1.18f, barDrag.pressProgress)
                     Column(
                         modifier = Modifier
@@ -579,7 +626,7 @@ fun LiquidBottomNavBar(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(
-                            imageVector = tab.icon,
+                            imageVector = if (index == committedIndex) tab.selectedIcon else tab.unselectedIcon,
                             contentDescription = null,
                             tint = accentColor,
                             modifier = Modifier.size(20.dp),
@@ -606,8 +653,7 @@ fun LiquidBottomNavBar(
             (tabsCount - 1 - barDrag.value) * computedTabWidthPx
         }
 
-        if (isDropletActive) {
-            val combinedBackdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop)
+        if (isDropletActive && combinedBackdrop != null) {
             Box(
                 modifier = Modifier
                     .padding(horizontal = 4.dp)
@@ -674,7 +720,7 @@ fun LiquidBottomNavBar(
                         scaleY = barDrag.scaleY
                     }
                     .clip(capsuleShape)
-                    .background(inactiveIndicatorColor.copy(alpha = inactiveIndicatorColor.alpha * restAlpha)),
+                    .background(inactiveIndicatorColor.copy(alpha = inactiveIndicatorColor.alpha * restAlpha * clampedSurfaceAlpha)),
             )
         }
     }
@@ -850,43 +896,63 @@ fun LiquidVerticalNavRail(
                             backdrop = backdrop,
                             shape = { capsuleShape },
                             effects = {
-                                vibrancy()
-                                blur(SaltGlassDefaults.RegularBlurRadius.toPx())
-                                lens(
-                                    refractionHeight = SaltGlassDefaults.RegularRefractionHeight.toPx(),
-                                    refractionAmount = SaltGlassDefaults.RegularRefractionAmount.toPx(),
-                                    depthEffect = true,
-                                    chromaticAberration = false,
-                                )
+                                if (clampedSurfaceAlpha > 0.01f) {
+                                    vibrancy()
+                                    blur(SaltGlassDefaults.RegularBlurRadius.toPx() * clampedSurfaceAlpha)
+                                    lens(
+                                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight.toPx() * clampedSurfaceAlpha,
+                                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount.toPx() * clampedSurfaceAlpha,
+                                        depthEffect = true,
+                                        chromaticAberration = false,
+                                    )
+                                }
                             },
                             highlight = {
                                 Highlight.Default.copy(
-                                    alpha = if (isDark) SaltGlassDefaults.RimHighlightDark else SaltGlassDefaults.RimHighlightLight,
+                                    alpha = (if (isDark) SaltGlassDefaults.RimHighlightDark else SaltGlassDefaults.RimHighlightLight) * clampedSurfaceAlpha,
                                 )
                             },
                             shadow = {
-                                Shadow(
-                                    radius = 18.dp,
-                                    offset = DpOffset(0.dp, 6.dp),
-                                    color = Color.Black.copy(alpha = if (isDark) 0.30f else 0.12f),
-                                )
+                                if (trackShadowAllowed && effectiveTrackShadowAlpha > 0.005f) {
+                                    Shadow(
+                                        radius = 18.dp,
+                                        offset = DpOffset(0.dp, 6.dp),
+                                        color = Color.Black.copy(alpha = (if (isDark) 0.30f else 0.12f) * effectiveTrackShadowAlpha),
+                                    )
+                                } else {
+                                    null
+                                }
                             },
                             innerShadow = {
                                 InnerShadow(
                                     radius = 6.dp,
                                     offset = DpOffset(0.dp, 1.dp),
-                                    color = Color.White.copy(alpha = if (isDark) 0.12f else 0.40f),
-                                    alpha = 0.7f,
+                                    color = Color.White.copy(alpha = (if (isDark) 0.12f else 0.40f) * clampedSurfaceAlpha),
+                                    alpha = 0.7f * clampedSurfaceAlpha,
                                 )
                             },
-                            onDrawSurface = { drawRect(containerColor) },
+                            layerBlock = if (!trackShadowAllowed) {
+                                { alpha = clampedSurfaceAlpha }
+                            } else {
+                                null
+                            },
+                            onDrawSurface = { drawRect(resolvedContainerColor) },
                         )
                     } else {
-                        val fallbackFill = if (isDark) Color(0xEB262628) else Color(0xF0FFFFFF)
-                        val fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.42f)
+                        val fallbackShadow = rememberUnclippedShadowElevation(
+                            targetElevation = if (isDark) 6.dp else 4.dp,
+                            alpha = clampedSurfaceAlpha,
+                        )
+                        val fallbackFill = (if (isDark) Color(0xEB262628) else Color(0xF0FFFFFF)).let {
+                            it.copy(alpha = it.alpha * clampedSurfaceAlpha)
+                        }
+                        val fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(
+                            alpha = (if (isDark) 0.30f else 0.42f) * clampedSurfaceAlpha,
+                        )
                         Modifier
+                            .graphicsLayer { alpha = clampedSurfaceAlpha }
                             .shadow(
-                                elevation = if (isDark) 6.dp else 4.dp,
+                                elevation = fallbackShadow,
                                 shape = capsuleShape,
                                 ambientColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.12f),
                                 spotColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.12f),
@@ -915,7 +981,7 @@ fun LiquidVerticalNavRail(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Icon(
-                        imageVector = tab.icon,
+                        imageVector = if (index == committedIndex) tab.selectedIcon else tab.unselectedIcon,
                         contentDescription = null,
                         tint = itemColor,
                         modifier = Modifier.size(20.dp),
@@ -934,10 +1000,25 @@ fun LiquidVerticalNavRail(
         }
 
         val dropletProgress = railDrag.pressProgress
-        val isDropletActive = useGlass && railBackdrop != null && dropletProgress > 0.005f
+        val shouldRecordLayer2 = useGlass && railBackdrop != null && (railDrag.isInteracting || dropletProgress > 0.005f)
+        var layer2Ready by remember { mutableStateOf(false) }
+        LaunchedEffect(shouldRecordLayer2) {
+            if (shouldRecordLayer2) {
+                withFrameNanos { }
+                layer2Ready = true
+            } else {
+                layer2Ready = false
+            }
+        }
+        val combinedBackdrop = if (useGlass && railBackdrop != null) {
+            rememberCombinedBackdrop(backdrop, railBackdrop)
+        } else {
+            null
+        }
+        val isDropletActive = shouldRecordLayer2 && layer2Ready && dropletProgress > 0.005f
 
         // Layer 2: Concentric 66dp inner capsule backdrop (4dp left/right step-in with Highlight.Default rim).
-        if (isDropletActive) {
+        if (shouldRecordLayer2) {
             Column(
                 modifier = Modifier
                     .clearAndSetSemantics { }
@@ -968,7 +1049,7 @@ fun LiquidVerticalNavRail(
                     .padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                tabs.forEach { tab ->
+                tabs.forEachIndexed { index, tab ->
                     val scale = lerp(1f, 1.16f, railDrag.pressProgress)
                     Column(
                         modifier = Modifier
@@ -982,7 +1063,7 @@ fun LiquidVerticalNavRail(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(
-                            imageVector = tab.icon,
+                            imageVector = if (index == committedIndex) tab.selectedIcon else tab.unselectedIcon,
                             contentDescription = null,
                             tint = accentColor,
                             modifier = Modifier.size(20.dp),
@@ -1004,8 +1085,7 @@ fun LiquidVerticalNavRail(
         // Layer 3: Unified vertical liquid glass droplet lens.
         val indicatorTranslationY = railDrag.value * computedSlotHeightPx
 
-        if (isDropletActive) {
-            val combinedBackdrop = rememberCombinedBackdrop(backdrop, railBackdrop)
+        if (isDropletActive && combinedBackdrop != null) {
             Box(
                 modifier = Modifier
                     .padding(vertical = 4.dp)
@@ -1621,9 +1701,13 @@ fun LiquidGlassFab(
                         layerTransform = fabTransform,
                     )
                 } else {
+                    val fallbackFabShadow = rememberUnclippedShadowElevation(
+                        targetElevation = 4.dp,
+                        alpha = clampedAlpha,
+                    )
                     Modifier
                         .shadow(
-                            elevation = 4.dp * clampedAlpha,
+                            elevation = fallbackFabShadow,
                             shape = shape,
                             ambientColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.14f),
                             spotColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.14f),

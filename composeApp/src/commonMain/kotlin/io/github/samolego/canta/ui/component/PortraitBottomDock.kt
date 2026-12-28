@@ -200,18 +200,16 @@ fun PortraitBottomDock(
                         ExpressiveBottomNavBar(
                             selectedIndex = selectedIndex,
                             onSelect = onSelectTab,
-                            modifier = Modifier
-                                .weight(1f)
-                                .alpha(dockAlpha),
+                            surfaceAlpha = dockAlpha,
+                            modifier = Modifier.weight(1f),
                         )
                     } else {
                         LiquidBottomNavBar(
                             selectedIndex = selectedIndex,
                             onSelect = onSelectTab,
                             backdrop = backdrop,
-                            modifier = Modifier
-                                .weight(1f)
-                                .alpha(dockAlpha),
+                            surfaceAlpha = dockAlpha,
+                            modifier = Modifier.weight(1f),
                         )
                     }
 

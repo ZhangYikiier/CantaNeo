@@ -99,6 +99,7 @@ fun ExpressiveBottomNavBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    surfaceAlpha: Float = 1f,
 ) {
     val tabs = AppsType.entries
     val tabsCount = tabs.size
@@ -106,19 +107,25 @@ fun ExpressiveBottomNavBar(
     val containerShape = RoundedCornerShape(32.dp)
     val pad = 5.dp
     val density = LocalDensity.current
+    val clampedSurfaceAlpha = surfaceAlpha.coerceIn(0f, 1f)
+    val barShadow = rememberUnclippedShadowElevation(
+        targetElevation = if (isDark) 4.dp else 6.dp,
+        alpha = clampedSurfaceAlpha,
+    )
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 460.dp)
-            .height(64.dp),
+            .height(64.dp)
+            .graphicsLayer { alpha = clampedSurfaceAlpha },
         shape = containerShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(
             0.75.dp,
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.24f else 0.30f),
         ),
-        shadowElevation = if (isDark) 4.dp else 6.dp,
+        shadowElevation = barShadow,
         tonalElevation = 3.dp,
     ) {
         BoxWithConstraints(
@@ -227,7 +234,7 @@ fun ExpressiveBottomNavBar(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(
-                            imageVector = tab.icon,
+                            imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
                             contentDescription = null,
                             tint = contentColor,
                             modifier = Modifier.size(21.dp),
@@ -382,7 +389,7 @@ fun ExpressiveVerticalNavRail(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(
-                            imageVector = tab.icon,
+                            imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
                             contentDescription = null,
                             tint = contentColor,
                             modifier = Modifier.size(21.dp),

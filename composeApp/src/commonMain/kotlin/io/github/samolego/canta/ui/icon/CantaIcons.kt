@@ -95,9 +95,22 @@ object CantaIcons {
         ))
     }
 
+    val AutoDeleteOutlined: ImageVector by lazy {
+        vector("AutoDeleteOutlined", autoMirror = false, paths = listOf(
+            "M15 2h-3.5l-1-1h-5l-1 1H1v2h14zm1 7c-.7 0-1.37.1-2 .29V5H2v12c0 1.1.9 2 2 2h5.68A6.999 6.999 0 0 0 23 16c0-3.87-3.13-7-7-7zm-7 7c0 .34.03.67.08 1H4V7h8v3.26c-1.81 1.27-3 3.36-3 5.74zm7 5c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z" to 1f,
+            "M16.5 12H15v5l3.6 2.1.8-1.2-2.9-1.7z" to 1f,
+        ))
+    }
+
     val Block: ImageVector by lazy {
         vector("Block", autoMirror = false, paths = listOf(
             "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z" to 1f,
+        ))
+    }
+
+    val BlockFilled: ImageVector by lazy {
+        vector("BlockFilled", autoMirror = false, paths = listOf(
+            "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm3.79 4.79L17.21 8.21 8.21 17.21 6.79 15.79z" to 1f,
         ))
     }
 
@@ -206,6 +219,13 @@ object CantaIcons {
     val DeleteForever: ImageVector by lazy {
         vector("DeleteForever", autoMirror = false, paths = listOf(
             "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zm2.46-7.12 1.41-1.41L12 12.59l2.12-2.12 1.41 1.41L13.41 14l2.12 2.12-1.41 1.41L12 15.41l-2.12 2.12-1.41-1.41L10.59 14l-2.13-2.12zM15.5 4l-1-1h-5l-1 1H5v2h14V4z" to 1f,
+        ))
+    }
+
+    val DeleteForeverOutlined: ImageVector by lazy {
+        vector("DeleteForeverOutlined", autoMirror = false, paths = listOf(
+            "M15.5 4l-1-1h-5l-1 1H5v2h14V4zM6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM8 9h8v10H8V9z" to 1f,
+            "M14.12 10.47 12 12.59l-2.13-2.12-1.41 1.41L10.59 14l-2.12 2.12 1.41 1.41L12 15.41l2.12 2.12 1.41-1.41L13.41 14l2.12-2.12-1.41-1.41z" to 1f,
         ))
     }
 

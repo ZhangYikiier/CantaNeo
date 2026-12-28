@@ -345,13 +345,17 @@ fun AlphabetFastScroller(
                                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.42f),
                             )
                         }
+                        val bubbleShadow = rememberUnclippedShadowElevation(
+                            targetElevation = if (isExpressive) 4.dp else 6.dp,
+                            alpha = bubbleProgress,
+                        )
                         Surface(
                             modifier = Modifier.size(BUBBLE_SIZE),
                             shape = bubbleShape,
                             color = containerColor,
                             contentColor = contentColor,
                             border = border,
-                            shadowElevation = if (isExpressive) 4.dp else 6.dp,
+                            shadowElevation = bubbleShadow,
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(

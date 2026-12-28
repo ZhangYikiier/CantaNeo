@@ -382,7 +382,7 @@ fun AppInspectorPane(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (canScroll && innerInspectorBackdrop != null) Modifier.layerBackdrop(innerInspectorBackdrop) else Modifier),
+                            .then(if (innerInspectorBackdrop != null) Modifier.layerBackdrop(innerInspectorBackdrop) else Modifier),
                     ) {
                         Column(
                             modifier = Modifier

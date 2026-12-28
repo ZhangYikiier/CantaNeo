@@ -795,7 +795,7 @@ private fun ApplyPresetDiffDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (canScrollDiff && activeDiffBackdrop != null) Modifier.layerBackdrop(activeDiffBackdrop) else Modifier),
+                            .then(if (activeDiffBackdrop != null) Modifier.layerBackdrop(activeDiffBackdrop) else Modifier),
                     ) {
                         LazyVerticalGrid(
                             state = diffListState,
@@ -1262,7 +1262,7 @@ private fun PresetOverviewDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (canScrollOverview && activeOverviewBackdrop != null) Modifier.layerBackdrop(activeOverviewBackdrop) else Modifier),
+                            .then(if (activeOverviewBackdrop != null) Modifier.layerBackdrop(activeOverviewBackdrop) else Modifier),
                     ) {
                         if (filteredPackages.isEmpty()) {
                         Box(

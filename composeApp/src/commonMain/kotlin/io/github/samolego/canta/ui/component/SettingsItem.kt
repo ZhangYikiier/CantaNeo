@@ -357,7 +357,7 @@ fun LiquidGlassSwitch(
     ) {
         Box(
             modifier = Modifier
-                .then(if (isThumbGlassActive && trackBackdrop != null) Modifier.layerBackdrop(trackBackdrop) else Modifier)
+                .then(if (trackBackdrop != null) Modifier.layerBackdrop(trackBackdrop) else Modifier)
                 .clip(CAPSULE_SHAPE)
                 .drawBehind {
                     drawRect(lerpColor(trackColor, accentColor, dampedDragAnimation.value))

@@ -376,7 +376,7 @@ fun CantaDialog(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .then(if (canScroll && !isReducedBlur) Modifier.layerBackdrop(innerDialogBackdrop) else Modifier),
+                                    .then(if (!isReducedBlur) Modifier.layerBackdrop(innerDialogBackdrop) else Modifier),
                             ) {
                                 Column(
                                     modifier = Modifier

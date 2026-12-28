@@ -125,7 +125,6 @@ import io.github.samolego.canta.ui.viewmodel.MainDialog
 import io.github.samolego.canta.ui.viewmodel.MainViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -339,16 +338,6 @@ fun MainScreen(
                 showMoreOptionsMenu ||
                 inspectedApp != null ||
                 mainViewModel.dialog != null
-            var keepScrollerBackdrop by remember { mutableStateOf(false) }
-            LaunchedEffect(anyOverlayOpen) {
-                if (anyOverlayOpen) {
-                    keepScrollerBackdrop = true
-                } else {
-                    delay(320L)
-                    keepScrollerBackdrop = false
-                }
-            }
-            val captureScrollerBackdrop = scrollerBackdrop != null && (anyOverlayOpen || keepScrollerBackdrop)
 
             // Predictive back dismisses the split inspector pane smoothly on wide landscape screens.
             PlatformPredictiveBackHandler(
@@ -672,7 +661,7 @@ fun MainScreen(
                 enableSelectAll = enableSelectAll,
                 gridState = gridStates[pagerState.currentPage],
                 activeBackdrop = activeBackdrop,
-                scrollerBackdrop = if (captureScrollerBackdrop) scrollerBackdrop else null,
+                scrollerBackdrop = scrollerBackdrop,
                 isLandscapeLayout = isLandscapeLayout,
                 portraitSearchActive = portraitSearchActive,
                 maxHeight = maxHeight,
@@ -973,10 +962,10 @@ fun MainScreen(
                 }
             }
 
-            // Include the index rail (when recorded) and split inspector pane in the backdrop sampled by overlays above them.
+            // Include the index rail and split inspector pane in the backdrop sampled by overlays above them.
             val overlayBackdrop = when {
-                captureScrollerBackdrop && isScrollerVisible && isInspectorVisible -> fullOverlayBackdrop
-                captureScrollerBackdrop && isScrollerVisible -> scrollerOverlayBackdrop
+                scrollerBackdrop != null && isScrollerVisible && isInspectorVisible -> fullOverlayBackdrop
+                scrollerBackdrop != null && isScrollerVisible -> scrollerOverlayBackdrop
                 isInspectorVisible -> inspectorOverlayBackdrop
                 else -> activeBackdrop
             }
