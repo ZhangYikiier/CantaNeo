@@ -526,7 +526,8 @@ fun CantaDialog(
                             refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                             tint = glassTint,
                             chromaticAberration = false,
-                            surfaceAlpha = cardAlpha,
+                            surfaceAlpha = alpha.value.coerceIn(0f, 1f),
+                            shadowAlphaScale = (1f - bp).coerceIn(0f, 1f),
                             layerTransform = glassLayerTransform,
                         )
                         .clip(shape)

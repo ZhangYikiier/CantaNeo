@@ -543,6 +543,11 @@ fun MainScreen(
                 animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
                 label = "actionPillProgress",
             )
+            LaunchedEffect(actionPillVisible) {
+                if (actionPillVisible) {
+                    selectionBackProgress = 0f
+                }
+            }
             LaunchedEffect(actionPillVisible, actionPillProgress <= 0.005f) {
                 if (!actionPillVisible && actionPillProgress <= 0.005f) {
                     selectionBackProgress = 0f
@@ -685,8 +690,8 @@ fun MainScreen(
                     inspectorBackProgress = 0f
                 }
             }
-            LaunchedEffect(inspectedApp != null) {
-                if (inspectedApp != null && !isInspectorVisible) {
+            LaunchedEffect(inspectedApp?.packageName) {
+                if (inspectedApp != null) {
                     inspectorBackProgress = 0f
                 }
             }
@@ -694,6 +699,7 @@ fun MainScreen(
                 val displayApp = inspectedApp ?: lastInspectedApp!!
                 val inspectorBackDir = if (inspectorBackEdge == 0) 1f else -1f
                 val inspectorAlpha = (inspectorOpenProgress * (1f - 0.45f * inspectorBackProgress)).fastCoerceIn(0f, 1f)
+                val isReducedBlur = LocalReducedBlur.current
                 val selectionEnabled = displayApp.badgeInfo != AppBadgeInfo.UNSAFE || allowUnsafeUninstalls
                 val inspectorLayerTransform: GraphicsLayerScope.() -> Unit = {
                     val slidePx = (inspectorWidth.toPx() + 32.dp.toPx()) * (1f - inspectorOpenProgress)
@@ -722,7 +728,8 @@ fun MainScreen(
                         platform = platform,
                         handler = handler,
                         backdrop = activeBackdrop,
-                        surfaceAlpha = inspectorAlpha,
+                        surfaceAlpha = if (isExpressive || isReducedBlur) inspectorAlpha else inspectorOpenProgress.fastCoerceIn(0f, 1f),
+                        shadowAlphaScale = (1f - inspectorBackProgress).fastCoerceIn(0f, 1f),
                         layerTransform = inspectorLayerTransform,
                         onClose = { selectedAppPackageName = null },
                         modifier = Modifier

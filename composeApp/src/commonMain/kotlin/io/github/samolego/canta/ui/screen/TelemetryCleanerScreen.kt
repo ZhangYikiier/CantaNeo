@@ -442,6 +442,11 @@ fun TelemetryCleanerScreen(
 
     var selectionBackProgress by remember { mutableFloatStateOf(0f) }
     var selectionBackEdge by remember { mutableIntStateOf(0) }
+    LaunchedEffect(actionPillVisible) {
+        if (actionPillVisible) {
+            selectionBackProgress = 0f
+        }
+    }
     LaunchedEffect(selectedPackages.isEmpty(), actionPillProgress <= 0.005f) {
         if (selectedPackages.isEmpty() && actionPillProgress <= 0.005f) {
             selectionBackProgress = 0f

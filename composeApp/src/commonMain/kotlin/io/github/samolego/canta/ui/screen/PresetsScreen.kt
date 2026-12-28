@@ -1111,7 +1111,6 @@ private fun PresetOverviewDialog(
         },
         onCancel = { removalBackProgress = 0f },
         onBack = {
-            removalBackProgress = 0f
             selectedForRemoval.clear()
         },
     )
@@ -1561,7 +1560,8 @@ private fun PresetOverviewDialog(
                                         refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
                                         refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                                         chromaticAberration = false,
-                                        surfaceAlpha = searchAlpha,
+                                        surfaceAlpha = searchProgress,
+                                        shadowAlphaScale = (1f - sbp).fastCoerceIn(0f, 1f),
                                         layerTransform = overviewSearchTransform,
                                     )
                                 },
@@ -1649,6 +1649,16 @@ private fun PresetOverviewDialog(
                 animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
                 label = "overviewDeleteProgress",
             )
+            LaunchedEffect(selectedForRemoval.isNotEmpty()) {
+                if (selectedForRemoval.isNotEmpty()) {
+                    removalBackProgress = 0f
+                }
+            }
+            LaunchedEffect(selectedForRemoval.isEmpty(), deleteProgress <= 0.005f) {
+                if (selectedForRemoval.isEmpty() && deleteProgress <= 0.005f) {
+                    removalBackProgress = 0f
+                }
+            }
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

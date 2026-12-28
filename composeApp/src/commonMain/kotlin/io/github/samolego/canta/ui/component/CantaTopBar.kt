@@ -548,7 +548,9 @@ private fun ExpressiveTopBarContent(
             keyboardController?.hide()
             appListViewModel.searchQuery = ""
             searchBackJob?.cancel()
-            animationScope.launch { searchBackProgress.snapTo(0f) }
+            searchBackJob = animationScope.launch {
+                searchBackProgress.animateTo(0f, ExpressiveMotion.SpatialSpring)
+            }
         },
     )
 

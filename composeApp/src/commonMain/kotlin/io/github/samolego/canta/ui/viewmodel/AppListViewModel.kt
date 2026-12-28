@@ -205,15 +205,15 @@ class AppListViewModel(
             val badgesStart = start
             // Load local cached badges in parallel with package enumeration (no network wait before first frame).
             val localBloatDeferred = async { bloatRepository.loadCachedOnly() }
-            val all = cantaHandler.loadApps().distinctBy { it.packageName }
-            LogUtils.i(TAG, "已加载 ${all.size} 个应用（已卸载 ${all.count { it.isUninstalled }} 个），耗时 ${currentTimeMillis() - start}ms")
-
-            val previous = _apps.associateBy { it.packageName }
+            val rawAll = cantaHandler.loadApps()
+            val previousSnapshot = _apps.toList()
             val localBloat = localBloatDeferred.await()
             val cantaBloat = BloatData(description = getString(Res.string.canta_description, UAD_CREDIT), badgeInfo = null)
-            // Merge cached badges, warm Pinyin sort keys, and sort off the main thread so first frame never stutters.
-            val updatedApps = withContext(bloatRepository.computeDispatcher) {
-                all.map { app ->
+            // Deduplicate, merge cached badges, warm Pinyin sort keys, and sort off the main thread.
+            val (all, updatedApps) = withContext(bloatRepository.computeDispatcher) {
+                val deduped = rawAll.distinctBy { it.packageName }
+                val previous = previousSnapshot.associateBy { it.packageName }
+                val sorted = deduped.map { app ->
                     val resolvedBloat = app.bloatData
                         ?: (if (app.packageName == CANTA_PACKAGE_NAME) cantaBloat else localBloat?.get(app.packageName))
                         ?: previous[app.packageName]?.bloatData
@@ -223,7 +223,9 @@ class AppListViewModel(
                     entry.packageNameLower
                     entry
                 }.sortedWith(APP_NAME_COMPARATOR)
+                deduped to sorted
             }
+            LogUtils.i(TAG, "已加载 ${all.size} 个应用（已卸载 ${all.count { it.isUninstalled }} 个），耗时 ${currentTimeMillis() - start}ms")
             val bundledIcons = buildMap {
                 all.forEach { app -> app.icon?.let { put(app.packageName, it) } }
             }

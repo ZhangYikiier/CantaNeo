@@ -281,6 +281,7 @@ fun AppInspectorPane(
     handler: CantaHandler,
     backdrop: Backdrop?,
     surfaceAlpha: Float,
+    shadowAlphaScale: Float = 1f,
     layerTransform: (GraphicsLayerScope.() -> Unit)? = null,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -590,6 +591,7 @@ fun AppInspectorPane(
                     tint = glassTint,
                     chromaticAberration = false,
                     surfaceAlpha = surfaceAlpha,
+                    shadowAlphaScale = shadowAlphaScale,
                     layerTransform = layerTransform,
                 )
                 .clip(shape),

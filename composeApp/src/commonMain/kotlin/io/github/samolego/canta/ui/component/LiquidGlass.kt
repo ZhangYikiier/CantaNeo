@@ -1276,7 +1276,8 @@ fun LiquidActionPill(
                 refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                 tint = tint.copy(alpha = if (isDark) 0.56f else 0.72f),
                 chromaticAberration = false,
-                surfaceAlpha = effectiveAlpha,
+                surfaceAlpha = surfaceAlpha.fastCoerceIn(0f, 1f),
+                shadowAlphaScale = (1f - predictiveBackProgress).fastCoerceIn(0f, 1f),
                 layerTransform = actionTransform,
             )
             .clip(shape)
