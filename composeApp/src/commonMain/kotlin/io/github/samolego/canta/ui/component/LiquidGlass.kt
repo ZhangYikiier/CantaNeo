@@ -896,63 +896,43 @@ fun LiquidVerticalNavRail(
                             backdrop = backdrop,
                             shape = { capsuleShape },
                             effects = {
-                                if (clampedSurfaceAlpha > 0.01f) {
-                                    vibrancy()
-                                    blur(SaltGlassDefaults.RegularBlurRadius.toPx() * clampedSurfaceAlpha)
-                                    lens(
-                                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight.toPx() * clampedSurfaceAlpha,
-                                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount.toPx() * clampedSurfaceAlpha,
-                                        depthEffect = true,
-                                        chromaticAberration = false,
-                                    )
-                                }
+                                vibrancy()
+                                blur(SaltGlassDefaults.RegularBlurRadius.toPx())
+                                lens(
+                                    refractionHeight = SaltGlassDefaults.RegularRefractionHeight.toPx(),
+                                    refractionAmount = SaltGlassDefaults.RegularRefractionAmount.toPx(),
+                                    depthEffect = true,
+                                    chromaticAberration = false,
+                                )
                             },
                             highlight = {
                                 Highlight.Default.copy(
-                                    alpha = (if (isDark) SaltGlassDefaults.RimHighlightDark else SaltGlassDefaults.RimHighlightLight) * clampedSurfaceAlpha,
+                                    alpha = if (isDark) SaltGlassDefaults.RimHighlightDark else SaltGlassDefaults.RimHighlightLight,
                                 )
                             },
                             shadow = {
-                                if (trackShadowAllowed && effectiveTrackShadowAlpha > 0.005f) {
-                                    Shadow(
-                                        radius = 18.dp,
-                                        offset = DpOffset(0.dp, 6.dp),
-                                        color = Color.Black.copy(alpha = (if (isDark) 0.30f else 0.12f) * effectiveTrackShadowAlpha),
-                                    )
-                                } else {
-                                    null
-                                }
+                                Shadow(
+                                    radius = 18.dp,
+                                    offset = DpOffset(0.dp, 6.dp),
+                                    color = Color.Black.copy(alpha = if (isDark) 0.30f else 0.12f),
+                                )
                             },
                             innerShadow = {
                                 InnerShadow(
                                     radius = 6.dp,
                                     offset = DpOffset(0.dp, 1.dp),
-                                    color = Color.White.copy(alpha = (if (isDark) 0.12f else 0.40f) * clampedSurfaceAlpha),
-                                    alpha = 0.7f * clampedSurfaceAlpha,
+                                    color = Color.White.copy(alpha = if (isDark) 0.12f else 0.40f),
+                                    alpha = 0.7f,
                                 )
                             },
-                            layerBlock = if (!trackShadowAllowed) {
-                                { alpha = clampedSurfaceAlpha }
-                            } else {
-                                null
-                            },
-                            onDrawSurface = { drawRect(resolvedContainerColor) },
+                            onDrawSurface = { drawRect(containerColor) },
                         )
                     } else {
-                        val fallbackShadow = rememberUnclippedShadowElevation(
-                            targetElevation = if (isDark) 6.dp else 4.dp,
-                            alpha = clampedSurfaceAlpha,
-                        )
-                        val fallbackFill = (if (isDark) Color(0xEB262628) else Color(0xF0FFFFFF)).let {
-                            it.copy(alpha = it.alpha * clampedSurfaceAlpha)
-                        }
-                        val fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(
-                            alpha = (if (isDark) 0.30f else 0.42f) * clampedSurfaceAlpha,
-                        )
+                        val fallbackFill = if (isDark) Color(0xEB262628) else Color(0xF0FFFFFF)
+                        val fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.42f)
                         Modifier
-                            .graphicsLayer { alpha = clampedSurfaceAlpha }
                             .shadow(
-                                elevation = fallbackShadow,
+                                elevation = if (isDark) 6.dp else 4.dp,
                                 shape = capsuleShape,
                                 ambientColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.12f),
                                 spotColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.12f),
