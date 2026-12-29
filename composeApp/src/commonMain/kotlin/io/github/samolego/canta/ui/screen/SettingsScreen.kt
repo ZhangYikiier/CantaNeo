@@ -166,7 +166,6 @@ fun SettingsScreen(
     onNavigateToAbout: () -> Unit = {},
     onNavigateToTelemetryCleaner: () -> Unit = {},
     settingsViewModel: SettingsViewModel,
-    onVersionTap: () -> Unit = {},
     deviceUsers: List<DeviceUser> = emptyList(),
     selectedUserId: Int? = null,
     onUserSelected: (Int) -> Unit = {},

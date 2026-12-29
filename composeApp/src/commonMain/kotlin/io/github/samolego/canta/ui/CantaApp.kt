@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,8 +52,6 @@ import io.github.samolego.canta.generated.resources.preset_edit_saved_summary
 import io.github.samolego.canta.generated.resources.preset_save_error
 import io.github.samolego.canta.generated.resources.root_permission_denied
 import io.github.samolego.canta.generated.resources.root_permission_granted
-import io.github.samolego.canta.generated.resources.select_all_enabled
-import io.github.samolego.canta.generated.resources.select_all_tip
 import io.github.samolego.canta.generated.resources.shizuku_permission_denied
 import io.github.samolego.canta.generated.resources.shizuku_permission_granted
 import io.github.samolego.canta.generated.resources.shizuku_status_not_available
@@ -84,12 +81,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
-
-/** Taps on the version in settings that unlock "select all" for recommended apps. */
-private const val SECRET_TAPS = 6
-
-/** Taps after which the remaining count is hinted. */
-private const val SECRET_TAPS_HINT_AFTER = 3
 
 /** The app's root composable, shared by the Android, desktop and web entry points. */
 @Composable
@@ -198,8 +189,6 @@ private fun CantaNavigation(
     }
     val isMainRoute = backStack.currentRoute == Screen.Main.route
 
-    var versionTapCounter by rememberSaveable { mutableIntStateOf(0) }
-
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(platform) {
         platform.messages.collect { snackbarHostState.showSnackbar(it) }
@@ -267,7 +256,6 @@ private fun CantaNavigation(
                         },
                         navigateToPage = { targetRoute -> backStack.navigate(targetRoute, launchSingleTop = true) },
                         closeApp = closeApp,
-                        enableSelectAll = versionTapCounter >= SECRET_TAPS,
                     )
                 }
                 Screen.Logs.route -> {
@@ -428,17 +416,6 @@ private fun CantaNavigation(
                                 appListViewModel.loadApps()
                             }
                         },
-                        onVersionTap = {
-                            versionTapCounter += 1
-                            coroutineScope.launch {
-                                when {
-                                    versionTapCounter == SECRET_TAPS ->
-                                        platform.showMessage(getString(Res.string.select_all_enabled))
-                                    versionTapCounter in (SECRET_TAPS_HINT_AFTER + 1)..<SECRET_TAPS ->
-                                        platform.showMessage(getString(Res.string.select_all_tip, SECRET_TAPS - versionTapCounter))
-                                }
-                            }
-                        },
                     )
                 }
                 Screen.About.route -> {
@@ -450,17 +427,6 @@ private fun CantaNavigation(
                         },
                         onNavigateToSponsor = {
                             backStack.navigate(Screen.Sponsor.route, launchSingleTop = true)
-                        },
-                        onVersionTap = {
-                            versionTapCounter += 1
-                            coroutineScope.launch {
-                                when {
-                                    versionTapCounter == SECRET_TAPS ->
-                                        platform.showMessage(getString(Res.string.select_all_enabled))
-                                    versionTapCounter in (SECRET_TAPS_HINT_AFTER + 1)..<SECRET_TAPS ->
-                                        platform.showMessage(getString(Res.string.select_all_tip, SECRET_TAPS - versionTapCounter))
-                                }
-                            }
                         },
                     )
                 }

@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +24,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -58,6 +63,7 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -88,6 +94,7 @@ import io.github.samolego.canta.ui.component.AlphabetFastScroller
 import io.github.samolego.canta.ui.component.AppList
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.CantaPullToRefresh
+import io.github.samolego.canta.ui.component.CantaRefreshState
 import io.github.samolego.canta.ui.component.CantaTopBar
 import io.github.samolego.canta.ui.component.ExpressiveVerticalNavRail
 import io.github.samolego.canta.ui.component.LiquidActionPill
@@ -152,7 +159,6 @@ fun MainScreen(
     onPresetEditCancel: () -> Unit = {},
     navigateToPage: (route: String) -> Unit,
     closeApp: () -> Unit,
-    enableSelectAll: Boolean,
 ) {
     val presetEditMode = presetEditBaseline != null
     val selectedAppsType = AppsType.entries[pagerState.currentPage]
@@ -320,6 +326,12 @@ fun MainScreen(
                 label = "inspectorClearance",
             )
             val inspectorClearance = animatedInspectorClearance.coerceAtLeast(0.dp)
+            val mainLayoutDirection = LocalLayoutDirection.current
+            val mainSafeHorizontal = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+            val mainSafeStart = mainSafeHorizontal.calculateStartPadding(mainLayoutDirection)
+            val mainSafeEnd = mainSafeHorizontal.calculateEndPadding(mainLayoutDirection)
+            val gridIndicatorStart = mainSafeStart + railStartClearance + 16.dp
+            val gridIndicatorEnd = mainSafeEnd + inspectorClearance + 26.dp
             val currentCount = appListViewModel.selectedApps.size
             val actionPillVisible = presetEditMode || currentCount > 0 || appListViewModel.isOperating
             var portraitSearchActive by rememberSaveable {
@@ -464,9 +476,9 @@ fun MainScreen(
                         appListViewModel.loadApps()
                     },
                     state = refreshState,
-                    indicatorTopPadding = topClearance,
-                    indicatorStartPadding = railStartClearance,
-                    indicatorEndPadding = inspectorClearance,
+                    indicatorTopPadding = topClearance + 4.dp,
+                    indicatorStartPadding = gridIndicatorStart,
+                    indicatorEndPadding = gridIndicatorEnd,
                     onDragOffsetChanged = { offset ->
                         when (page) {
                             0 -> installedPullOffset = offset
@@ -481,7 +493,6 @@ fun MainScreen(
                         settingsViewModel = settingsViewModel,
                         platform = platform,
                         handler = handler,
-                        enableSelectAll = enableSelectAll,
                         topContentPadding = topClearance,
                         bottomContentPadding = bottomClearance,
                         extraStartPadding = railStartClearance,
@@ -683,7 +694,6 @@ fun MainScreen(
                 currentAppType = currentAppType,
                 currentTabApps = currentTabApps,
                 appListViewModel = appListViewModel,
-                enableSelectAll = enableSelectAll,
                 gridState = gridStates[pagerState.currentPage],
                 activeBackdrop = activeBackdrop,
                 scrollerBackdrop = scrollerBackdrop,
@@ -775,8 +785,11 @@ fun MainScreen(
                 animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
                 label = "operatingProgress",
             )
+            val activeRefreshIdle = !isPullRefreshing &&
+                activePullOffset <= 1f &&
+                refreshStates[currentPage].refreshState == CantaRefreshState.Idle
             val badgeLoadingProgress by animateFloatAsState(
-                targetValue = if (appListViewModel.isLoadingBadges && !anyTopMenuOpen && !appListViewModel.isOperating) 1f else 0f,
+                targetValue = if (appListViewModel.isLoadingBadges && !anyTopMenuOpen && !appListViewModel.isOperating && activeRefreshIdle) 1f else 0f,
                 animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
                 label = "badgeLoadingProgress",
             )
@@ -822,11 +835,10 @@ fun MainScreen(
                     }
                     Row(
                         modifier = Modifier
-                            .horizontalSafeDrawingPadding()
                             .padding(
-                                top = 6.dp,
-                                start = railStartClearance,
-                                end = inspectorClearance,
+                                top = if (isLandscapeLayout) 10.dp else 6.dp,
+                                start = gridIndicatorStart,
+                                end = gridIndicatorEnd,
                             )
                             .then(if (isExpressive || topBarBackdrop == null) Modifier.graphicsLayer(opTransform) else Modifier)
                             .then(
@@ -873,11 +885,10 @@ fun MainScreen(
                     }
                     Row(
                         modifier = Modifier
-                            .horizontalSafeDrawingPadding()
                             .padding(
-                                top = 6.dp,
-                                start = railStartClearance,
-                                end = inspectorClearance,
+                                top = if (isLandscapeLayout) 10.dp else 6.dp,
+                                start = gridIndicatorStart,
+                                end = gridIndicatorEnd,
                             )
                             .then(if (isExpressive || topBarBackdrop == null) Modifier.graphicsLayer(badgeTransform) else Modifier)
                             .then(
@@ -940,11 +951,10 @@ fun MainScreen(
                     }
                     Row(
                         modifier = Modifier
-                            .horizontalSafeDrawingPadding()
                             .padding(
-                                top = 6.dp,
-                                start = railStartClearance,
-                                end = inspectorClearance,
+                                top = if (isLandscapeLayout) 10.dp else 6.dp,
+                                start = gridIndicatorStart,
+                                end = gridIndicatorEnd,
                             )
                             .then(if (isExpressive || topBarBackdrop == null) Modifier.graphicsLayer(bannerTransform) else Modifier)
                             .then(
@@ -1109,7 +1119,6 @@ private fun MainAlphabetFastScroller(
     currentAppType: AppsType,
     currentTabApps: List<AppInfo>,
     appListViewModel: AppListViewModel,
-    enableSelectAll: Boolean,
     gridState: LazyGridState,
     activeBackdrop: Backdrop?,
     scrollerBackdrop: com.kyant.backdrop.backdrops.LayerBackdrop?,
@@ -1121,11 +1130,10 @@ private fun MainAlphabetFastScroller(
     inspectorClearance: Dp,
 ) {
     if (currentTabApps.isEmpty() || appListViewModel.isLoading) return
-    val currentHeaderCount by remember(currentAppType, enableSelectAll, appListViewModel) {
+    val currentHeaderCount by remember(currentAppType, appListViewModel) {
         derivedStateOf {
             val showSelectAll = currentAppType == AppsType.RESTRICTED ||
-                currentAppType == AppsType.UNINSTALLED ||
-                (enableSelectAll && appListViewModel.selectedFilter.badgeInfo == AppBadgeInfo.RECOMMENDED)
+                currentAppType == AppsType.UNINSTALLED
             val hasSelected = appListViewModel.selectedApps.isNotEmpty() &&
                 appListViewModel.selectedAppsSorted.any(currentAppType::matches)
             (if (showSelectAll) 1 else 0) + (if (hasSelected) 1 else 0)

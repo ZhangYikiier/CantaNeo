@@ -2,13 +2,9 @@ package io.github.samolego.canta.ui.screen
 
 import io.github.samolego.canta.ui.icon.CantaIcons
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,12 +22,10 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -54,7 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -67,8 +60,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.APP_NAME
@@ -86,14 +77,10 @@ import io.github.samolego.canta.generated.resources.about_sponsor_desc
 import io.github.samolego.canta.generated.resources.about_title
 import io.github.samolego.canta.generated.resources.about_version_badge
 import io.github.samolego.canta.generated.resources.app_icon
-import io.github.samolego.canta.generated.resources.back
 import io.github.samolego.canta.ui.component.AboutAuroraBackground
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
-import io.github.samolego.canta.ui.component.ExpressiveMotion
-import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
-import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.SaltGroupDivider
 import io.github.samolego.canta.ui.component.SaltRoundedGroup
 import io.github.samolego.canta.ui.component.SaltSectionTitle
@@ -101,17 +88,13 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingRowPosition
 import io.github.samolego.canta.ui.component.SettingsItem
 import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
-import io.github.samolego.canta.ui.component.doubleTapToScrollTop
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
-import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.dialog.AboutDisclaimerDialog
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
-import kotlin.math.tanh
 
 private const val CANTANEO_PROJECT_URL = "https://github.com/ZhangYikiier/CantaNeo"
 
@@ -121,7 +104,6 @@ fun AboutScreen(
     onNavigateBack: () -> Unit,
     onNavigateToLicenses: () -> Unit,
     onNavigateToSponsor: () -> Unit,
-    onVersionTap: () -> Unit,
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isReducedBlur = LocalReducedBlur.current
@@ -290,11 +272,6 @@ fun AboutScreen(
                                     } else {
                                         Color(0xFF787880).copy(alpha = if (isDark) 0.26f else 0.14f)
                                     },
-                                    modifier = Modifier.clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = onVersionTap,
-                                    ),
                                 ) {
                                     Text(
                                         text = stringResource(
@@ -500,19 +477,7 @@ fun AboutScreen(
                                         .fillMaxWidth()
                                         .height(heroContentHeightDp + 76.dp)
                                         .onSizeChanged { heroSpacerHeightPx = it.height },
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.BottomCenter)
-                                            .padding(bottom = 36.dp)
-                                            .size(width = 200.dp, height = 36.dp)
-                                            .clickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null,
-                                                onClick = onVersionTap,
-                                            ),
-                                    )
-                                }
+                                )
                             }
                             item(key = "about_content") {
                                 Column(
@@ -543,124 +508,20 @@ fun AboutScreen(
                         .height(statusBarTop + 76.dp),
                 )
 
-                // Floating back button + centered title fading in on scroll (matches Video 2).
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .doubleTapToScrollTop(
-                            enabled = canScrollPortraitTop,
-                            consumeSingleTap = true,
-                            onScrollToTop = {
-                                aboutScope.launch { lazyListState.animateScrollToItem(0) }
-                            },
+                ScreenTopBar(
+                    onNavigateBack = onNavigateBack,
+                    title = {
+                        Text(
+                            text = stringResource(Res.string.about_title),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        .statusBarsPadding()
-                        .horizontalSafeDrawingPadding()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    val backLabel = stringResource(Res.string.back)
-                    if (isExpressive) {
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val pressed by interactionSource.collectIsPressedAsState()
-                        val corner by animateDpAsState(
-                            targetValue = if (pressed) 14.dp else 22.dp,
-                            animationSpec = ExpressiveMotion.SpatialDpSpring,
-                            label = "aboutBackCorner",
-                        )
-                        val scale by animateFloatAsState(
-                            targetValue = if (pressed) 0.92f else 1f,
-                            animationSpec = ExpressiveMotion.SpatialSpring,
-                            label = "aboutBackScale",
-                        )
-                        Surface(
-                            modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .size(44.dp)
-                                .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                },
-                            shape = RoundedCornerShape(corner),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(
-                                0.5.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.28f),
-                            ),
-                            shadowElevation = if (isDark) 2.dp else 3.dp,
-                            onClick = onNavigateBack,
-                            interactionSource = interactionSource,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = CantaIcons.ArrowBack,
-                                    contentDescription = backLabel,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
-                    } else {
-                        val highlight = remember(aboutScope) {
-                            LiquidInteractiveHighlight(animationScope = aboutScope)
-                        }
-                        val backTransform: GraphicsLayerScope.() -> Unit = {
-                            val offset = highlight.offset
-                            val p = highlight.pressProgress
-                            val maxOffset = size.minDimension.coerceAtLeast(1f)
-                            val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
-                            val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                            val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-                            val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-                            translationX = dragX
-                            translationY = dragY
-                            scaleX = 1f + 0.03f * p + 0.02f * normX - 0.006f * normY
-                            scaleY = 1f + 0.03f * p + 0.02f * normY - 0.006f * normX
-                        }
-                        val useGlass = activeBackdrop != null && !isReducedBlur
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .size(44.dp)
-                                .then(highlight.gestureModifier)
-                                .then(if (!useGlass) Modifier.graphicsLayer(backTransform) else Modifier)
-                                .liquidGlassSurface(
-                                    backdrop = activeBackdrop,
-                                    shape = CircleShape,
-                                    blurRadius = SaltGlassDefaults.RegularBlurRadius,
-                                    refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
-                                    refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
-                                    chromaticAberration = false,
-                                    layerTransform = backTransform,
-                                )
-                                .clip(CircleShape)
-                                .then(highlight.modifier)
-                                .clickable(onClick = onNavigateBack),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = CantaIcons.ArrowBack,
-                                contentDescription = backLabel,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = stringResource(Res.string.about_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = if (isExpressive) FontWeight.ExtraBold else FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .graphicsLayer {
-                                alpha = scrollProgress
-                            },
-                    )
-                }
+                    },
+                    backdrop = activeBackdrop,
+                    canScrollToTop = canScrollPortraitTop,
+                    onScrollToTop = { aboutScope.launch { lazyListState.animateScrollToItem(0) } },
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
             }
 
             if (showDisclaimerDialog) {

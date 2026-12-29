@@ -106,7 +106,6 @@ fun AppList(
     settingsViewModel: SettingsViewModel,
     platform: CantaPlatform,
     handler: CantaHandler,
-    enableSelectAll: Boolean = false,
     topContentPadding: Dp = 0.dp,
     bottomContentPadding: Dp = FAB_CLEARANCE,
     extraStartPadding: Dp = 0.dp,
@@ -201,8 +200,7 @@ fun AppList(
                 }
             } else {
                 val showSelectAll = appType == AppsType.RESTRICTED ||
-                    appType == AppsType.UNINSTALLED ||
-                    (enableSelectAll && appListModel.selectedFilter.badgeInfo == AppBadgeInfo.RECOMMENDED)
+                    appType == AppsType.UNINSTALLED
 
                 if (appList.isNotEmpty()) {
                     val canScrollGrid by remember(gridState) {

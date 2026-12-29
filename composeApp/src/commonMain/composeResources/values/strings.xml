@@ -123,8 +123,6 @@
     <string name="proceed_countdown">继续 (%1$ds)</string>
     <string name="disclaimer_scroll_to_bottom_countdown">滑到底部 (%1$ds)</string>
     <string name="select_all">全选</string>
-    <string name="select_all_tip">再次点击 %1$d 次以启用全选功能。</string>
-    <string name="select_all_enabled">已为“推荐移除”类型启用全选。</string>
     <string name="reset_to_factory_version">恢复出厂版本</string>
     <string name="import_preset">导入预设</string>
     <string name="import_preset_description">从剪贴板导入预设或直接粘贴 JSON 文本。</string>
