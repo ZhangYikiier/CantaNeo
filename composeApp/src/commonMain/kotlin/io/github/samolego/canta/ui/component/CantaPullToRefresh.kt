@@ -16,11 +16,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,12 +60,21 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.constrain
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastAny
@@ -484,13 +493,16 @@ fun CantaPullToRefresh(
                     }
                     if (state.isGestureActive != active) {
                         state.isGestureActive = active
-                        if (!active && (
-                                state.refreshState == CantaRefreshState.Pulling ||
-                                    state.refreshState == CantaRefreshState.ThresholdReached
-                                )
-                        ) {
-                            scope.launch {
-                                state.handlePointerRelease(currentOnRefresh, isRefreshingNow)
+                        if (!active) {
+                            if (state.refreshState == CantaRefreshState.Pulling ||
+                                state.refreshState == CantaRefreshState.ThresholdReached
+                            ) {
+                                scope.launch {
+                                    state.handlePointerRelease(currentOnRefresh, isRefreshingNow)
+                                }
+                            } else {
+                                // Clear stale touch flag after a fast upward cancel straight into list scrolling.
+                                state.isTouching = false
                             }
                         }
                     }
@@ -522,10 +534,9 @@ fun CantaPullToRefresh(
                 content()
             }
 
-            if (state.refreshState != CantaRefreshState.Idle || state.dragOffset > 0.5f) {
+            if (state.refreshState != CantaRefreshState.Idle) {
                 CantaRefreshHeader(
                     state = state,
-                    headerBaseHeightPx = headerBaseHeightPx,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
@@ -543,11 +554,9 @@ fun CantaPullToRefresh(
 @Composable
 private fun CantaRefreshHeader(
     state: CantaPullToRefreshState,
-    headerBaseHeightPx: Float,
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
-    val density = LocalDensity.current
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
@@ -573,7 +582,7 @@ private fun CantaRefreshHeader(
             }
         }
     }
-    val textAlpha by remember(state) {
+    val textAlphaState = remember(state) {
         derivedStateOf {
             when (state.refreshState) {
                 CantaRefreshState.Idle -> 0f
@@ -607,17 +616,6 @@ private fun CantaRefreshHeader(
         label = "cantaPullRefreshColor",
     )
 
-    val headerHeightDp = with(density) {
-        computeHeaderHeightPx(state, headerBaseHeightPx).coerceAtLeast(0f).toDp()
-    }
-    val extraStretchPx = (state.dragOffset - state.refreshThresholdOffset).coerceAtLeast(0f)
-    val indicatorHeightDp = with(density) {
-        if (extraStretchPx <= 0f) {
-            CIRCLE_SIZE * state.visualProgress
-        } else {
-            CIRCLE_SIZE + extraStretchPx.toDp()
-        }
-    }
     val rotationState: State<Float>? = if (state.refreshState == CantaRefreshState.Refreshing) {
         rememberRefreshRotation()
     } else {
@@ -626,7 +624,7 @@ private fun CantaRefreshHeader(
 
     Column(
         modifier = modifier
-            .height(headerHeightDp)
+            .then(CantaRefreshHeaderHeightModifier(state, HEADER_BASE_HEIGHT))
             .clipToBounds()
             .padding(top = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -634,16 +632,19 @@ private fun CantaRefreshHeader(
     ) {
         Box(
             modifier = Modifier
-                .height(indicatorHeightDp)
+                .then(CantaRefreshIndicatorHeightModifier(state, CIRCLE_SIZE))
                 .fillMaxWidth(),
             contentAlignment = Alignment.TopCenter,
         ) {
             Canvas(
-                modifier = Modifier.size(width = CIRCLE_SIZE, height = indicatorHeightDp),
+                modifier = Modifier
+                    .width(CIRCLE_SIZE)
+                    .fillMaxHeight(),
             ) {
                 val strokePx = CIRCLE_SIZE.toPx() / 10.5f
                 val radiusPx = max(CIRCLE_SIZE.toPx() / 2f - strokePx, CIRCLE_SIZE.toPx() / 3.4f)
                 val topCenter = Offset(size.width / 2f, radiusPx + strokePx)
+                val extraStretchPx = (state.dragOffset - state.refreshThresholdOffset).coerceAtLeast(0f)
                 val maxStretchPx = (size.height - radiusPx * 2f - strokePx * 2f).coerceAtLeast(0f)
 
                 when (state.refreshState) {
@@ -707,8 +708,68 @@ private fun CantaRefreshHeader(
             color = indicatorColor,
             modifier = Modifier
                 .padding(top = 6.dp)
-                .graphicsLayer { alpha = textAlpha },
+                .graphicsLayer { alpha = textAlphaState.value },
         )
+    }
+}
+
+private data class CantaRefreshHeaderHeightModifier(
+    val state: CantaPullToRefreshState,
+    val baseHeight: Dp,
+) : LayoutModifier {
+    private fun targetConstraints(baseHeightPx: Float): Constraints {
+        val heightPx = computeHeaderHeightPx(state, baseHeightPx).let(::round).toInt().coerceAtLeast(0)
+        return Constraints(minHeight = heightPx, maxHeight = heightPx)
+    }
+
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val placeable = measurable.measure(constraints.constrain(targetConstraints(baseHeight.toPx())))
+        return layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int {
+        val tc = targetConstraints(baseHeight.toPx())
+        return if (tc.hasFixedHeight) tc.maxHeight else tc.constrainHeight(measurable.minIntrinsicHeight(width))
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int {
+        val tc = targetConstraints(baseHeight.toPx())
+        return if (tc.hasFixedHeight) tc.maxHeight else tc.constrainHeight(measurable.maxIntrinsicHeight(width))
+    }
+}
+
+private data class CantaRefreshIndicatorHeightModifier(
+    val state: CantaPullToRefreshState,
+    val circleSize: Dp,
+) : LayoutModifier {
+    private fun targetConstraints(circleSizePx: Float): Constraints {
+        val heightPx = if (state.refreshState == CantaRefreshState.Idle) {
+            0
+        } else {
+            val stretchExtraPx = state.dragOffset - state.refreshThresholdOffset
+            val raw = if (stretchExtraPx <= 0f) {
+                circleSizePx * state.visualProgress
+            } else {
+                circleSizePx + stretchExtraPx
+            }
+            round(raw).toInt().coerceAtLeast(0)
+        }
+        return Constraints(minHeight = heightPx, maxHeight = heightPx)
+    }
+
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val placeable = measurable.measure(constraints.constrain(targetConstraints(circleSize.toPx())))
+        return layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int {
+        val tc = targetConstraints(circleSize.toPx())
+        return if (tc.hasFixedHeight) tc.maxHeight else tc.constrainHeight(measurable.minIntrinsicHeight(width))
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int {
+        val tc = targetConstraints(circleSize.toPx())
+        return if (tc.hasFixedHeight) tc.maxHeight else tc.constrainHeight(measurable.maxIntrinsicHeight(width))
     }
 }
 

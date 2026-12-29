@@ -242,11 +242,13 @@ internal fun CantaBackStackHost(
     controller.onNavigateRequest = { route, launchSingleTop ->
         val alreadyOnTop = launchSingleTop && controller.currentRoute == route
         if (!alreadyOnTop) {
-            if (isAnimatingCommit || isAnimatingProgrammaticPop || isGestureActive) {
+            if (isAnimatingCommit || isAnimatingProgrammaticPop) {
                 transitionJob?.cancel()
                 finalizePendingPop()
             } else {
+                // During a cancelled-back rebound (`isGestureActive`), keep the current page on stack.
                 transitionJob?.cancel()
+                isGestureActive = false
             }
             controller.pushEntry(route)
             isAnimatingPush = true

@@ -8,9 +8,12 @@ import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -92,14 +95,38 @@ actual fun rememberDeviceCornerRadius(defaultRadius: Dp): Dp {
     val view = LocalView.current
     val density = LocalDensity.current
 
-    return remember(context, view, density, defaultRadius) {
+    var radius by remember(context, view, density, defaultRadius) {
         val radiusPx = getDeviceCornerRadiusPx(context, view)
-        if (radiusPx > 0) {
-            with(density) { radiusPx.toDp() }
-        } else {
-            defaultRadius
+        mutableStateOf(
+            if (radiusPx > 0) with(density) { radiusPx.toDp() } else defaultRadius,
+        )
+    }
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        DisposableEffect(context, view, density, defaultRadius) {
+            if (view.rootWindowInsets != null) {
+                val px = getDeviceCornerRadiusPx(context, view)
+                if (px > 0) {
+                    radius = with(density) { px.toDp() }
+                }
+                return@DisposableEffect onDispose {}
+            }
+            lateinit var listener: View.OnLayoutChangeListener
+            listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                if (view.rootWindowInsets != null) {
+                    val px = getDeviceCornerRadiusPx(context, view)
+                    if (px > 0) {
+                        radius = with(density) { px.toDp() }
+                    }
+                    view.removeOnLayoutChangeListener(listener)
+                }
+            }
+            view.addOnLayoutChangeListener(listener)
+            onDispose { view.removeOnLayoutChangeListener(listener) }
         }
     }
+
+    return radius
 }
 
 private fun getDeviceCornerRadiusPx(context: Context, view: View): Int {

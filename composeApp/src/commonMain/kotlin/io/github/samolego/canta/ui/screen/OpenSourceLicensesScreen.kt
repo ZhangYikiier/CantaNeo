@@ -125,6 +125,12 @@ private val OPEN_SOURCE_LIBRARIES = listOf(
         url = "https://github.com/Costben/coui17",
     ),
     OpenSourceLibrary(
+        name = "miuix",
+        author = "compose-miuix-ui",
+        license = "Apache-2.0",
+        url = "https://github.com/compose-miuix-ui/miuix",
+    ),
+    OpenSourceLibrary(
         name = "AndroidHiddenApiBypass",
         author = "LSPosed",
         license = "Apache-2.0",

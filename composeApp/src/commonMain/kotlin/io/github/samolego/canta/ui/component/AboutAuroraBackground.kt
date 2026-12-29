@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -128,9 +131,16 @@ internal fun FallbackAuroraCanvas(
     val preset = remember(isWideLayout, isDarkTheme) { AboutAuroraConfig.get(isWideLayout, isDarkTheme) }
     val colorStage = remember { Animatable(0f) }
     var animTime by remember { mutableFloatStateOf(0f) }
+    var isResumed by remember { mutableStateOf(true) }
+    val isVisible by remember(alpha) { derivedStateOf { alpha() > 0f } }
 
-    LaunchedEffect(reducedMotion, preset) {
-        if (reducedMotion) return@LaunchedEffect
+    LifecycleResumeEffect(Unit) {
+        isResumed = true
+        onPauseOrDispose { isResumed = false }
+    }
+
+    LaunchedEffect(reducedMotion, isResumed, isVisible, preset) {
+        if (reducedMotion || !isResumed || !isVisible) return@LaunchedEffect
         var targetStage = floor(colorStage.value) + 1f
         while (isActive) {
             delay((preset.colorInterpPeriod * 500).toLong())
@@ -144,8 +154,8 @@ internal fun FallbackAuroraCanvas(
         }
     }
 
-    LaunchedEffect(reducedMotion) {
-        if (reducedMotion) return@LaunchedEffect
+    LaunchedEffect(reducedMotion, isResumed, isVisible) {
+        if (reducedMotion || !isResumed || !isVisible) return@LaunchedEffect
         val minDeltaNanos = 1_000_000_000L / 30L
         val origin = withFrameNanos { it }
         var lastEmit = origin
@@ -153,9 +163,7 @@ internal fun FallbackAuroraCanvas(
             val now = withFrameNanos { it }
             if (now - lastEmit < minDeltaNanos) continue
             lastEmit = now
-            if (alpha() > 0f) {
-                animTime = (now - origin) / 1_000_000_000f
-            }
+            animTime = (now - origin) / 1_000_000_000f
         }
     }
 

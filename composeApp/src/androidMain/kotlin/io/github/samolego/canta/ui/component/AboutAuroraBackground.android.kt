@@ -14,8 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -169,8 +173,15 @@ private fun ShaderAboutAuroraBackground(
         AboutAuroraConfig.get(isWideLayout, isDarkTheme)
     }
     val colorStage = remember { Animatable(0f) }
+    var isResumed by remember { mutableStateOf(true) }
 
-    LaunchedEffect(preset) {
+    LifecycleResumeEffect(Unit) {
+        isResumed = true
+        onPauseOrDispose { isResumed = false }
+    }
+
+    LaunchedEffect(preset, isResumed) {
+        if (!isResumed) return@LaunchedEffect
         var targetStage = floor(colorStage.value) + 1f
         while (isActive) {
             delay((preset.colorInterpPeriod * 500).toLong())
@@ -196,6 +207,7 @@ private fun ShaderAboutAuroraBackground(
                         isWideLayout = isWideLayout,
                         isDarkTheme = isDarkTheme,
                         surfaceColor = surfaceColor,
+                        isActiveAnimation = isResumed,
                         colorStage = { colorStage.value },
                         alpha = alpha,
                     ),
@@ -317,6 +329,7 @@ private data class AuroraShaderElement(
     val isWideLayout: Boolean,
     val isDarkTheme: Boolean,
     val surfaceColor: Color,
+    val isActiveAnimation: Boolean,
     val colorStage: () -> Float,
     val alpha: () -> Float,
 ) : ModifierNodeElement<AuroraShaderNode>() {
@@ -326,6 +339,7 @@ private data class AuroraShaderElement(
         isWideLayout = isWideLayout,
         isDarkTheme = isDarkTheme,
         surfaceColor = surfaceColor,
+        isActiveAnimation = isActiveAnimation,
         colorStage = colorStage,
         alpha = alpha,
     )
@@ -337,6 +351,7 @@ private data class AuroraShaderElement(
             isWideLayout = isWideLayout,
             isDarkTheme = isDarkTheme,
             surfaceColor = surfaceColor,
+            isActiveAnimation = isActiveAnimation,
             colorStage = colorStage,
             alpha = alpha,
         )
@@ -350,6 +365,7 @@ private class AuroraShaderNode(
     private var isWideLayout: Boolean,
     private var isDarkTheme: Boolean,
     private var surfaceColor: Color,
+    private var isActiveAnimation: Boolean,
     private var colorStage: () -> Float,
     private var alpha: () -> Float,
 ) : Modifier.Node(), DrawModifierNode {
@@ -358,7 +374,9 @@ private class AuroraShaderNode(
     private var startOffset: Float = 0f
 
     override fun onAttach() {
-        startAnimation()
+        if (isActiveAnimation && alpha() > 0f) {
+            startAnimation()
+        }
     }
 
     override fun onDetach() {
@@ -372,6 +390,7 @@ private class AuroraShaderNode(
         isWideLayout: Boolean,
         isDarkTheme: Boolean,
         surfaceColor: Color,
+        isActiveAnimation: Boolean,
         colorStage: () -> Float,
         alpha: () -> Float,
     ) {
@@ -380,9 +399,13 @@ private class AuroraShaderNode(
         this.isWideLayout = isWideLayout
         this.isDarkTheme = isDarkTheme
         this.surfaceColor = surfaceColor
+        this.isActiveAnimation = isActiveAnimation
         this.colorStage = colorStage
         this.alpha = alpha
-        if (animationJob == null && alpha() > 0f && isAttached) {
+        if (!isActiveAnimation || alpha() <= 0f) {
+            animationJob?.cancel()
+            animationJob = null
+        } else if (animationJob == null && isAttached) {
             startAnimation()
         }
         invalidateDraw()
@@ -392,7 +415,7 @@ private class AuroraShaderNode(
         animationJob?.cancel()
         startOffset = animTime
         animationJob = coroutineScope.launch {
-            val minDeltaNanos = 1_000_000_000L / 60L
+            val minDeltaNanos = 1_000_000_000L / 30L
             val origin = withFrameNanos { it }
             var lastEmit = origin
             while (isActive) {
@@ -408,7 +431,7 @@ private class AuroraShaderNode(
     override fun ContentDrawScope.draw() {
         drawRect(surfaceColor)
         val alphaValue = alpha().coerceIn(0f, 1f)
-        if (alphaValue <= 0f) {
+        if (!isActiveAnimation || alphaValue <= 0f) {
             animationJob?.cancel()
             animationJob = null
         } else if (animationJob == null && isAttached) {
