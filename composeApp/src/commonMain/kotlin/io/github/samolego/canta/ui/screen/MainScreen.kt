@@ -310,7 +310,7 @@ fun MainScreen(
             val inspectorWidth = (maxWidth * 0.38f).coerceIn(296.dp, 368.dp)
             val railStartClearance = if (isLandscapeLayout) 98.dp else 0.dp
             val animatedInspectorClearance by animateDpAsState(
-                targetValue = if (useSplitInspector && inspectedApp != null) inspectorWidth + 26.dp else 0.dp,
+                targetValue = if (useSplitInspector && inspectedApp != null) inspectorWidth + 16.dp else 0.dp,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMediumLow,
@@ -737,7 +737,7 @@ fun MainScreen(
                             .statusBarsPadding()
                             .navigationBarsPadding()
                             .horizontalSafeDrawingPadding()
-                            .padding(top = 56.dp, bottom = 14.dp, end = 26.dp)
+                            .padding(top = 56.dp, bottom = 14.dp, end = 16.dp)
                             .width(inspectorWidth)
                             .fillMaxHeight(),
                     )

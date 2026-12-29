@@ -234,7 +234,7 @@ fun CantaTopBar(
                 )
                 .statusBarsPadding()
                 .horizontalSafeDrawingPadding()
-                .padding(start = 16.dp, end = 26.dp, top = 6.dp, bottom = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val titleTransform: GraphicsLayerScope.() -> Unit = {
@@ -581,7 +581,7 @@ private fun ExpressiveTopBarContent(
                 )
                 .statusBarsPadding()
                 .horizontalSafeDrawingPadding()
-                .padding(start = 16.dp, end = 26.dp, top = 6.dp, bottom = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(

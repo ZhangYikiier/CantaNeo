@@ -1,15 +1,5 @@
 package io.github.samolego.canta.ui
 
-import androidx.compose.animation.AnimatedContentScope
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -39,8 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStoreOwner
@@ -48,10 +36,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import io.github.samolego.canta.core.CantaAppDependencies
 import io.github.samolego.canta.core.DeviceUser
 import io.github.samolego.canta.core.PrivilegeStatus
@@ -77,7 +61,9 @@ import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.PlatformBackHandler
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.dialog.DHIZUKU_GITHUB_URL
+import io.github.samolego.canta.ui.navigation.CantaBackStackHost
 import io.github.samolego.canta.ui.navigation.Screen
+import io.github.samolego.canta.ui.navigation.rememberCantaBackStackController
 import io.github.samolego.canta.ui.screen.AboutScreen
 import io.github.samolego.canta.ui.screen.LogsScreen
 import io.github.samolego.canta.ui.screen.MainScreen
@@ -96,7 +82,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
-import kotlin.math.roundToInt
 
 /** Taps on the version in settings that unlock "select all" for recommended apps. */
 private const val SECRET_TAPS = 6
@@ -156,7 +141,7 @@ private fun CantaNavigation(
     val handler = deps.handler
     val platform = deps.platform
 
-    val navController = rememberNavController()
+    val backStack = rememberCantaBackStackController(Screen.Main.route)
     val coroutineScope = rememberCoroutineScope()
     val vmOwner = appViewModelStoreOwner ?: checkNotNull(LocalViewModelStoreOwner.current)
 
@@ -207,8 +192,7 @@ private fun CantaNavigation(
     val gridStates = remember(installedGridState, restrictedGridState, uninstalledGridState) {
         listOf(installedGridState, restrictedGridState, uninstalledGridState)
     }
-    val currentBackStackEntry by navController.currentBackStackEntryAsState()
-    val isMainRoute = currentBackStackEntry?.destination?.route == Screen.Main.route
+    val isMainRoute = backStack.currentRoute == Screen.Main.route
 
     var versionTapCounter by rememberSaveable { mutableIntStateOf(0) }
 
@@ -219,111 +203,92 @@ private fun CantaNavigation(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isLandscapeLayout = maxWidth > maxHeight && maxWidth >= 600.dp
-        NavHost(
-            navController = navController,
-            startDestination = Screen.Main.route,
-            enterTransition = {
-                slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { (it * 0.16f).roundToInt() } +
-                    fadeIn(tween(240, easing = FastOutSlowInEasing))
-            },
-            exitTransition = {
-                scaleOut(tween(320, easing = FastOutSlowInEasing), targetScale = 0.94f) +
-                    fadeOut(tween(220, easing = FastOutSlowInEasing))
-            },
-            popEnterTransition = {
-                scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.92f) +
-                    fadeIn(tween(260, easing = FastOutSlowInEasing))
-            },
-            popExitTransition = {
-                scaleOut(tween(300, easing = FastOutSlowInEasing), targetScale = 0.86f) +
-                    slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { (it * 0.16f).roundToInt() } +
-                    fadeOut(tween(220, easing = FastOutSlowInEasing))
-            },
-        ) {
-            composable(Screen.Main.route) {
-                PlatformBackHandler(
-                    enabled = !LocalPredictiveBackEnabled.current,
-                    onBack = onRootBack,
-                )
-                MainScreen(
-                    handler = handler,
-                    platform = platform,
-                    pagerState = pagerState,
-                    gridStates = gridStates,
-                    mainViewModel = mainViewModel,
-                    appListViewModel = appListViewModel,
-                    settingsViewModel = settingsViewModel,
-                    presetEditBaseline = presetViewModel.editingPreset?.apps,
-                    onPresetEditFinish = {
-                        val preset = presetViewModel.editingPreset ?: return@MainScreen
-                        val newApps = appListViewModel.selectedApps.toSet()
-                        val byPackage = appListViewModel.apps.associateBy { it.packageName }
-                        val mergedActions = newApps.associateWith { pkg ->
-                            if (pkg in preset.apps) {
-                                preset.actionFor(pkg)
-                            } else {
-                                byPackage[pkg]?.currentControlState ?: PresetAppAction.UNINSTALL
-                            }
-                        }
-                        val addedCount = newApps.count { it !in preset.apps }
-                        val removedCount = preset.apps.count { it !in newApps }
-                        presetViewModel.setPresetApps(
-                            preset = preset,
-                            newApps = newApps,
-                            newAppActions = mergedActions,
-                            onSuccess = {
-                                appListViewModel.selectedApps.clear()
-                                presetViewModel.editingPreset = null
-                                savedEditingPresetUuid = null
-                                coroutineScope.launch {
-                                    platform.showMessage(
-                                        getString(Res.string.preset_edit_saved_summary, newApps.size, addedCount, removedCount)
-                                    )
-                                }
-                                navController.navigate(Screen.Presets.route) { launchSingleTop = true }
-                            },
-                            onError = {
-                                coroutineScope.launch { platform.showMessage(getString(Res.string.preset_save_error)) }
-                            },
-                        )
-                    },
-                    onPresetEditCancel = {
-                        appListViewModel.selectedApps.clear()
-                        presetViewModel.editingPreset = null
-                        savedEditingPresetUuid = null
-                        navController.navigate(Screen.Presets.route) { launchSingleTop = true }
-                    },
-                    navigateToPage = { navController.navigate(it) { launchSingleTop = true } },
-                    closeApp = closeApp,
-                    enableSelectAll = versionTapCounter >= SECRET_TAPS,
-                )
-            }
-            composable(route = Screen.Logs.route) {
-                PredictiveBackRoundedPage(onNavigateBack = { navController.navigateUp() }) {
-                    LogsScreen(
+        CantaBackStackHost(
+            controller = backStack,
+            modifier = Modifier.fillMaxSize(),
+        ) { route ->
+            when (route) {
+                Screen.Main.route -> {
+                    PlatformBackHandler(
+                        enabled = !LocalPredictiveBackEnabled.current,
+                        onBack = onRootBack,
+                    )
+                    MainScreen(
+                        handler = handler,
                         platform = platform,
-                        onNavigateBack = { navController.navigateUp() },
+                        pagerState = pagerState,
+                        gridStates = gridStates,
+                        mainViewModel = mainViewModel,
+                        appListViewModel = appListViewModel,
+                        settingsViewModel = settingsViewModel,
+                        presetEditBaseline = presetViewModel.editingPreset?.apps,
+                        onPresetEditFinish = {
+                            val preset = presetViewModel.editingPreset ?: return@MainScreen
+                            val newApps = appListViewModel.selectedApps.toSet()
+                            val byPackage = appListViewModel.apps.associateBy { it.packageName }
+                            val mergedActions = newApps.associateWith { pkg ->
+                                if (pkg in preset.apps) {
+                                    preset.actionFor(pkg)
+                                } else {
+                                    byPackage[pkg]?.currentControlState ?: PresetAppAction.UNINSTALL
+                                }
+                            }
+                            val addedCount = newApps.count { it !in preset.apps }
+                            val removedCount = preset.apps.count { it !in newApps }
+                            presetViewModel.setPresetApps(
+                                preset = preset,
+                                newApps = newApps,
+                                newAppActions = mergedActions,
+                                onSuccess = {
+                                    appListViewModel.selectedApps.clear()
+                                    presetViewModel.editingPreset = null
+                                    savedEditingPresetUuid = null
+                                    coroutineScope.launch {
+                                        platform.showMessage(
+                                            getString(Res.string.preset_edit_saved_summary, newApps.size, addedCount, removedCount)
+                                        )
+                                    }
+                                    backStack.navigate(Screen.Presets.route, launchSingleTop = true)
+                                },
+                                onError = {
+                                    coroutineScope.launch { platform.showMessage(getString(Res.string.preset_save_error)) }
+                                },
+                            )
+                        },
+                        onPresetEditCancel = {
+                            appListViewModel.selectedApps.clear()
+                            presetViewModel.editingPreset = null
+                            savedEditingPresetUuid = null
+                            backStack.navigate(Screen.Presets.route, launchSingleTop = true)
+                        },
+                        navigateToPage = { targetRoute -> backStack.navigate(targetRoute, launchSingleTop = true) },
+                        closeApp = closeApp,
+                        enableSelectAll = versionTapCounter >= SECRET_TAPS,
                     )
                 }
-            }
-            composable(route = Screen.Settings.route) {
-                var deviceUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
-                var selectedUserId by rememberSaveable { mutableStateOf(handler.selectedUserId) }
-                LaunchedEffect(Unit) {
-                    if (handler.isAuthorized) {
-                        deviceUsers = handler.availableUsers()
-                        selectedUserId = handler.selectedUserId
-                    }
+                Screen.Logs.route -> {
+                    LogsScreen(
+                        platform = platform,
+                        onNavigateBack = { backStack.navigateUp() },
+                    )
                 }
-                PredictiveBackRoundedPage(onNavigateBack = { navController.navigateUp() }) {
+                Screen.Settings.route -> {
+                    var deviceUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
+                    var selectedUserId by rememberSaveable { mutableStateOf(handler.selectedUserId) }
+                    LaunchedEffect(Unit) {
+                        if (handler.isAuthorized) {
+                            deviceUsers = handler.availableUsers()
+                            selectedUserId = handler.selectedUserId
+                        }
+                    }
                     SettingsScreen(
                         platform = platform,
-                        onNavigateBack = { navController.navigateUp() },
+                        onNavigateBack = { backStack.navigateUp() },
                         onNavigateToAbout = {
-                            navController.navigate(Screen.About.route) { launchSingleTop = true }
+                            backStack.navigate(Screen.About.route, launchSingleTop = true)
                         },
                         onNavigateToTelemetryCleaner = {
-                            navController.navigate(Screen.TelemetryCleaner.route) { launchSingleTop = true }
+                            backStack.navigate(Screen.TelemetryCleaner.route, launchSingleTop = true)
                         },
                         settingsViewModel = settingsViewModel,
                         deviceUsers = deviceUsers,
@@ -472,17 +437,15 @@ private fun CantaNavigation(
                         },
                     )
                 }
-            }
-            composable(route = Screen.About.route) {
-                PredictiveBackRoundedPage(onNavigateBack = { navController.navigateUp() }) {
+                Screen.About.route -> {
                     AboutScreen(
                         platform = platform,
-                        onNavigateBack = { navController.navigateUp() },
+                        onNavigateBack = { backStack.navigateUp() },
                         onNavigateToLicenses = {
-                            navController.navigate(Screen.OpenSourceLicenses.route) { launchSingleTop = true }
+                            backStack.navigate(Screen.OpenSourceLicenses.route, launchSingleTop = true)
                         },
                         onNavigateToSponsor = {
-                            navController.navigate(Screen.Sponsor.route) { launchSingleTop = true }
+                            backStack.navigate(Screen.Sponsor.route, launchSingleTop = true)
                         },
                         onVersionTap = {
                             versionTapCounter += 1
@@ -497,25 +460,19 @@ private fun CantaNavigation(
                         },
                     )
                 }
-            }
-            composable(route = Screen.OpenSourceLicenses.route) {
-                PredictiveBackRoundedPage(onNavigateBack = { navController.navigateUp() }) {
+                Screen.OpenSourceLicenses.route -> {
                     OpenSourceLicensesScreen(
                         platform = platform,
-                        onNavigateBack = { navController.navigateUp() },
+                        onNavigateBack = { backStack.navigateUp() },
                     )
                 }
-            }
-            composable(route = Screen.Sponsor.route) {
-                PredictiveBackRoundedPage(onNavigateBack = { navController.navigateUp() }) {
+                Screen.Sponsor.route -> {
                     SponsorScreen(
                         platform = platform,
-                        onNavigateBack = { navController.navigateUp() },
+                        onNavigateBack = { backStack.navigateUp() },
                     )
                 }
-            }
-            composable(route = Screen.TelemetryCleaner.route) {
-                PredictiveBackRoundedPage(onNavigateBack = { navController.navigateUp() }) {
+                Screen.TelemetryCleaner.route -> {
                     TelemetryCleanerScreen(
                         platform = platform,
                         handler = handler,
@@ -524,18 +481,16 @@ private fun CantaNavigation(
                         shizukuAuthorized = privilegeSnapshot.isShizukuActive,
                         dhizukuAuthorized = privilegeSnapshot.isDhizukuActive,
                         rootAuthorized = privilegeSnapshot.isRootActive,
-                        onNavigateBack = { navController.navigateUp() },
+                        onNavigateBack = { backStack.navigateUp() },
                         onOpenSettings = {
-                            navController.popBackStack(Screen.Settings.route, inclusive = false)
+                            backStack.popBackStack(Screen.Settings.route, inclusive = false)
                         },
                         onNavigateToLogs = {
-                            navController.navigate(Screen.Logs.route) { launchSingleTop = true }
+                            backStack.navigate(Screen.Logs.route, launchSingleTop = true)
                         },
                     )
                 }
-            }
-            composable(route = Screen.Presets.route) {
-                PredictiveBackRoundedPage(onNavigateBack = { navController.navigateUp() }) {
+                Screen.Presets.route -> {
                     PresetsScreen(
                         platform = platform,
                         presetViewModel = presetViewModel,
@@ -543,7 +498,7 @@ private fun CantaNavigation(
                         dhizukuAuthorized = privilegeSnapshot.isDhizukuActive,
                         rootAuthorized = privilegeSnapshot.isRootActive,
                         onApplyPresetDiffs = { diffs ->
-                            navController.navigateUp()
+                            backStack.navigateUp()
                             mainViewModel.applyPresetDiffs(diffs)
                         },
                         onNavigateBack = { appliedPreset ->
@@ -562,7 +517,7 @@ private fun CantaNavigation(
                                     }
                                 }
                             }
-                            navController.navigateUp()
+                            backStack.navigateUp()
                         },
                         appListViewModel = appListViewModel,
                     )
@@ -623,38 +578,5 @@ private fun CantaNavigation(
                 }
             }
         }
-    }
-}
-
-/**
- * Clips secondary pages with smooth rounded corners and a subtle drop shadow
- * during enter/exit transitions and live predictive-back gestures.
- */
-@Composable
-private fun AnimatedContentScope.PredictiveBackRoundedPage(
-    onNavigateBack: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    val predictiveBackEnabled = LocalPredictiveBackEnabled.current
-    // Placed before content() so overlays inside the page still win back presses via LIFO.
-    PlatformBackHandler(
-        enabled = !predictiveBackEnabled,
-        onBack = onNavigateBack,
-    )
-    val isTransitioning = predictiveBackEnabled &&
-        (transition.currentState != EnterExitState.Visible ||
-            transition.targetState != EnterExitState.Visible)
-    Box(
-        modifier = if (isTransitioning) {
-            val shape = RoundedCornerShape(32.dp)
-            Modifier
-                .fillMaxSize()
-                .shadow(elevation = 18.dp, shape = shape, clip = false)
-                .clip(shape)
-        } else {
-            Modifier.fillMaxSize()
-        },
-    ) {
-        content()
     }
 }
