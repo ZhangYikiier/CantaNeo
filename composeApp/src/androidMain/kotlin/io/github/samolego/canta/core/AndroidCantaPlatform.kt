@@ -10,6 +10,8 @@ import android.content.IntentFilter
 import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.MediaStore
@@ -60,6 +62,8 @@ class AndroidCantaPlatform(
     private val _appListRefreshEvents = Channel<Unit>(Channel.CONFLATED)
 
     override val appListRefreshEvents: Flow<Unit> = _appListRefreshEvents.receiveAsFlow()
+
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private val powerManager: PowerManager? =
         context.getSystemService(Context.POWER_SERVICE) as? PowerManager
@@ -130,14 +134,24 @@ class AndroidCantaPlatform(
     }
 
     override fun showMessage(message: String) {
-        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        } else {
+            mainHandler.post { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
+        }
     }
 
     override fun openUrl(url: String) {
         val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(intent)
+        runCatching {
+            context.startActivity(intent)
+        }.onFailure { e ->
+            LogUtils.w(TAG, "无法打开链接：$url（${e.message ?: e::class.simpleName}）")
+            runCatching { copyToClipboard(url) }
+            showMessage("未检测到可用浏览器，已复制链接")
+        }
     }
 
     override fun openShizukuApp(): Boolean = runCatching {
