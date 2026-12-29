@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
@@ -44,11 +45,10 @@ import kotlin.math.roundToInt
  * Predictive-back gesture curve and pixel-snapping helpers for scale navigation transitions.
  */
 private val BackGestureEasing: Easing = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
-private val ProgrammaticEasing: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 private const val SCALE_MIN = 0.85f
 private const val COMMIT_DURATION_MS = 200
-private const val PROGRAMMATIC_POP_DURATION_MS = 200
+private const val PROGRAMMATIC_POP_DURATION_MS = 300
 private const val PUSH_DURATION_MS = 300
 private const val CANCEL_SPRING_STIFFNESS = 1500f
 
@@ -255,9 +255,11 @@ internal fun CantaBackStackHost(
                 commitPost.snapTo(0f)
                 exitSlideProgress.snapTo(0f)
                 pushProgress.snapTo(0f)
+                // Let the newly mounted destination complete its first frame before advancing time.
+                withFrameNanos { }
                 pushProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = PUSH_DURATION_MS, easing = ProgrammaticEasing),
+                    animationSpec = tween(durationMillis = PUSH_DURATION_MS, easing = FastOutSlowInEasing),
                 )
                 isAnimatingPush = false
             }
@@ -279,11 +281,13 @@ internal fun CantaBackStackHost(
                 dragProgress.snapTo(0f)
                 commitPost.snapTo(0f)
                 exitSlideProgress.snapTo(0f)
+                // Let the underlying page complete its first frame before advancing time.
+                withFrameNanos { }
                 exitSlideProgress.animateTo(
                     targetValue = 1f,
                     animationSpec = tween(
                         durationMillis = PROGRAMMATIC_POP_DURATION_MS,
-                        easing = ProgrammaticEasing,
+                        easing = FastOutSlowInEasing,
                     ),
                 )
                 val removed = controller.popToIndex(popTargetIndex)
@@ -394,9 +398,15 @@ internal fun CantaBackStackHost(
                             val h = heightPx
                             when {
                                 isUnderneath -> {
-                                    scaleX = 1f
-                                    scaleY = 1f
-                                    translationX = if (isAnimatingPush) -w * 0.22f * pushProgress.value else 0f
+                                    val s = when {
+                                        isAnimatingProgrammaticPop -> 0.92f + 0.08f * exitSlideProgress.value
+                                        isAnimatingPush -> 1f - 0.06f * pushProgress.value
+                                        else -> 1f
+                                    }
+                                    scaleX = s
+                                    scaleY = s
+                                    transformOrigin = TransformOrigin.Center
+                                    translationX = 0f
                                     translationY = 0f
                                     clip = false
                                     alpha = 1f
@@ -427,24 +437,30 @@ internal fun CantaBackStackHost(
                                     alpha = 1f
                                 }
                                 isAnimatingProgrammaticPop -> {
-                                    scaleX = 1f
-                                    scaleY = 1f
-                                    translationX = w * exitSlideProgress.value
+                                    val p = exitSlideProgress.value
+                                    val s = 1f - 0.14f * p
+                                    scaleX = s
+                                    scaleY = s
+                                    transformOrigin = TransformOrigin.Center
+                                    translationX = w * 0.16f * p
                                     translationY = 0f
                                     clip = false
-                                    alpha = 1f
+                                    alpha = (1f - (p / 0.74f).coerceIn(0f, 1f))
                                 }
                                 isAnimatingPush -> {
+                                    val p = pushProgress.value
                                     scaleX = 1f
                                     scaleY = 1f
-                                    translationX = w * (1f - pushProgress.value)
+                                    transformOrigin = TransformOrigin.Center
+                                    translationX = w * 0.16f * (1f - p)
                                     translationY = 0f
                                     clip = false
-                                    alpha = 1f
+                                    alpha = (p / 0.78f).coerceIn(0f, 1f)
                                 }
                                 else -> {
                                     scaleX = 1f
                                     scaleY = 1f
+                                    transformOrigin = TransformOrigin.Center
                                     translationX = 0f
                                     translationY = 0f
                                     clip = false
@@ -460,8 +476,6 @@ internal fun CantaBackStackHost(
                                     isGestureActive ->
                                         0.5f * (BackGestureEasing.transform(dragProgress.value.coerceIn(0f, 1f)) * 4f)
                                             .coerceIn(0f, 1f)
-                                    isAnimatingProgrammaticPop -> 0.5f * (1f - exitSlideProgress.value)
-                                    isAnimatingPush -> 0.35f * pushProgress.value
                                     else -> 0f
                                 }.coerceIn(0f, 0.5f)
                                 if (scrimAlpha > 0.001f) {
