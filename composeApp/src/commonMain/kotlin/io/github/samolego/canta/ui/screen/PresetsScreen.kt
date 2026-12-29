@@ -98,6 +98,7 @@ import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
@@ -1259,6 +1260,30 @@ private fun PresetOverviewDialog(
         }
     }
 
+    val parentBackdrop = LocalLiquidBackdrop.current
+    val hasNestedOverlay = showRemoveConfirm || inspectedApp != null
+    val overviewDialogBackdrop = if (!isExpressive && !isReducedBlur && parentBackdrop != null) {
+        rememberLayerBackdrop()
+    } else {
+        null
+    }
+    val nestedDialogBackdrop = if (parentBackdrop != null && overviewDialogBackdrop != null) {
+        rememberCombinedBackdrop(parentBackdrop, overviewDialogBackdrop)
+    } else {
+        parentBackdrop
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (hasNestedOverlay && overviewDialogBackdrop != null) {
+                    Modifier.layerBackdrop(overviewDialogBackdrop)
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
     CantaDialog(
         onDismissRequest = onDismiss,
         widthFraction = WIDE_DIALOG_WIDTH,
@@ -1760,53 +1785,56 @@ private fun PresetOverviewDialog(
         }
         }
     }
-
-    if (showRemoveConfirm) {
-        val confirmCount = selectedForRemoval.size
-        CantaDialog(
-            onDismissRequest = { showRemoveConfirm = false },
-            title = stringResource(Res.string.preset_remove_apps_title),
-            buttons = {
-                LiquidDialogButton(
-                    text = stringResource(Res.string.cancel),
-                    tone = LiquidButtonTone.Neutral,
-                    onClick = { showRemoveConfirm = false },
-                )
-                LiquidDialogButton(
-                    text = stringResource(Res.string.delete),
-                    tone = LiquidButtonTone.Destructive,
-                    onClick = {
-                        val toRemove = selectedForRemoval.toSet()
-                        showRemoveConfirm = false
-                        selectedForRemoval.clear()
-                        onRemoveApps(toRemove)
-                    },
-                )
-            },
-        ) {
-            Text(
-                text = stringResource(Res.string.preset_remove_apps_confirm, preset.name, confirmCount),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 
-    if (!showRemoveConfirm) {
-        inspectedApp?.let { info ->
-            AppInfoDialog(
-                appInfo = info,
-                platform = platform,
-                handler = handler,
-                onDismiss = { inspectedPackageName = null },
-                icon = info.icon ?: iconFor(info.packageName),
-                isSelected = info.packageName in selectedForRemoval,
-                selectionEnabled = true,
-                onToggleSelect = { checked ->
-                    if (checked) selectedForRemoval.add(info.packageName)
-                    else selectedForRemoval.remove(info.packageName)
+    CompositionLocalProvider(LocalLiquidBackdrop provides nestedDialogBackdrop) {
+        if (showRemoveConfirm) {
+            val confirmCount = selectedForRemoval.size
+            CantaDialog(
+                onDismissRequest = { showRemoveConfirm = false },
+                title = stringResource(Res.string.preset_remove_apps_title),
+                buttons = {
+                    LiquidDialogButton(
+                        text = stringResource(Res.string.cancel),
+                        tone = LiquidButtonTone.Neutral,
+                        onClick = { showRemoveConfirm = false },
+                    )
+                    LiquidDialogButton(
+                        text = stringResource(Res.string.delete),
+                        tone = LiquidButtonTone.Destructive,
+                        onClick = {
+                            val toRemove = selectedForRemoval.toSet()
+                            showRemoveConfirm = false
+                            selectedForRemoval.clear()
+                            onRemoveApps(toRemove)
+                        },
+                    )
                 },
-            )
+            ) {
+                Text(
+                    text = stringResource(Res.string.preset_remove_apps_confirm, preset.name, confirmCount),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (!showRemoveConfirm) {
+            inspectedApp?.let { info ->
+                AppInfoDialog(
+                    appInfo = info,
+                    platform = platform,
+                    handler = handler,
+                    onDismiss = { inspectedPackageName = null },
+                    icon = info.icon ?: iconFor(info.packageName),
+                    isSelected = info.packageName in selectedForRemoval,
+                    selectionEnabled = true,
+                    onToggleSelect = { checked ->
+                        if (checked) selectedForRemoval.add(info.packageName)
+                        else selectedForRemoval.remove(info.packageName)
+                    },
+                )
+            }
         }
     }
 }
