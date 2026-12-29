@@ -152,6 +152,7 @@
     <string name="operating_apps">正在执行操作 ……</string>
     <string name="preset_overview_search_hint">搜索应用名称或包名</string>
     <string name="preset_overview_no_matches">没有匹配的应用</string>
+    <string name="preset_overview_app_not_installed">本机未安装该应用，无法查看详情</string>
     <string name="preset_remove_apps_title">移出预设</string>
     <string name="preset_remove_apps_confirm">确定要从预设「%1$s」中移除已勾选的 %2$d 个应用吗？</string>
     <string name="preset_remove_count">删除 (%1$d)</string>

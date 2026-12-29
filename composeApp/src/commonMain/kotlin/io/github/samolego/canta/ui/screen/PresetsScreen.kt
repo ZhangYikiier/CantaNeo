@@ -99,6 +99,7 @@ import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.data.app.AppInfo
@@ -139,6 +140,7 @@ import io.github.samolego.canta.generated.resources.preset_mode_hide
 import io.github.samolego.canta.generated.resources.preset_mode_suspend
 import io.github.samolego.canta.generated.resources.preset_mode_uninstall
 import io.github.samolego.canta.generated.resources.preset_overview
+import io.github.samolego.canta.generated.resources.preset_overview_app_not_installed
 import io.github.samolego.canta.generated.resources.preset_overview_empty
 import io.github.samolego.canta.generated.resources.preset_overview_no_matches
 import io.github.samolego.canta.generated.resources.preset_overview_search_hint
@@ -180,6 +182,7 @@ import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
 import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.progressiveScrollEdgeFade
 import io.github.samolego.canta.ui.component.rememberSyncedTextFieldState
+import io.github.samolego.canta.ui.dialog.AppInfoDialog
 import io.github.samolego.canta.ui.dialog.preset.ImportPresetDialog
 import io.github.samolego.canta.ui.dialog.preset.PresetCreateDialog
 import io.github.samolego.canta.ui.dialog.preset.PresetEditDialog
@@ -225,6 +228,7 @@ private fun PresetAppAction?.stateLabel(): String = stringResource(
 @Composable
 fun PresetsScreen(
     platform: CantaPlatform,
+    handler: CantaHandler,
     presetViewModel: PresetsViewModel,
     onNavigateBack: (appliedPreset: CantaPresetData?) -> Unit,
     appListViewModel: AppListViewModel,
@@ -485,6 +489,8 @@ fun PresetsScreen(
                 presets.firstOrNull { it.uuid == uuid }?.let { livePreset ->
                     PresetOverviewDialog(
                         preset = livePreset,
+                        platform = platform,
+                        handler = handler,
                         allApps = appListViewModel.apps,
                         iconFor = appListViewModel::iconForPackage,
                         onDismiss = { overviewPresetUuid = null },
@@ -1050,6 +1056,8 @@ private fun ApplyPresetDiffDialog(
 @Composable
 private fun PresetOverviewDialog(
     preset: CantaPresetData,
+    platform: CantaPlatform,
+    handler: CantaHandler,
     allApps: List<AppInfo>,
     iconFor: (String) -> ImageBitmap?,
     onDismiss: () -> Unit,
@@ -1083,6 +1091,8 @@ private fun PresetOverviewDialog(
     ) { mutableStateSetOf() }
     var lastRemoveCount by remember { mutableIntStateOf(0) }
     var showRemoveConfirm by rememberSaveable(preset.uuid) { mutableStateOf(false) }
+    var inspectedPackageName by rememberSaveable(preset.uuid) { mutableStateOf<String?>(null) }
+    val inspectedApp = inspectedPackageName?.let { appsByPackage[it] }
     var removalBackProgress by remember { mutableFloatStateOf(0f) }
     var removalBackEdge by remember { mutableIntStateOf(0) }
 
@@ -1108,6 +1118,7 @@ private fun PresetOverviewDialog(
     val modeHideLabel = stringResource(Res.string.preset_mode_hide)
     val modeDisableLabel = stringResource(Res.string.preset_mode_disable)
     val modeSuspendLabel = stringResource(Res.string.preset_mode_suspend)
+    val appNotInstalledText = stringResource(Res.string.preset_overview_app_not_installed)
     val modeLabels = remember(modeUninstallLabel, modeHideLabel, modeDisableLabel, modeSuspendLabel) {
         mapOf(
             PresetAppAction.UNINSTALL to modeUninstallLabel,
@@ -1119,13 +1130,16 @@ private fun PresetOverviewDialog(
 
     LaunchedEffect(preset.apps) {
         selectedForRemoval.retainAll(preset.apps)
+        if (inspectedPackageName != null && inspectedPackageName !in preset.apps) {
+            inspectedPackageName = null
+        }
     }
     if (selectedForRemoval.isNotEmpty()) {
         lastRemoveCount = selectedForRemoval.size
     }
 
     PlatformPredictiveBackHandler(
-        enabled = selectedForRemoval.isNotEmpty() && !searchActive && !showRemoveConfirm,
+        enabled = selectedForRemoval.isNotEmpty() && !searchActive && !showRemoveConfirm && inspectedApp == null,
         onProgress = { progress, edge ->
             removalBackProgress = progress
             removalBackEdge = edge
@@ -1137,7 +1151,7 @@ private fun PresetOverviewDialog(
     )
 
     PlatformPredictiveBackHandler(
-        enabled = searchActive && !showRemoveConfirm,
+        enabled = searchActive && !showRemoveConfirm && inspectedApp == null,
         onProgress = { progress, edge ->
             searchBackJob?.cancel()
             val clamped = progress.coerceIn(0f, 1f)
@@ -1248,7 +1262,7 @@ private fun PresetOverviewDialog(
     CantaDialog(
         onDismissRequest = onDismiss,
         widthFraction = WIDE_DIALOG_WIDTH,
-        dismissible = !searchActive && !showRemoveConfirm && selectedForRemoval.isEmpty(),
+        dismissible = !searchActive && !showRemoveConfirm && selectedForRemoval.isEmpty() && inspectedApp == null,
         contentPadding = 0.dp,
         canScrollToTop = showOverviewTopBlur,
         onScrollToTop = scrollOverviewToTop,
@@ -1333,13 +1347,7 @@ private fun PresetOverviewDialog(
                             val targetAction = preset.actionFor(pkg)
                             val modeStyle = targetAction.modeStyle(isDark)
                             Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(if (isExpressive) 20.dp else 16.dp))
-                                    .clickable {
-                                        if (isSelected) selectedForRemoval.remove(pkg)
-                                        else selectedForRemoval.add(pkg)
-                                    },
+                                modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(if (isExpressive) 20.dp else 16.dp),
                                 color = when {
                                     isSelected && isExpressive -> MaterialTheme.colorScheme.errorContainer.copy(alpha = if (isDark) 0.55f else 0.72f)
@@ -1365,6 +1373,15 @@ private fun PresetOverviewDialog(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clickable {
+                                            if (info != null) {
+                                                focusManager.clearFocus()
+                                                keyboardController?.hide()
+                                                inspectedPackageName = pkg
+                                            } else {
+                                                platform.showMessage(appNotInstalledText)
+                                            }
+                                        }
                                         .padding(start = 10.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1771,6 +1788,24 @@ private fun PresetOverviewDialog(
                 text = stringResource(Res.string.preset_remove_apps_confirm, preset.name, confirmCount),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+
+    if (!showRemoveConfirm) {
+        inspectedApp?.let { info ->
+            AppInfoDialog(
+                appInfo = info,
+                platform = platform,
+                handler = handler,
+                onDismiss = { inspectedPackageName = null },
+                icon = info.icon ?: iconFor(info.packageName),
+                isSelected = info.packageName in selectedForRemoval,
+                selectionEnabled = true,
+                onToggleSelect = { checked ->
+                    if (checked) selectedForRemoval.add(info.packageName)
+                    else selectedForRemoval.remove(info.packageName)
+                },
             )
         }
     }

@@ -463,6 +463,7 @@ private fun CantaNavigation(
                 Screen.Presets.route -> {
                     PresetsScreen(
                         platform = platform,
+                        handler = handler,
                         presetViewModel = presetViewModel,
                         shizukuAuthorized = privilegeSnapshot.isShizukuActive,
                         dhizukuAuthorized = privilegeSnapshot.isDhizukuActive,
