@@ -24,7 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -250,7 +250,7 @@ internal fun CantaBackStackHost(
             }
             controller.pushEntry(route)
             isAnimatingPush = true
-            transitionJob = scope.launch {
+            transitionJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 dragProgress.snapTo(0f)
                 commitPost.snapTo(0f)
                 exitSlideProgress.snapTo(0f)
@@ -275,7 +275,7 @@ internal fun CantaBackStackHost(
             isAnimatingPush = false
             popTargetIndex = targetLastIdx.coerceIn(0, controller.entries.lastIndex - 1)
             isAnimatingProgrammaticPop = true
-            transitionJob = scope.launch {
+            transitionJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 dragProgress.snapTo(0f)
                 commitPost.snapTo(0f)
                 exitSlideProgress.snapTo(0f)
@@ -338,7 +338,7 @@ internal fun CantaBackStackHost(
                 val releaseEased = BackGestureEasing.transform(dragProgress.value.coerceIn(0f, 1f))
                 commitReleaseScale = 1f - (1f - SCALE_MIN) * releaseEased
                 isAnimatingCommit = true
-                transitionJob = scope.launch {
+                transitionJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     commitPost.snapTo(0f)
                     commitPost.animateTo(
                         targetValue = 1f,
@@ -386,95 +386,92 @@ internal fun CantaBackStackHost(
         visibleEntries.forEach { entry ->
             val isUnderneath = visibleEntries.size == 2 && entry.id == visibleEntries.first().id
             key(entry.id) {
-                if (isUnderneath) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                if (isAnimatingPush) {
-                                    translationX = -widthPx * 0.22f * pushProgress.value
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val w = widthPx
+                            val h = heightPx
+                            when {
+                                isUnderneath -> {
+                                    scaleX = 1f
+                                    scaleY = 1f
+                                    translationX = if (isAnimatingPush) -w * 0.22f * pushProgress.value else 0f
+                                    translationY = 0f
+                                    clip = false
+                                    alpha = 1f
                                 }
-                            },
-                    ) {
-                        saveableStateHolder.SaveableStateProvider(entry.id) {
-                            content(entry.route)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .drawBehind {
-                                    val scrimAlpha = when {
-                                        isAnimatingCommit -> 0.5f * (1f - commitPost.value)
-                                        isGestureActive ->
-                                            0.5f * (BackGestureEasing.transform(dragProgress.value.coerceIn(0f, 1f)) * 4f)
-                                                .coerceIn(0f, 1f)
-                                        isAnimatingProgrammaticPop -> 0.5f * (1f - exitSlideProgress.value)
-                                        isAnimatingPush -> 0.35f * pushProgress.value
-                                        else -> 0f
-                                    }.coerceIn(0f, 0.5f)
-                                    if (scrimAlpha > 0.001f) {
-                                        drawRect(Color.Black.copy(alpha = scrimAlpha))
-                                    }
-                                },
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                val w = widthPx
-                                val h = heightPx
-                                when {
-                                    isGestureActive || isAnimatingCommit -> {
-                                        val pivotX = if (gestureSwipeEdge == 0) 0.8f else 0.2f
-                                        val pivotY = gesturePivotY(gestureTouchY, h)
-                                        val pageScale = if (isAnimatingCommit) {
-                                            commitReleaseScale + (SCALE_MIN - commitReleaseScale) * commitPost.value
-                                        } else {
-                                            1f - (1f - SCALE_MIN) * BackGestureEasing.transform(
-                                                dragProgress.value.coerceIn(0f, 1f),
-                                            )
-                                        }
-                                        val snappedScale = snapScaleToPixelExtent(pageScale, w)
-                                        scaleX = snappedScale
-                                        scaleY = snappedScale
-                                        transformOrigin = TransformOrigin(
-                                            pivotFractionX = pivotX,
-                                            pivotFractionY = pivotY,
+                                isGestureActive || isAnimatingCommit -> {
+                                    val pivotX = if (gestureSwipeEdge == 0) 0.8f else 0.2f
+                                    val pivotY = gesturePivotY(gestureTouchY, h)
+                                    val pageScale = if (isAnimatingCommit) {
+                                        commitReleaseScale + (SCALE_MIN - commitReleaseScale) * commitPost.value
+                                    } else {
+                                        1f - (1f - SCALE_MIN) * BackGestureEasing.transform(
+                                            dragProgress.value.coerceIn(0f, 1f),
                                         )
-                                        val sign = if (gestureSwipeEdge == 0) 1f else -1f
-                                        val rawTx = if (isAnimatingCommit) sign * commitPost.value * w else 0f
-                                        translationX = snapTranslationToPixelEdge(rawTx, snappedScale, w, pivotX)
-                                        translationY = snapTranslationToPixelEdge(0f, snappedScale, h, pivotY)
-                                        shape = cornerShape
-                                        clip = isAnimatingCommit || dragProgress.value > 0.001f
-                                        alpha = 1f
                                     }
-                                    isAnimatingProgrammaticPop -> {
-                                        translationX = w * exitSlideProgress.value
-                                        clip = false
-                                        alpha = 1f
-                                    }
-                                    isAnimatingPush -> {
-                                        translationX = w * (1f - pushProgress.value)
-                                        clip = false
-                                        alpha = 1f
-                                    }
-                                    else -> {
-                                        scaleX = 1f
-                                        scaleY = 1f
-                                        translationX = 0f
-                                        translationY = 0f
-                                        clip = false
-                                        alpha = 1f
-                                    }
+                                    val snappedScale = snapScaleToPixelExtent(pageScale, w)
+                                    scaleX = snappedScale
+                                    scaleY = snappedScale
+                                    transformOrigin = TransformOrigin(
+                                        pivotFractionX = pivotX,
+                                        pivotFractionY = pivotY,
+                                    )
+                                    val sign = if (gestureSwipeEdge == 0) 1f else -1f
+                                    val rawTx = if (isAnimatingCommit) sign * commitPost.value * w else 0f
+                                    translationX = snapTranslationToPixelEdge(rawTx, snappedScale, w, pivotX)
+                                    translationY = snapTranslationToPixelEdge(0f, snappedScale, h, pivotY)
+                                    shape = cornerShape
+                                    clip = isAnimatingCommit || dragProgress.value > 0.001f
+                                    alpha = 1f
                                 }
-                            },
-                    ) {
-                        saveableStateHolder.SaveableStateProvider(entry.id) {
-                            content(entry.route)
+                                isAnimatingProgrammaticPop -> {
+                                    scaleX = 1f
+                                    scaleY = 1f
+                                    translationX = w * exitSlideProgress.value
+                                    translationY = 0f
+                                    clip = false
+                                    alpha = 1f
+                                }
+                                isAnimatingPush -> {
+                                    scaleX = 1f
+                                    scaleY = 1f
+                                    translationX = w * (1f - pushProgress.value)
+                                    translationY = 0f
+                                    clip = false
+                                    alpha = 1f
+                                }
+                                else -> {
+                                    scaleX = 1f
+                                    scaleY = 1f
+                                    translationX = 0f
+                                    translationY = 0f
+                                    clip = false
+                                    alpha = 1f
+                                }
+                            }
                         }
+                        .drawWithContent {
+                            drawContent()
+                            if (isUnderneath) {
+                                val scrimAlpha = when {
+                                    isAnimatingCommit -> 0.5f * (1f - commitPost.value)
+                                    isGestureActive ->
+                                        0.5f * (BackGestureEasing.transform(dragProgress.value.coerceIn(0f, 1f)) * 4f)
+                                            .coerceIn(0f, 1f)
+                                    isAnimatingProgrammaticPop -> 0.5f * (1f - exitSlideProgress.value)
+                                    isAnimatingPush -> 0.35f * pushProgress.value
+                                    else -> 0f
+                                }.coerceIn(0f, 0.5f)
+                                if (scrimAlpha > 0.001f) {
+                                    drawRect(Color.Black.copy(alpha = scrimAlpha))
+                                }
+                            }
+                        },
+                ) {
+                    saveableStateHolder.SaveableStateProvider(entry.id) {
+                        content(entry.route)
                     }
                 }
             }

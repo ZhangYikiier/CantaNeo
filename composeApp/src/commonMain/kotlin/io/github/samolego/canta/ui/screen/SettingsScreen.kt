@@ -237,6 +237,9 @@ fun SettingsScreen(
     val scrollState = rememberScrollState()
     val settingsScope = rememberCoroutineScope()
     var settingsOverscrollY by remember { mutableFloatStateOf(0f) }
+    val canScrollContent by remember(scrollState) {
+        derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE }
+    }
     val canScrollTop by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
     val showTopBlur = canScrollTop || settingsOverscrollY < -1f
 
@@ -567,7 +570,10 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .imePadding()
-                        .cantaVerticalOverscroll(onOffsetChanged = { settingsOverscrollY = it })
+                        .cantaVerticalOverscroll(
+                            enabled = canScrollContent,
+                            onOffsetChanged = { settingsOverscrollY = it },
+                        )
                         .verticalScroll(scrollState)
                         .horizontalSafeDrawingPadding()
                         .padding(

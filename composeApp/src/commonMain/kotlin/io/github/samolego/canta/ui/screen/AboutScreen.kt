@@ -223,6 +223,7 @@ fun AboutScreen(
             if (isTwoColumn) {
                 val scrollState = rememberScrollState()
                 var rightOverscrollY by remember { mutableFloatStateOf(0f) }
+                val canScrollRightContent by remember(scrollState) { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
                 val canScrollRight by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
                 val showTopBlur = canScrollRight || rightOverscrollY < -1f
                 Box(
@@ -252,12 +253,7 @@ fun AboutScreen(
                                 modifier = Modifier
                                     .weight(0.88f)
                                     .fillMaxHeight()
-                                    .padding(top = statusBarTop + 56.dp, bottom = navBottom + 24.dp)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = onVersionTap,
-                                    ),
+                                    .padding(top = statusBarTop + 56.dp, bottom = navBottom + 24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
                             ) {
@@ -294,6 +290,11 @@ fun AboutScreen(
                                     } else {
                                         Color(0xFF787880).copy(alpha = if (isDark) 0.26f else 0.14f)
                                     },
+                                    modifier = Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = onVersionTap,
+                                    ),
                                 ) {
                                     Text(
                                         text = stringResource(
@@ -317,6 +318,7 @@ fun AboutScreen(
                                     .weight(1.12f)
                                     .fillMaxHeight()
                                     .cantaVerticalOverscroll(
+                                        enabled = canScrollRightContent,
                                         onOffsetChanged = { rightOverscrollY = it },
                                     )
                                     .verticalScroll(scrollState)
@@ -357,28 +359,34 @@ fun AboutScreen(
             } else {
                 val lazyListState = rememberLazyListState()
                 val density = LocalDensity.current
-                var heroContentHeightPx by remember { mutableIntStateOf(0) }
-                var heroSpacerHeightPx by remember { mutableIntStateOf(0) }
+                var heroContentHeightPx by rememberSaveable { mutableIntStateOf(0) }
+                var heroSpacerHeightPx by rememberSaveable { mutableIntStateOf(0) }
                 var heroOverscrollY by remember { mutableFloatStateOf(0f) }
 
-                val scrollProgress by remember {
-                    derivedStateOf {
-                        if (heroSpacerHeightPx <= 0) {
-                            0f
-                        } else if (lazyListState.firstVisibleItemIndex > 0) {
-                            1f
-                        } else {
-                            (lazyListState.firstVisibleItemScrollOffset.toFloat() / heroSpacerHeightPx).coerceIn(0f, 1f)
-                        }
-                    }
-                }
-                val canScrollPortraitTop by remember(lazyListState) { derivedStateOf { lazyListState.canScrollBackward } }
-                val showTopBlur = canScrollPortraitTop || heroOverscrollY < -1f
                 val heroContentHeightDp = if (heroContentHeightPx > 0) {
                     with(density) { heroContentHeightPx.toDp() }
                 } else {
                     184.dp
                 }
+                val scrollProgress by remember {
+                    derivedStateOf {
+                        if (lazyListState.firstVisibleItemIndex > 0) {
+                            1f
+                        } else {
+                            val denom = if (heroSpacerHeightPx > 0) {
+                                heroSpacerHeightPx.toFloat()
+                            } else {
+                                with(density) { (heroContentHeightDp + 76.dp).toPx() }.coerceAtLeast(1f)
+                            }
+                            (lazyListState.firstVisibleItemScrollOffset.toFloat() / denom).coerceIn(0f, 1f)
+                        }
+                    }
+                }
+                val canScrollPortrait by remember(lazyListState) {
+                    derivedStateOf { lazyListState.canScrollForward || lazyListState.canScrollBackward }
+                }
+                val canScrollPortraitTop by remember(lazyListState) { derivedStateOf { lazyListState.canScrollBackward } }
+                val showTopBlur = canScrollPortraitTop || heroOverscrollY < -1f
 
                 Box(
                     modifier = Modifier
@@ -477,6 +485,7 @@ fun AboutScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .cantaVerticalOverscroll(
+                                    enabled = canScrollPortrait,
                                     onOffsetChanged = { heroOverscrollY = it },
                                 ),
                             contentPadding = PaddingValues(
@@ -490,13 +499,20 @@ fun AboutScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(heroContentHeightDp + 76.dp)
-                                        .onSizeChanged { heroSpacerHeightPx = it.height }
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            onClick = onVersionTap,
-                                        ),
-                                )
+                                        .onSizeChanged { heroSpacerHeightPx = it.height },
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .padding(bottom = 36.dp)
+                                            .size(width = 200.dp, height = 36.dp)
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                onClick = onVersionTap,
+                                            ),
+                                    )
+                                }
                             }
                             item(key = "about_content") {
                                 Column(

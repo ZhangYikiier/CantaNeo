@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -540,6 +541,9 @@ fun GlassScrollableMenuList(
     }
 
     val scrollState = rememberScrollState()
+    val canScrollMenu by remember(scrollState) {
+        derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE }
+    }
     if (isExpressive) {
         Column(
             modifier = modifier
@@ -571,7 +575,7 @@ fun GlassScrollableMenuList(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .cantaVerticalOverscroll(maxPull = 160.dp)
+            .cantaVerticalOverscroll(enabled = canScrollMenu, maxPull = 160.dp)
             .verticalScroll(scrollState)
             .padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(verticalSpacing),

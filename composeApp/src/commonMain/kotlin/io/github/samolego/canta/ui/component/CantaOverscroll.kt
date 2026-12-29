@@ -197,27 +197,27 @@ fun Modifier.cantaVerticalOverscroll(
     allowBottomOverscroll: Boolean = true,
     maxPull: Dp? = null,
     onOffsetChanged: ((Float) -> Unit)? = null,
-): Modifier {
-    if (!enabled) return this
-    return this
-        .clipToBounds()
-        .then(
-            CantaOverscrollElement(
-                allowTopOverscroll = allowTopOverscroll,
-                allowBottomOverscroll = allowBottomOverscroll,
-                maxPull = maxPull,
-                onOffsetChanged = onOffsetChanged,
-            ),
-        )
-}
+): Modifier = this
+    .clipToBounds()
+    .then(
+        CantaOverscrollElement(
+            enabled = enabled,
+            allowTopOverscroll = allowTopOverscroll,
+            allowBottomOverscroll = allowBottomOverscroll,
+            maxPull = maxPull,
+            onOffsetChanged = onOffsetChanged,
+        ),
+    )
 
 private data class CantaOverscrollElement(
+    val enabled: Boolean,
     val allowTopOverscroll: Boolean,
     val allowBottomOverscroll: Boolean,
     val maxPull: Dp?,
     val onOffsetChanged: ((Float) -> Unit)?,
 ) : ModifierNodeElement<CantaOverscrollNode>() {
     override fun create(): CantaOverscrollNode = CantaOverscrollNode(
+        enabled = enabled,
         allowTopOverscroll = allowTopOverscroll,
         allowBottomOverscroll = allowBottomOverscroll,
         maxPull = maxPull,
@@ -226,6 +226,7 @@ private data class CantaOverscrollElement(
 
     override fun update(node: CantaOverscrollNode) {
         node.update(
+            enabled = enabled,
             allowTopOverscroll = allowTopOverscroll,
             allowBottomOverscroll = allowBottomOverscroll,
             maxPull = maxPull,
@@ -235,6 +236,7 @@ private data class CantaOverscrollElement(
 }
 
 private class CantaOverscrollNode(
+    private var enabled: Boolean,
     private var allowTopOverscroll: Boolean,
     private var allowBottomOverscroll: Boolean,
     private var maxPull: Dp?,
@@ -315,11 +317,14 @@ private class CantaOverscrollNode(
     }
 
     fun update(
+        enabled: Boolean,
         allowTopOverscroll: Boolean,
         allowBottomOverscroll: Boolean,
         maxPull: Dp?,
         onOffsetChanged: ((Float) -> Unit)?,
     ) {
+        val wasEnabled = this.enabled
+        this.enabled = enabled
         this.allowTopOverscroll = allowTopOverscroll
         this.allowBottomOverscroll = allowBottomOverscroll
         this.maxPull = maxPull
@@ -327,6 +332,11 @@ private class CantaOverscrollNode(
             if (lastNotifiedOffset != 0f) this.onOffsetChanged?.invoke(0f)
             this.onOffsetChanged = onOffsetChanged
             onOffsetChanged?.invoke(lastNotifiedOffset)
+        }
+        if (wasEnabled && !enabled) {
+            animationJob?.cancel()
+            animationJob = null
+            resetState()
         }
         if (isAttached) updateScrollRange()
     }
@@ -431,7 +441,7 @@ private class CantaOverscrollNode(
     }
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-        if (!isAttached) return Offset.Zero
+        if (!isAttached || !enabled) return Offset.Zero
         val active = abs(offset) > offsetThreshold
         if (overScrollState.isOverScrollActive != active) {
             overScrollState.isOverScrollActive = active
@@ -459,7 +469,7 @@ private class CantaOverscrollNode(
     }
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-        if (!isAttached) return Offset.Zero
+        if (!isAttached || !enabled) return Offset.Zero
         val active = abs(offset) > offsetThreshold
         if (overScrollState.isOverScrollActive != active) {
             overScrollState.isOverScrollActive = active
@@ -489,7 +499,7 @@ private class CantaOverscrollNode(
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
-        if (!isAttached) return Velocity.Zero
+        if (!isAttached || !enabled) return Velocity.Zero
         val active = abs(offset) > offsetThreshold
         if (overScrollState.isOverScrollActive != active) {
             overScrollState.isOverScrollActive = active
@@ -512,7 +522,7 @@ private class CantaOverscrollNode(
     }
 
     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-        if (!isAttached) return Velocity.Zero
+        if (!isAttached || !enabled) return Velocity.Zero
         val active = abs(offset) > offsetThreshold
         if (overScrollState.isOverScrollActive != active) {
             overScrollState.isOverScrollActive = active

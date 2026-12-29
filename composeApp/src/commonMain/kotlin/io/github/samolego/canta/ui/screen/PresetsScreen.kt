@@ -41,9 +41,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -286,6 +284,9 @@ fun PresetsScreen(
     val presetsListState = rememberLazyGridState()
     val presetsScope = rememberCoroutineScope()
     var presetsOverscrollY by remember { mutableFloatStateOf(0f) }
+    val canScrollPresets by remember(presetsListState) {
+        derivedStateOf { presetsListState.canScrollForward || presetsListState.canScrollBackward }
+    }
     val canScrollPresetsTop by remember(presetsListState) { derivedStateOf { presetsListState.canScrollBackward } }
     val showTopBlur = canScrollPresetsTop || presetsOverscrollY < -1f
 
@@ -302,8 +303,6 @@ fun PresetsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .cantaVerticalOverscroll(onOffsetChanged = { presetsOverscrollY = it })
-                            .verticalScroll(rememberScrollState())
                             .horizontalSafeDrawingPadding()
                             .padding(top = statusBarTop + 68.dp, bottom = navBottom + 44.dp),
                     ) {
@@ -318,7 +317,10 @@ fun PresetsScreen(
                         columns = GridCells.Adaptive(minSize = 320.dp),
                         modifier = Modifier
                             .fillMaxSize()
-                            .cantaVerticalOverscroll(onOffsetChanged = { presetsOverscrollY = it }),
+                            .cantaVerticalOverscroll(
+                                enabled = canScrollPresets,
+                                onOffsetChanged = { presetsOverscrollY = it },
+                            ),
                         contentPadding = PaddingValues(
                             start = 16.dp + safeStart,
                             end = 16.dp + safeEnd,
@@ -654,6 +656,9 @@ private fun ApplyPresetDiffDialog(
     val diffListState = rememberLazyGridState()
     val diffScope = rememberCoroutineScope()
     var diffOverscrollY by remember { mutableFloatStateOf(0f) }
+    val canScrollDiffList by remember(diffListState) {
+        derivedStateOf { diffListState.canScrollForward || diffListState.canScrollBackward }
+    }
     val canScrollDiffTop by remember(diffListState) { derivedStateOf { diffListState.canScrollBackward } }
     val canScrollDiffBottom by remember(diffListState) { derivedStateOf { diffListState.canScrollForward } }
     val showDiffTopBlur = canScrollDiffTop || diffOverscrollY < -1f
@@ -813,6 +818,7 @@ private fun ApplyPresetDiffDialog(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .cantaVerticalOverscroll(
+                                    enabled = canScrollDiffList,
                                     maxPull = 120.dp,
                                     onOffsetChanged = { diffOverscrollY = it },
                                 ),
@@ -1209,6 +1215,9 @@ private fun PresetOverviewDialog(
         }
     }
     var overviewOverscrollY by remember { mutableFloatStateOf(0f) }
+    val canScrollOverviewList by remember(overviewListState) {
+        derivedStateOf { overviewListState.canScrollForward || overviewListState.canScrollBackward }
+    }
     val canScrollOverviewTop by remember(overviewListState) { derivedStateOf { overviewListState.canScrollBackward } }
     val canScrollOverviewBottom by remember(overviewListState) { derivedStateOf { overviewListState.canScrollForward } }
     val showOverviewTopBlur = canScrollOverviewTop || overviewOverscrollY < -1f
@@ -1305,6 +1314,7 @@ private fun PresetOverviewDialog(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .cantaVerticalOverscroll(
+                                    enabled = canScrollOverviewList,
                                     maxPull = 120.dp,
                                     onOffsetChanged = { overviewOverscrollY = it },
                                 ),

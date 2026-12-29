@@ -41,6 +41,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -204,6 +205,9 @@ fun AppList(
                     (enableSelectAll && appListModel.selectedFilter.badgeInfo == AppBadgeInfo.RECOMMENDED)
 
                 if (appList.isNotEmpty()) {
+                    val canScrollGrid by remember(gridState) {
+                        derivedStateOf { gridState.canScrollForward || gridState.canScrollBackward }
+                    }
                     // Adaptive columns: single column on phone portrait, multiple
                     // tiles per row on tablets, desktop and wide browser windows.
                     // Headers (loading badges, Select All, selected apps dropdown) live inside
@@ -215,7 +219,7 @@ fun AppList(
                             .fillMaxSize()
                             .cantaVerticalOverscroll(
                                 allowTopOverscroll = false,
-                                allowBottomOverscroll = true,
+                                allowBottomOverscroll = canScrollGrid,
                                 onOffsetChanged = onVerticalOverscrollChanged,
                             ),
                         contentPadding = PaddingValues(
@@ -260,10 +264,20 @@ fun AppList(
                                     selectedAppList.size
                                 ),
                                 content = {
+                                    val selectedListState = rememberLazyListState()
+                                    val canScrollSelected by remember(selectedListState) {
+                                        derivedStateOf {
+                                            selectedListState.canScrollForward || selectedListState.canScrollBackward
+                                        }
+                                    }
                                     LazyColumn(
+                                        state = selectedListState,
                                         modifier = Modifier
                                             .heightIn(max = 260.dp)
-                                            .cantaVerticalOverscroll(maxPull = 80.dp),
+                                            .cantaVerticalOverscroll(
+                                                enabled = canScrollSelected,
+                                                maxPull = 80.dp,
+                                            ),
                                     ) {
                                         item {
                                             Box(
@@ -355,15 +369,19 @@ fun AppList(
                         appListModel.selectedFilter == Filter.any) ||
                         appListModel.apps.none { it.isSystemApp }
                 val scope = rememberCoroutineScope()
+                val emptyScrollState = rememberScrollState()
+                val canScrollEmpty by remember(emptyScrollState) {
+                    derivedStateOf { emptyScrollState.maxValue in 1 until Int.MAX_VALUE }
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .cantaVerticalOverscroll(
                             allowTopOverscroll = false,
-                            allowBottomOverscroll = true,
+                            allowBottomOverscroll = canScrollEmpty,
                             onOffsetChanged = onVerticalOverscrollChanged,
                         )
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(emptyScrollState)
                         .padding(
                             start = safeStart + safeExtraStart,
                             end = safeEnd + safeExtraEnd,

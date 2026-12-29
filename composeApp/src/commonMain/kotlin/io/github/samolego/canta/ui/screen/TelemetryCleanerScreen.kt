@@ -224,6 +224,12 @@ fun TelemetryCleanerScreen(
     var leftOverscrollY by remember { mutableFloatStateOf(0f) }
     var rightOverscrollY by remember { mutableFloatStateOf(0f) }
     var portraitOverscrollY by remember { mutableFloatStateOf(0f) }
+    val canScrollRightContent by remember(scrollState) {
+        derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE }
+    }
+    val canScrollLeftContent by remember(leftScrollState) {
+        derivedStateOf { leftScrollState.maxValue in 1 until Int.MAX_VALUE }
+    }
     val canScrollTop by remember(scrollState, leftScrollState) {
         derivedStateOf { scrollState.canScrollBackward || leftScrollState.canScrollBackward }
     }
@@ -694,7 +700,10 @@ fun TelemetryCleanerScreen(
                             modifier = Modifier
                                 .weight(0.84f)
                                 .fillMaxHeight()
-                                .cantaVerticalOverscroll(onOffsetChanged = { leftOverscrollY = it })
+                                .cantaVerticalOverscroll(
+                                    enabled = canScrollLeftContent,
+                                    onOffsetChanged = { leftOverscrollY = it },
+                                )
                                 .verticalScroll(leftScrollState)
                                 .padding(
                                     top = statusBarTop + 60.dp,
@@ -712,7 +721,10 @@ fun TelemetryCleanerScreen(
                             modifier = Modifier
                                 .weight(1.16f)
                                 .fillMaxHeight()
-                                .cantaVerticalOverscroll(onOffsetChanged = { rightOverscrollY = it })
+                                .cantaVerticalOverscroll(
+                                    enabled = canScrollRightContent,
+                                    onOffsetChanged = { rightOverscrollY = it },
+                                )
                                 .verticalScroll(scrollState)
                                 .padding(
                                     top = statusBarTop + 60.dp,
@@ -740,7 +752,7 @@ fun TelemetryCleanerScreen(
                                 .fillMaxSize()
                                 .cantaVerticalOverscroll(
                                     allowTopOverscroll = false,
-                                    allowBottomOverscroll = true,
+                                    allowBottomOverscroll = canScrollRightContent,
                                     onOffsetChanged = { portraitOverscrollY = it },
                                 )
                                 .verticalScroll(scrollState)

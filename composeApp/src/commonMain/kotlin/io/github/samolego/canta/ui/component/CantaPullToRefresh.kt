@@ -3,15 +3,16 @@
 
 package io.github.samolego.canta.ui.component
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,8 +39,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -76,14 +78,21 @@ import io.github.samolego.canta.generated.resources.pull_refresh_release
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.round
 import kotlin.math.sin
+
+private const val MAX_DRAW_RATIO = 1f / 6f
+private const val THRESHOLD_RATIO = 1f / 4f
+private val CIRCLE_SIZE: Dp = 20.dp
+private val HEADER_BASE_HEIGHT: Dp = CIRCLE_SIZE + 36.dp
 
 internal sealed interface CantaRefreshState {
     data object Idle : CantaRefreshState
@@ -94,6 +103,21 @@ internal sealed interface CantaRefreshState {
 }
 
 internal val LocalCantaPullToRefreshState = staticCompositionLocalOf<CantaPullToRefreshState?> { null }
+
+private fun computeHeaderHeightPx(
+    state: CantaPullToRefreshState,
+    headerBaseHeightPx: Float,
+): Float {
+    if (state.refreshState == CantaRefreshState.Idle && state.dragOffset <= 0.5f) {
+        return 0f
+    }
+    val stretchExtraPx = state.dragOffset - state.refreshThresholdOffset
+    return if (stretchExtraPx <= 0f) {
+        headerBaseHeightPx * state.visualProgress
+    } else {
+        headerBaseHeightPx + stretchExtraPx
+    }
+}
 
 @Stable
 class CantaPullToRefreshState internal constructor(
@@ -125,10 +149,13 @@ class CantaPullToRefreshState internal constructor(
         get() = internalRefreshState
 
     val visualProgress: Float
-        get() = if (refreshThresholdOffset > 0f) {
-            (dragOffset / refreshThresholdOffset).coerceIn(0f, 1f)
-        } else {
-            0f
+        get() {
+            val scaleEndOffset = min(refreshThresholdOffset, triggerProgressOffset)
+            return when {
+                scaleEndOffset > 0f -> (dragOffset / scaleEndOffset).coerceIn(0f, 1f)
+                dragOffset > 0f -> 1f
+                else -> 0f
+            }
         }
 
     internal fun canPullDown(availableY: Float, source: NestedScrollSource): Boolean =
@@ -139,7 +166,7 @@ class CantaPullToRefreshState internal constructor(
             internalRefreshState != CantaRefreshState.RefreshComplete
 
     internal fun applyDrag(availableY: Float) {
-        if (maxDragDistancePx <= 0f) return
+        if (maxDragDistancePx <= 0f || availableY == 0f) return
         val nextTouch = (currentTouch + availableY).coerceIn(0f, maxDragDistancePx)
         currentTouch = nextTouch
         val normalized = (nextTouch / maxDragDistancePx).coerceIn(0f, 1f)
@@ -152,9 +179,13 @@ class CantaPullToRefreshState internal constructor(
     }
 
     internal fun unwindDrag(availableY: Float): Float {
-        if (dragOffset <= 0f || maxDragDistancePx <= 0f || availableY >= 0f) return 0f
+        if ((dragOffset <= 0f && currentTouch <= 0f) || maxDragDistancePx <= 0f || availableY >= 0f) return 0f
         val consumed = if (currentTouch <= -availableY) -currentTouch else availableY
         currentTouch = (currentTouch + consumed).coerceAtLeast(0f)
+        if (currentTouch <= 0.5f) {
+            resetToIdle()
+            return consumed
+        }
         val normalized = (currentTouch / maxDragDistancePx).coerceIn(0f, 1f)
         dragOffset = CantaSpringMath.obtainDampingDistance(normalized, maxDragDistancePx)
         internalRefreshState = when {
@@ -172,46 +203,74 @@ class CantaPullToRefreshState internal constructor(
         internalRefreshState = CantaRefreshState.Idle
     }
 
+    /**
+     * Drives `dragOffset` using MiuiX `SpringEngine` directly inside the caller's
+     * coroutine context so cancelling `animationJob` halts the spring immediately.
+     */
     internal suspend fun animateToSpring(targetValue: Float, initialVelocity: Float = 0f) {
         animationJob?.cancel()
-        val job = coroutineScope.launch {
-            springEngine.runSettleAnimation(
-                startValue = dragOffset,
-                targetValue = targetValue,
-                initialVelocity = initialVelocity,
-                onFrame = { pos ->
-                    dragOffset = pos.coerceAtLeast(0f)
-                    currentTouch = CantaSpringMath.obtainTouchDistance(dragOffset, maxDragDistancePx)
-                },
-                onSettle = {
-                    dragOffset = targetValue
-                    currentTouch = CantaSpringMath.obtainTouchDistance(targetValue, maxDragDistancePx)
-                },
-            )
-        }
-        animationJob = job
+        springEngine.start(
+            startValue = dragOffset,
+            targetValue = targetValue,
+            initialVel = initialVelocity,
+        )
+        val currentJob = currentCoroutineContext()[Job]
+        animationJob = currentJob
+
+        var lastFrameTimeNanos = -1L
+        var isFinished = false
+
         try {
-            job.join()
+            while (currentCoroutineContext().isActive) {
+                isFinished = withFrameNanos { frameTimeNanos ->
+                    if (lastFrameTimeNanos == -1L) {
+                        lastFrameTimeNanos = frameTimeNanos
+                        return@withFrameNanos false
+                    }
+                    val dt = (frameTimeNanos - lastFrameTimeNanos) / 1_000_000_000f
+                    lastFrameTimeNanos = frameTimeNanos
+
+                    val finished = springEngine.step(dt)
+                    val newOffset = springEngine.currentPos.toFloat().coerceAtLeast(0f)
+                    dragOffset = newOffset
+                    currentTouch = CantaSpringMath.obtainTouchDistance(newOffset, maxDragDistancePx)
+                    finished
+                }
+                if (isFinished) break
+            }
         } finally {
-            if (animationJob === job) animationJob = null
+            if (animationJob === currentJob) animationJob = null
+            if (isFinished) {
+                dragOffset = targetValue
+                currentTouch = CantaSpringMath.obtainTouchDistance(targetValue, maxDragDistancePx)
+            }
         }
     }
 
     private suspend fun startManualRefreshCompleteAnimation() {
-        val anim = Animatable(0f)
-        anim.animateTo(1f, tween(durationMillis = 180, easing = LinearEasing)) {
-            refreshCompleteAnimProgress = value
+        val initialProgress = if (refreshThresholdOffset > 0f) {
+            1f - (dragOffset / refreshThresholdOffset).coerceIn(0f, 1f)
+        } else {
+            1f
         }
-        delay(80L)
-        animateToSpring(0f)
-        refreshCompleteAnimProgress = 0f
-        if (!isTouching) resetToIdle()
+        refreshCompleteAnimProgress = initialProgress
+        val animatedValue = Animatable(initialProgress)
+        animatedValue.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 200, easing = CubicBezierEasing(0f, 0f, 0f, 0.37f)),
+        ) {
+            refreshCompleteAnimProgress = value
+            dragOffset = refreshThresholdOffset * (1f - value)
+            currentTouch = CantaSpringMath.obtainTouchDistance(dragOffset, maxDragDistancePx)
+        }
+        resetToIdle()
     }
 
     internal suspend fun startRefreshing(onRefresh: () -> Unit, isRefreshingNow: () -> Boolean) {
         if (isRefreshing) return
         isRefreshing = true
         try {
+            // Spring back to the resting ring first; users can still touch and drag up to cancel.
             animateToSpring(refreshThresholdOffset)
         } finally {
             if (!isTouching) {
@@ -271,13 +330,15 @@ fun rememberCantaPullToRefreshState(
     val state = remember { CantaPullToRefreshState(scope) }
     val density = LocalDensity.current
     val windowHeightPx = LocalWindowInfo.current.containerSize.height.toFloat()
-    val minHeaderPx = with(density) { 54.dp.toPx() }
-    val minTriggerPx = with(density) { 74.dp.toPx() }
+    val minHeaderPx = with(density) { 28.dp.toPx() }
 
-    state.maxDragDistancePx = windowHeightPx.coerceAtLeast(minHeaderPx * 4f)
+    state.maxDragDistancePx = windowHeightPx.coerceAtLeast(minHeaderPx * 8f)
     state.fullDragRangePx = CantaSpringMath.obtainDampingDistance(1f, state.maxDragDistancePx)
-    state.refreshThresholdOffset = max(state.maxDragDistancePx * (1f / 6f) * (1f / 4f), minHeaderPx)
-    state.triggerProgressOffset = max(minTriggerPx, max(state.refreshThresholdOffset, state.fullDragRangePx * refreshThreshold.coerceIn(0f, 1f) * 0.45f))
+    state.refreshThresholdOffset = max(state.maxDragDistancePx * MAX_DRAW_RATIO * THRESHOLD_RATIO, minHeaderPx)
+    state.triggerProgressOffset = max(
+        state.fullDragRangePx * refreshThreshold.coerceIn(0f, 1f),
+        state.refreshThresholdOffset * 1.85f,
+    )
 
     SideEffect {
         val target = state.refreshThresholdOffset
@@ -293,9 +354,10 @@ fun rememberCantaPullToRefreshState(
 }
 
 /**
- * Dual-style stretching-capsule pull-to-refresh matching `c001apk` / MiuiX (Video 1).
- * Uses draw-phase content translation so child pointer hit-testing remains rock-steady
- * while pulling, and pauses its rotation loop completely when idle.
+ * Dual-style stretching-capsule pull-to-refresh matching `c001apk` / MiuiX.
+ * Uses draw-phase content translation tightly locked to the header height so there is
+ * zero gap between the refresh label and the first card, allows dragging back up to cancel
+ * before/during the spring settle, and pauses its rotation animation when idle.
  */
 @Composable
 fun CantaPullToRefresh(
@@ -311,14 +373,16 @@ fun CantaPullToRefresh(
 ) {
     val scope = rememberCoroutineScope()
     val overScrollState = LocalCantaOverScrollState.current
+    val density = LocalDensity.current
+    val headerBaseHeightPx = with(density) { HEADER_BASE_HEIGHT.toPx() }
     val currentOnRefresh by rememberUpdatedState(onRefresh)
     val currentIsRefreshing by rememberUpdatedState(isRefreshing)
     val currentOnDragOffsetChanged by rememberUpdatedState(onDragOffsetChanged)
     val isRefreshingNow: () -> Boolean = remember { { currentIsRefreshing } }
 
-    LaunchedEffect(state) {
-        snapshotFlow { state.dragOffset }.collect { offset ->
-            currentOnDragOffsetChanged?.invoke(offset)
+    LaunchedEffect(state, headerBaseHeightPx) {
+        snapshotFlow { computeHeaderHeightPx(state, headerBaseHeightPx) }.collect { heightPx ->
+            currentOnDragOffsetChanged?.invoke(heightPx)
         }
     }
 
@@ -333,12 +397,22 @@ fun CantaPullToRefresh(
     val nestedScrollConnection = remember(state, overScrollState) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (overScrollState.isOverScrollActive && state.refreshState == CantaRefreshState.Idle) {
+                    return Offset.Zero
+                }
                 if (state.refreshState == CantaRefreshState.Refreshing ||
                     state.refreshState == CantaRefreshState.RefreshComplete
                 ) {
                     return available
                 }
-                if (source == NestedScrollSource.UserInput && state.dragOffset > 0f && available.y < 0f) {
+                if (source == NestedScrollSource.UserInput &&
+                    state.isGestureActive &&
+                    available.y < 0f &&
+                    (state.dragOffset > 0f || state.currentTouch > 0f)
+                ) {
+                    // Mark touching BEFORE cancelling the spring so startRefreshing's finally block
+                    // recognizes the catch and does not fire onRefresh().
+                    state.isTouching = true
                     state.animationJob?.cancel()
                     val consumedY = state.unwindDrag(available.y)
                     return Offset(0f, consumedY)
@@ -356,7 +430,9 @@ fun CantaPullToRefresh(
                 ) {
                     return available
                 }
-                if (overScrollState.isOverScrollActive) return Offset.Zero
+                if (overScrollState.isOverScrollActive && state.refreshState == CantaRefreshState.Idle) {
+                    return Offset.Zero
+                }
                 if (state.canPullDown(available.y, source)) {
                     state.isTouching = true
                     state.animationJob?.cancel()
@@ -433,7 +509,7 @@ fun CantaPullToRefresh(
                 modifier = Modifier
                     .fillMaxSize()
                     .drawWithContent {
-                        val dy = round(state.dragOffset)
+                        val dy = round(computeHeaderHeightPx(state, headerBaseHeightPx))
                         if (dy > 0.5f) {
                             translate(top = dy) {
                                 this@drawWithContent.drawContent()
@@ -449,6 +525,7 @@ fun CantaPullToRefresh(
             if (state.refreshState != CantaRefreshState.Idle || state.dragOffset > 0.5f) {
                 CantaRefreshHeader(
                     state = state,
+                    headerBaseHeightPx = headerBaseHeightPx,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
@@ -466,9 +543,11 @@ fun CantaPullToRefresh(
 @Composable
 private fun CantaRefreshHeader(
     state: CantaPullToRefreshState,
+    headerBaseHeightPx: Float,
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
@@ -487,7 +566,7 @@ private fun CantaRefreshHeader(
         derivedStateOf {
             when (state.refreshState) {
                 CantaRefreshState.Idle -> ""
-                CantaRefreshState.Pulling -> if (state.visualProgress > 0.48f) pullingText else ""
+                CantaRefreshState.Pulling -> if (state.visualProgress > 0.5f) pullingText else ""
                 CantaRefreshState.ThresholdReached -> releaseText
                 CantaRefreshState.Refreshing -> refreshingText
                 CantaRefreshState.RefreshComplete -> completeText
@@ -498,7 +577,10 @@ private fun CantaRefreshHeader(
         derivedStateOf {
             when (state.refreshState) {
                 CantaRefreshState.Idle -> 0f
-                CantaRefreshState.Pulling -> ((state.visualProgress - 0.48f) * 2f).coerceIn(0f, 1f)
+                CantaRefreshState.Pulling -> {
+                    val progress = state.visualProgress
+                    if (progress > 0.5f) ((progress - 0.5f) * 2f).coerceIn(0f, 1f) else 0f
+                }
                 CantaRefreshState.ThresholdReached -> 1f
                 CantaRefreshState.Refreshing -> ((state.visualProgress - 0.5f) * 2f).coerceIn(0f, 1f)
                 CantaRefreshState.RefreshComplete -> (1f - state.refreshCompleteAnimProgress).coerceIn(0f, 1f)
@@ -512,23 +594,29 @@ private fun CantaRefreshHeader(
         else -> Color(0xFF007AFF)
     }
     val neutralColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isDark) 0.78f else 0.72f)
-    val indicatorColor = when (state.refreshState) {
+    val targetIndicatorColor = when (state.refreshState) {
         CantaRefreshState.ThresholdReached,
         CantaRefreshState.Refreshing,
         CantaRefreshState.RefreshComplete,
         -> accentColor
         else -> neutralColor
     }
-    val showM3ePill = isExpressive && (
-        state.refreshState == CantaRefreshState.ThresholdReached ||
-            state.refreshState == CantaRefreshState.Refreshing ||
-            state.refreshState == CantaRefreshState.RefreshComplete
-        )
-    val labelColor = if (showM3ePill) MaterialTheme.colorScheme.onSecondaryContainer else indicatorColor
+    val indicatorColor by animateColorAsState(
+        targetValue = targetIndicatorColor,
+        animationSpec = tween(durationMillis = 160),
+        label = "cantaPullRefreshColor",
+    )
 
-    val circleSize = 20.dp
-    val extraStretchDp = with(LocalDensity.current) {
-        (state.dragOffset - state.refreshThresholdOffset).coerceAtLeast(0f).toDp()
+    val headerHeightDp = with(density) {
+        computeHeaderHeightPx(state, headerBaseHeightPx).coerceAtLeast(0f).toDp()
+    }
+    val extraStretchPx = (state.dragOffset - state.refreshThresholdOffset).coerceAtLeast(0f)
+    val indicatorHeightDp = with(density) {
+        if (extraStretchPx <= 0f) {
+            CIRCLE_SIZE * state.visualProgress
+        } else {
+            CIRCLE_SIZE + extraStretchPx.toDp()
+        }
     }
     val rotationState: State<Float>? = if (state.refreshState == CantaRefreshState.Refreshing) {
         rememberRefreshRotation()
@@ -536,108 +624,91 @@ private fun CantaRefreshHeader(
         null
     }
 
-    Box(
+    Column(
         modifier = modifier
-            .padding(top = 8.dp),
-        contentAlignment = Alignment.TopCenter,
+            .height(headerHeightDp)
+            .clipToBounds()
+            .padding(top = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Top,
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .then(
-                    if (showM3ePill) {
-                        Modifier
-                            .background(
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.80f * textAlpha.coerceAtLeast(0.6f)),
-                                shape = RoundedCornerShape(22.dp),
-                            )
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    } else {
-                        Modifier
-                    },
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Top,
+                .height(indicatorHeightDp)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Box(
-                modifier = Modifier
-                    .height(circleSize + extraStretchDp.coerceAtMost(92.dp))
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.TopCenter,
+            Canvas(
+                modifier = Modifier.size(width = CIRCLE_SIZE, height = indicatorHeightDp),
             ) {
-                Canvas(
-                    modifier = Modifier
-                        .size(width = circleSize, height = circleSize + extraStretchDp.coerceAtMost(92.dp)),
-                ) {
-                    val strokePx = circleSize.toPx() / 10f
-                    val radiusPx = max(circleSize.toPx() / 2f - strokePx, circleSize.toPx() / 3.4f)
-                    val topCenter = Offset(size.width / 2f, radiusPx + strokePx)
+                val strokePx = CIRCLE_SIZE.toPx() / 10.5f
+                val radiusPx = max(CIRCLE_SIZE.toPx() / 2f - strokePx, CIRCLE_SIZE.toPx() / 3.4f)
+                val topCenter = Offset(size.width / 2f, radiusPx + strokePx)
+                val maxStretchPx = (size.height - radiusPx * 2f - strokePx * 2f).coerceAtLeast(0f)
 
-                    when (state.refreshState) {
-                        CantaRefreshState.Idle -> return@Canvas
-                        CantaRefreshState.Pulling -> {
-                            if (state.dragOffset > state.refreshThresholdOffset) {
-                                drawThresholdCapsule(
-                                    topCenter = topCenter,
-                                    radius = radiusPx,
-                                    strokeWidth = strokePx,
-                                    color = indicatorColor,
-                                    stretchPx = (state.dragOffset - state.refreshThresholdOffset).coerceIn(0f, size.height - radiusPx * 2f - strokePx * 2f),
-                                )
-                            } else {
-                                val alpha = ((state.visualProgress - 0.18f) / 0.82f).coerceIn(0f, 1f)
-                                drawCircle(
-                                    color = indicatorColor.copy(alpha = indicatorColor.alpha * alpha),
-                                    radius = radiusPx,
-                                    center = topCenter,
-                                    style = Stroke(strokePx, cap = StrokeCap.Round),
-                                )
-                            }
-                        }
-                        CantaRefreshState.ThresholdReached -> {
+                when (state.refreshState) {
+                    CantaRefreshState.Idle -> return@Canvas
+                    CantaRefreshState.Pulling -> {
+                        if (state.dragOffset > state.refreshThresholdOffset) {
                             drawThresholdCapsule(
                                 topCenter = topCenter,
                                 radius = radiusPx,
                                 strokeWidth = strokePx,
                                 color = indicatorColor,
-                                stretchPx = (state.dragOffset - state.refreshThresholdOffset).coerceIn(0f, size.height - radiusPx * 2f - strokePx * 2f),
+                                stretchPx = extraStretchPx.coerceIn(0f, maxStretchPx),
                             )
-                        }
-                        CantaRefreshState.Refreshing -> {
-                            val alpha = ((state.visualProgress - 0.2f) / 0.8f).coerceIn(0f, 1f)
-                            drawRefreshingOrbit(
-                                center = topCenter,
-                                radius = radiusPx,
-                                strokeWidth = strokePx,
-                                color = indicatorColor.copy(alpha = indicatorColor.alpha * alpha),
-                                rotation = rotationState?.value ?: 0f,
-                            )
-                        }
-                        CantaRefreshState.RefreshComplete -> {
-                            val p = state.refreshCompleteAnimProgress
-                            val r = radiusPx * (1f - p * 0.12f)
-                            val a = (1f - p - 0.25f).coerceIn(0f, 1f)
+                        } else {
+                            val alpha = ((state.visualProgress - 0.18f) / 0.82f).coerceIn(0f, 1f)
                             drawCircle(
-                                color = indicatorColor.copy(alpha = indicatorColor.alpha * a),
-                                radius = r,
+                                color = indicatorColor.copy(alpha = indicatorColor.alpha * alpha),
+                                radius = radiusPx,
                                 center = topCenter,
                                 style = Stroke(strokePx, cap = StrokeCap.Round),
                             )
                         }
                     }
+                    CantaRefreshState.ThresholdReached -> {
+                        drawThresholdCapsule(
+                            topCenter = topCenter,
+                            radius = radiusPx,
+                            strokeWidth = strokePx,
+                            color = indicatorColor,
+                            stretchPx = extraStretchPx.coerceIn(0f, maxStretchPx),
+                        )
+                    }
+                    CantaRefreshState.Refreshing -> {
+                        val alpha = ((state.visualProgress - 0.2f) / 0.8f).coerceIn(0f, 1f)
+                        drawRefreshingOrbit(
+                            center = topCenter,
+                            radius = radiusPx,
+                            strokeWidth = strokePx,
+                            color = indicatorColor.copy(alpha = indicatorColor.alpha * alpha),
+                            rotation = rotationState?.value ?: 0f,
+                        )
+                    }
+                    CantaRefreshState.RefreshComplete -> {
+                        val p = state.refreshCompleteAnimProgress
+                        val r = radiusPx * (1f - p * 0.12f)
+                        val a = (1f - p - 0.25f).coerceIn(0f, 1f)
+                        drawCircle(
+                            color = indicatorColor.copy(alpha = indicatorColor.alpha * a),
+                            radius = r,
+                            center = topCenter,
+                            style = Stroke(strokePx, cap = StrokeCap.Round),
+                        )
+                    }
                 }
             }
-            if (refreshText.isNotEmpty()) {
-                Text(
-                    text = refreshText,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = labelColor,
-                    modifier = Modifier
-                        .padding(top = 6.dp)
-                        .graphicsLayer { alpha = textAlpha },
-                )
-            }
         }
+        Text(
+            text = refreshText,
+            fontSize = 13.sp,
+            fontWeight = if (isExpressive) FontWeight.Bold else FontWeight.SemiBold,
+            color = indicatorColor,
+            modifier = Modifier
+                .padding(top = 6.dp)
+                .graphicsLayer { alpha = textAlpha },
+        )
     }
 }
 

@@ -251,7 +251,7 @@ fun CantaDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .cantaVerticalOverscroll(maxPull = 96.dp)
+                    .cantaVerticalOverscroll(enabled = canScroll, maxPull = 96.dp)
                     .verticalScroll(scrollState),
                 content = content,
             )
@@ -417,6 +417,7 @@ fun CantaDialog(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .cantaVerticalOverscroll(
+                                            enabled = canScroll,
                                             maxPull = 96.dp,
                                             onOffsetChanged = { dialogOverscrollY = it },
                                         )

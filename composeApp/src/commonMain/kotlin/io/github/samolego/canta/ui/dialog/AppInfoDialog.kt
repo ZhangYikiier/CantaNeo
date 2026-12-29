@@ -395,6 +395,7 @@ fun AppInspectorPane(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .cantaVerticalOverscroll(
+                                    enabled = canScroll,
                                     maxPull = 96.dp,
                                     onOffsetChanged = { inspectorOverscrollY = it },
                                 )

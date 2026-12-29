@@ -39,9 +39,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -124,6 +122,9 @@ fun LogsScreen(
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     var logsOverscrollY by remember { mutableFloatStateOf(0f) }
+    val canScrollLogs by remember(listState) {
+        derivedStateOf { listState.canScrollForward || listState.canScrollBackward }
+    }
     val canScrollTop by remember(listState) { derivedStateOf { listState.canScrollBackward } }
     val showTopBlur = canScrollTop || logsOverscrollY < -1f
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -153,8 +154,6 @@ fun LogsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .cantaVerticalOverscroll(onOffsetChanged = { logsOverscrollY = it })
-                            .verticalScroll(rememberScrollState())
                             .horizontalSafeDrawingPadding(),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -170,7 +169,10 @@ fun LogsScreen(
                         columns = GridCells.Adaptive(minSize = 340.dp),
                         modifier = Modifier
                             .fillMaxSize()
-                            .cantaVerticalOverscroll(onOffsetChanged = { logsOverscrollY = it }),
+                            .cantaVerticalOverscroll(
+                                enabled = canScrollLogs,
+                                onOffsetChanged = { logsOverscrollY = it },
+                            ),
                         contentPadding = PaddingValues(
                             start = 16.dp + safeStart,
                             end = 16.dp + safeEnd,

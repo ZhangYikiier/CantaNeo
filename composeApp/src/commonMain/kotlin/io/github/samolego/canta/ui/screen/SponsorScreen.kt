@@ -140,6 +140,7 @@ fun SponsorScreen(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scrollState = rememberScrollState()
     var sponsorOverscrollY by remember { mutableFloatStateOf(0f) }
+    val canScroll by remember(scrollState) { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
     val canScrollTop by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
     val showTopBlur = canScrollTop || sponsorOverscrollY < -1f
     val scope = rememberCoroutineScope()
@@ -248,7 +249,10 @@ fun SponsorScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .cantaVerticalOverscroll(onOffsetChanged = { sponsorOverscrollY = it })
+                            .cantaVerticalOverscroll(
+                                enabled = canScroll,
+                                onOffsetChanged = { sponsorOverscrollY = it },
+                            )
                             .verticalScroll(scrollState)
                             .horizontalSafeDrawingPadding()
                             .padding(
@@ -327,7 +331,10 @@ fun SponsorScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .cantaVerticalOverscroll(onOffsetChanged = { sponsorOverscrollY = it })
+                            .cantaVerticalOverscroll(
+                                enabled = canScroll,
+                                onOffsetChanged = { sponsorOverscrollY = it },
+                            )
                             .verticalScroll(scrollState)
                             .horizontalSafeDrawingPadding()
                             .padding(

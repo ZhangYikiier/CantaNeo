@@ -184,6 +184,12 @@ fun OpenSourceLicensesScreen(
     var leftOverscrollY by remember { mutableFloatStateOf(0f) }
     var rightOverscrollY by remember { mutableFloatStateOf(0f) }
     var portraitOverscrollY by remember { mutableFloatStateOf(0f) }
+    val canScrollRightContent by remember(scrollState) {
+        derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE }
+    }
+    val canScrollLeftContent by remember(leftScrollState) {
+        derivedStateOf { leftScrollState.maxValue in 1 until Int.MAX_VALUE }
+    }
     val canScrollTop by remember(scrollState, leftScrollState) {
         derivedStateOf { scrollState.canScrollBackward || leftScrollState.canScrollBackward }
     }
@@ -289,7 +295,10 @@ fun OpenSourceLicensesScreen(
                             modifier = Modifier
                                 .weight(0.82f)
                                 .fillMaxHeight()
-                                .cantaVerticalOverscroll(onOffsetChanged = { leftOverscrollY = it })
+                                .cantaVerticalOverscroll(
+                                    enabled = canScrollLeftContent,
+                                    onOffsetChanged = { leftOverscrollY = it },
+                                )
                                 .verticalScroll(leftScrollState)
                                 .padding(
                                     top = statusBarTop + 60.dp,
@@ -307,7 +316,10 @@ fun OpenSourceLicensesScreen(
                             modifier = Modifier
                                 .weight(1.18f)
                                 .fillMaxHeight()
-                                .cantaVerticalOverscroll(onOffsetChanged = { rightOverscrollY = it })
+                                .cantaVerticalOverscroll(
+                                    enabled = canScrollRightContent,
+                                    onOffsetChanged = { rightOverscrollY = it },
+                                )
                                 .verticalScroll(scrollState)
                                 .padding(
                                     top = statusBarTop + 60.dp,
@@ -321,7 +333,10 @@ fun OpenSourceLicensesScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .cantaVerticalOverscroll(onOffsetChanged = { portraitOverscrollY = it })
+                            .cantaVerticalOverscroll(
+                                enabled = canScrollRightContent,
+                                onOffsetChanged = { portraitOverscrollY = it },
+                            )
                             .verticalScroll(scrollState)
                             .horizontalSafeDrawingPadding()
                             .padding(
