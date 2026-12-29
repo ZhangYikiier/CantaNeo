@@ -1,8 +1,5 @@
 package io.github.samolego.canta.ui.component
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -83,13 +80,7 @@ fun SaltRoundedGroup(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = horizontalPadding)
-                .animateContentSize(
-                    animationSpec = spring(
-                        dampingRatio = 0.84f,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                ),
+                .padding(horizontal = horizontalPadding),
             verticalArrangement = Arrangement.spacedBy(2.dp),
             content = content,
         )
@@ -111,12 +102,6 @@ fun SaltRoundedGroup(
         shadowElevation = 0.dp,
     ) {
         Column(
-            modifier = Modifier.animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = 0.86f,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            ),
             content = content,
         )
     }

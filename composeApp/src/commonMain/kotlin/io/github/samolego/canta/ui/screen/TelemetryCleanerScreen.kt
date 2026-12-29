@@ -1167,13 +1167,13 @@ private fun TelemetryComponentRow(
             AnimatedVisibility(
                 visible = isExpanded,
                 enter = expandVertically(
-                    animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
                     expandFrom = Alignment.Top,
-                ) + fadeIn(tween(durationMillis = 150)),
+                ) + fadeIn(tween(durationMillis = 120)),
                 exit = shrinkVertically(
-                    animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing),
                     shrinkTowards = Alignment.Top,
-                ) + fadeOut(tween(durationMillis = 90)),
+                ) + fadeOut(tween(durationMillis = 70)),
             ) {
                 Column(
                     modifier = Modifier.padding(top = 10.dp),

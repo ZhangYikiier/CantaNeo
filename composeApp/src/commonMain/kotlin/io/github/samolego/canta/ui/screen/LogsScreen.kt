@@ -4,12 +4,16 @@ import io.github.samolego.canta.ui.icon.CantaIcons
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -316,10 +320,7 @@ private fun LogEntryChip(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(scaleModifier)
-                .animateContentSize(
-                    animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow),
-                ),
+                .then(scaleModifier),
             color = containerColor,
             border = BorderStroke(
                 width = 0.5.dp,
@@ -397,7 +398,17 @@ private fun LogEntryChip(
                     }
                 }
 
-                AnimatedVisibility(visible = expanded) {
+                AnimatedVisibility(
+                    visible = expanded,
+                    enter = expandVertically(
+                        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+                        expandFrom = Alignment.Top,
+                    ) + fadeIn(tween(durationMillis = 120)),
+                    exit = shrinkVertically(
+                        animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing),
+                        shrinkTowards = Alignment.Top,
+                    ) + fadeOut(tween(durationMillis = 70)),
+                ) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (isDark) {
@@ -424,10 +435,7 @@ private fun LogEntryChip(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .then(scaleModifier)
-            .animateContentSize(
-                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-            ),
+            .then(scaleModifier),
         color = liquidGlassCardContainerColor(),
         border = BorderStroke(
             width = 0.75.dp,
@@ -487,7 +495,17 @@ private fun LogEntryChip(
                 )
             }
 
-            AnimatedVisibility(visible = expanded) {
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(
+                    animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+                    expandFrom = Alignment.Top,
+                ) + fadeIn(tween(durationMillis = 120)),
+                exit = shrinkVertically(
+                    animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing),
+                    shrinkTowards = Alignment.Top,
+                ) + fadeOut(tween(durationMillis = 70)),
+            ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     HorizontalDivider(
                         thickness = 0.5.dp,
