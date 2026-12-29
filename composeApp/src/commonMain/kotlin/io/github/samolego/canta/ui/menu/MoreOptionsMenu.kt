@@ -51,7 +51,7 @@ import io.github.samolego.canta.generated.resources.presets
 import io.github.samolego.canta.generated.resources.settings
 import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
-import io.github.samolego.canta.ui.component.PlatformPagePredictiveBackHandler
+import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassSurface
@@ -75,13 +75,11 @@ fun MoreOptionsMenu(
 ) {
     val transition = rememberCouiPopupTransition(visible = showMenu)
     val density = LocalDensity.current
-    val maxBackShiftYPx = with(density) { 36.dp.toPx() }
-    val dampDenomPx = with(density) { 140.dp.toPx() }
 
-    PlatformPagePredictiveBackHandler(
+    PlatformPredictiveBackHandler(
         enabled = showMenu,
-        onProgress = { progress, _, touchY ->
-            transition.onBackProgress(progress, touchY, maxBackShiftYPx, dampDenomPx)
+        onProgress = { progress, _ ->
+            transition.onBackProgress(progress)
         },
         onCancel = { transition.onBackCancel() },
         onBack = onDismiss,

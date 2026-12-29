@@ -24,7 +24,6 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
-import kotlin.math.tanh
 
 /**
  * Converts ColorOS `SpringData(damping, response)` into a Compose [SpringSpec],
@@ -185,8 +184,6 @@ internal class CouiPopupTransitionState(
     val scaleProgress = Animatable(0f)
     val alphaProgress = Animatable(0f)
     val backProgress = Animatable(0f)
-    val backOffsetY = Animatable(0f)
-    private var backStartTouchY = Float.NaN
     private var backJob: Job? = null
     var mounted by mutableStateOf(false)
 
@@ -208,32 +205,18 @@ internal class CouiPopupTransitionState(
     val effectiveAlpha: Float
         get() = (alphaProgress.value * (1f - backProgress.value)).coerceIn(0f, 1f)
 
-    fun onBackProgress(
-        progress: Float,
-        touchY: Float = Float.NaN,
-        maxShiftYPx: Float = 0f,
-        dampDenomPx: Float = 1f,
-    ) {
+    fun onBackProgress(progress: Float) {
         backJob?.cancel()
         val clamped = progress.coerceIn(0f, 1f)
-        val targetOffsetY = if (!touchY.isNaN() && maxShiftYPx > 0f) {
-            if (backStartTouchY.isNaN()) backStartTouchY = touchY
-            maxShiftYPx * tanh((touchY - backStartTouchY) / dampDenomPx.coerceAtLeast(1f)) * (0.4f + 0.6f * clamped)
-        } else {
-            0f
-        }
         backJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            launch { backProgress.snapTo(clamped) }
-            launch { backOffsetY.snapTo(targetOffsetY) }
+            backProgress.snapTo(clamped)
         }
     }
 
     fun onBackCancel() {
         backJob?.cancel()
-        backStartTouchY = Float.NaN
         backJob = scope.launch {
-            launch { backProgress.animateTo(0f, CouiPopupMotionDefaults.BackResetSpec) }
-            launch { backOffsetY.animateTo(0f, CouiPopupMotionDefaults.BackResetSpec) }
+            backProgress.animateTo(0f, CouiPopupMotionDefaults.BackResetSpec)
         }
     }
 
@@ -267,7 +250,6 @@ internal fun rememberCouiPopupTransition(
                 state.scaleProgress.snapTo(0f)
                 state.alphaProgress.snapTo(0f)
                 state.backProgress.snapTo(0f)
-                state.backOffsetY.snapTo(0f)
                 state.mounted = true
             } else if (state.backProgress.value > 0f) {
                 val remain = (1f - state.backProgress.value).coerceIn(0f, 1f)
@@ -275,7 +257,6 @@ internal fun rememberCouiPopupTransition(
                 state.scaleProgress.snapTo(state.scaleProgress.value * remain)
                 state.alphaProgress.snapTo(state.alphaProgress.value * remain)
                 state.backProgress.snapTo(0f)
-                state.backOffsetY.snapTo(0f)
             }
             launch { state.pathProgress.animateTo(1f, CouiPopupMotionDefaults.PathEnterSpec) }
             launch { state.scaleProgress.animateTo(1f, CouiPopupMotionDefaults.ScaleEnterSpec) }
@@ -290,7 +271,6 @@ internal fun rememberCouiPopupTransition(
                 state.scaleProgress.snapTo(state.scaleProgress.value * remain)
                 state.alphaProgress.snapTo(state.alphaProgress.value * remain)
                 state.backProgress.snapTo(0f)
-                state.backOffsetY.snapTo(0f)
             }
             launch { state.pathProgress.animateTo(0f, CouiPopupMotionDefaults.PathExitSpec) }
             launch { state.scaleProgress.animateTo(0f, CouiPopupMotionDefaults.ScaleExitSpec) }
@@ -299,7 +279,6 @@ internal fun rememberCouiPopupTransition(
             state.scaleProgress.snapTo(0f)
             state.alphaProgress.snapTo(0f)
             state.backProgress.snapTo(0f)
-            state.backOffsetY.snapTo(0f)
             state.mounted = false
         }
     }

@@ -85,7 +85,7 @@ import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
-import io.github.samolego.canta.ui.component.PlatformPagePredictiveBackHandler
+import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.liquidGlassSurface
@@ -160,8 +160,7 @@ internal fun buildLiquidMenuLayerTransform(
     scaleX = safeScale * (1f + 0.018f * p + stretchX)
     scaleY = safeScale * (1f + 0.018f * p + stretchY)
     translationX = dragX + pathPoint.x + pivotCompX
-    translationY = dragY + pathPoint.y + pivotCompY +
-        if (animateContainerOnBack) transition.backOffsetY.value else 0f
+    translationY = dragY + pathPoint.y + pivotCompY
     transformOrigin = if (
         rawScale < 0.999f ||
         rawPath < 0.999f ||
@@ -617,13 +616,11 @@ fun LiquidGlassAnchoredMenu(
 ) {
     val transition = rememberCouiPopupTransition(visible = visible)
     val density = LocalDensity.current
-    val maxBackShiftYPx = with(density) { 36.dp.toPx() }
-    val dampDenomPx = with(density) { 140.dp.toPx() }
 
-    PlatformPagePredictiveBackHandler(
+    PlatformPredictiveBackHandler(
         enabled = visible,
-        onProgress = { progress, _, touchY ->
-            transition.onBackProgress(progress, touchY, maxBackShiftYPx, dampDenomPx)
+        onProgress = { progress, _ ->
+            transition.onBackProgress(progress)
         },
         onCancel = { transition.onBackCancel() },
         onBack = onDismiss,
