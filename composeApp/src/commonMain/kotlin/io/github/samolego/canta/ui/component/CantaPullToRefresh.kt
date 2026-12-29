@@ -1,5 +1,5 @@
 // Copyright 2025, compose-miuix-ui contributors (Apache-2.0)
-// Adapted for CantaNeo dual-style stretching-capsule pull-to-refresh matching c001apk / MiuiX.
+// Adapted for CantaNeo dual-style stretching-capsule pull-to-refresh matching MiuiX.
 
 package io.github.samolego.canta.ui.component
 
@@ -136,9 +136,6 @@ class CantaPullToRefreshState internal constructor(
     internal var fullDragRangePx: Float = 0f
     internal var refreshThresholdOffset: Float = 0f
     internal var triggerProgressOffset: Float = 0f
-
-    internal val effectiveThresholdOffset: Float
-        get() = max(refreshThresholdOffset, triggerProgressOffset)
 
     internal var isTouching by mutableStateOf(false)
     internal var isGestureActive by mutableStateOf(false)
@@ -363,7 +360,7 @@ fun rememberCantaPullToRefreshState(
 }
 
 /**
- * Dual-style stretching-capsule pull-to-refresh matching `c001apk` / MiuiX.
+ * Dual-style stretching-capsule pull-to-refresh matching MiuiX.
  * Uses draw-phase content translation tightly locked to the header height so there is
  * zero gap between the refresh label and the first card, allows dragging back up to cancel
  * before/during the spring settle, and pauses its rotation animation when idle.
@@ -381,7 +378,7 @@ fun CantaPullToRefresh(
     content: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val overScrollState = LocalCantaOverScrollState.current
+    val overScrollState = remember { CantaOverScrollState() }
     val density = LocalDensity.current
     val headerBaseHeightPx = with(density) { HEADER_BASE_HEIGHT.toPx() }
     val currentOnRefresh by rememberUpdatedState(onRefresh)
@@ -511,7 +508,10 @@ fun CantaPullToRefresh(
         }
     }
 
-    CompositionLocalProvider(LocalCantaPullToRefreshState provides state) {
+    CompositionLocalProvider(
+        LocalCantaOverScrollState provides overScrollState,
+        LocalCantaPullToRefreshState provides state,
+    ) {
         Box(
             modifier = modifier
                 .nestedScroll(nestedScrollConnection)

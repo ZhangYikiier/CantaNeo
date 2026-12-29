@@ -281,6 +281,7 @@ private class CantaOverscrollNode(
         }
 
     init {
+        delegate(nestedScrollModifierNode(this, null))
         delegate(
             SuspendingPointerInputModifierNode {
                 awaitPointerEventScope {
@@ -305,7 +306,6 @@ private class CantaOverscrollNode(
     override fun onAttach() {
         super.onAttach()
         updateScrollRange()
-        delegate(nestedScrollModifierNode(this, null))
     }
 
     override fun onDetach() {

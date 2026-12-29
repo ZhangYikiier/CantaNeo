@@ -157,13 +157,14 @@ internal fun FallbackAuroraCanvas(
     LaunchedEffect(reducedMotion, isResumed, isVisible) {
         if (reducedMotion || !isResumed || !isVisible) return@LaunchedEffect
         val minDeltaNanos = 1_000_000_000L / 30L
+        val startOffset = animTime
         val origin = withFrameNanos { it }
         var lastEmit = origin
         while (isActive) {
             val now = withFrameNanos { it }
             if (now - lastEmit < minDeltaNanos) continue
             lastEmit = now
-            animTime = (now - origin) / 1_000_000_000f
+            animTime = startOffset + (now - origin) / 1_000_000_000f
         }
     }
 

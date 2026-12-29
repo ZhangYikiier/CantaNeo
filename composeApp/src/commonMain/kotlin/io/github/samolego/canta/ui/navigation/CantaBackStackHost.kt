@@ -41,8 +41,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Predictive-back gesture curve and pixel-snapping helpers matching
- * InstallerX-Revived's `ScaleNavTransition` implementation.
+ * Predictive-back gesture curve and pixel-snapping helpers for scale navigation transitions.
  */
 private val BackGestureEasing: Easing = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
 private val ProgrammaticEasing: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -192,8 +191,7 @@ internal fun rememberCantaBackStackController(startDestination: String): CantaBa
 }
 
 /**
- * Full-screen navigation host with gesture-following scale predictive-back transitions
- * matching `InstallerX-Revived`'s `ScaleNavTransition`.
+ * Full-screen navigation host with gesture-following scale predictive-back transitions.
  *
  * Keeps the foreground page completely opaque (`alpha = 1f`), pivots around the swipe's
  * opposite horizontal edge and live `touchY`, clips all four corners to the device's
