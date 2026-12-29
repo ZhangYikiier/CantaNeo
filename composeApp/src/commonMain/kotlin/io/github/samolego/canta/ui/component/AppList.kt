@@ -210,7 +210,9 @@ fun AppList(
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Adaptive(minSize = MIN_TILE_WIDTH),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .cantaVerticalOverscroll(allowTopOverscroll = false, allowBottomOverscroll = true),
                         contentPadding = PaddingValues(
                             start = 16.dp + safeStart + safeExtraStart,
                             end = (if (appList.isNotEmpty()) 26.dp else 16.dp) + safeEnd + safeExtraEnd,
@@ -254,7 +256,9 @@ fun AppList(
                                 ),
                                 content = {
                                     LazyColumn(
-                                        modifier = Modifier.heightIn(max = 260.dp),
+                                        modifier = Modifier
+                                            .heightIn(max = 260.dp)
+                                            .cantaVerticalOverscroll(maxPull = 80.dp),
                                     ) {
                                         item {
                                             Box(
@@ -349,6 +353,7 @@ fun AppList(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .cantaVerticalOverscroll(allowTopOverscroll = false, allowBottomOverscroll = true)
                         .verticalScroll(rememberScrollState())
                         .padding(
                             start = safeStart + safeExtraStart,

@@ -41,7 +41,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -172,6 +174,7 @@ import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.component.cantaDialogCardColor
+import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.doubleTapToScrollTop
 import io.github.samolego.canta.ui.component.fab.ExpandableFAB
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
@@ -297,6 +300,8 @@ fun PresetsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .cantaVerticalOverscroll()
+                            .verticalScroll(rememberScrollState())
                             .horizontalSafeDrawingPadding()
                             .padding(top = statusBarTop + 68.dp, bottom = navBottom + 44.dp),
                     ) {
@@ -309,7 +314,9 @@ fun PresetsScreen(
                     LazyVerticalGrid(
                         state = presetsListState,
                         columns = GridCells.Adaptive(minSize = 320.dp),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .cantaVerticalOverscroll(),
                         contentPadding = PaddingValues(
                             start = 16.dp + safeStart,
                             end = 16.dp + safeEnd,
@@ -800,7 +807,9 @@ private fun ApplyPresetDiffDialog(
                         LazyVerticalGrid(
                             state = diffListState,
                             columns = if (useTwoColumns) GridCells.Adaptive(minSize = 250.dp) else GridCells.Fixed(1),
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .cantaVerticalOverscroll(maxPull = 120.dp),
                             contentPadding = PaddingValues(
                                 start = 16.dp,
                                 end = 16.dp,
@@ -1284,7 +1293,9 @@ private fun PresetOverviewDialog(
                         LazyVerticalGrid(
                             state = overviewListState,
                             columns = if (useTwoColumns) GridCells.Adaptive(minSize = 250.dp) else GridCells.Fixed(1),
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .cantaVerticalOverscroll(maxPull = 120.dp),
                             contentPadding = PaddingValues(
                                 start = 16.dp,
                                 end = 16.dp,

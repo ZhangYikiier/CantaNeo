@@ -139,6 +139,7 @@ import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.SaltGroupDivider
 import io.github.samolego.canta.ui.component.SaltRoundedGroup
+import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.SaltSectionTitle
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SegmentedPillSwitcher
@@ -693,6 +694,7 @@ fun TelemetryCleanerScreen(
                             modifier = Modifier
                                 .weight(0.84f)
                                 .fillMaxHeight()
+                                .cantaVerticalOverscroll()
                                 .verticalScroll(leftScrollState)
                                 .padding(
                                     top = statusBarTop + 60.dp,
@@ -710,6 +712,7 @@ fun TelemetryCleanerScreen(
                             modifier = Modifier
                                 .weight(1.16f)
                                 .fillMaxHeight()
+                                .cantaVerticalOverscroll()
                                 .verticalScroll(scrollState)
                                 .padding(
                                     top = statusBarTop + 60.dp,
@@ -745,11 +748,12 @@ fun TelemetryCleanerScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .cantaVerticalOverscroll(allowTopOverscroll = false, allowBottomOverscroll = true)
                                 .verticalScroll(scrollState)
                                 .horizontalSafeDrawingPadding()
                                 .padding(
                                     top = statusBarTop + 76.dp,
-                                    bottom = navBottom + if (selectedPackages.isNotEmpty()) 96.dp else 36.dp,
+                                    bottom = navBottom + if (selectedPackages.isNotEmpty()) 96.dp else 48.dp,
                                 ),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {

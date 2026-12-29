@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -125,7 +127,9 @@ fun CantaApp(
                 MaterialTheme.colorScheme.surfaceContainerLow
             },
         ) {
-            CantaNavigation(deps, closeApp, onRootBack, uiStyle, appViewModelStoreOwner)
+            CompositionLocalProvider(LocalOverscrollFactory provides null) {
+                CantaNavigation(deps, closeApp, onRootBack, uiStyle, appViewModelStoreOwner)
+            }
         }
     }
 }

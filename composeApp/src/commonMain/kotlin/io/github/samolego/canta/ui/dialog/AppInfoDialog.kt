@@ -86,6 +86,7 @@ import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.SuspendedBadge
 import io.github.samolego.canta.ui.component.SystemBadge
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
+import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.doubleTapToScrollTop
 import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.progressiveScrollEdgeFade
@@ -388,7 +389,8 @@ fun AppInspectorPane(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .verticalScroll(scrollState, enabled = canScroll)
+                                .cantaVerticalOverscroll(maxPull = 96.dp)
+                                .verticalScroll(scrollState)
                                 .padding(
                                     start = 14.dp,
                                     end = 14.dp,

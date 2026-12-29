@@ -43,6 +43,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -74,6 +76,7 @@ import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.math.tanh
 
 /** Width of dialogs with rich content (lists, requirement steps), as a fraction of the window. */
 const val WIDE_DIALOG_WIDTH = 0.9f
@@ -130,9 +133,14 @@ fun CantaDialog(
     val alpha = remember { Animatable(0f) }
     val offsetY = remember { Animatable(16f) }
     val backProgress = remember { Animatable(0f) }
+    val backOffsetY = remember { Animatable(0f) }
     val backScope = rememberCoroutineScope()
     var backJob by remember { mutableStateOf<Job?>(null) }
     var backEdge by remember { mutableIntStateOf(0) }
+    var backStartTouchY by remember { mutableFloatStateOf(Float.NaN) }
+    var backTouchY by remember { mutableFloatStateOf(0f) }
+    var hostHeightPx by remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
 
     LaunchedEffect(Unit) {
         launch {
@@ -155,23 +163,37 @@ fun CantaDialog(
         }
     }
 
-    PlatformPredictiveBackHandler(
+    PlatformPagePredictiveBackHandler(
         enabled = dismissible,
-        onProgress = { progress, edge ->
+        onProgress = { progress, edge, touchY ->
             backJob?.cancel()
             val clamped = progress.coerceIn(0f, 1f)
-            backJob = backScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                backProgress.snapTo(clamped)
-            }
+            if (backStartTouchY.isNaN()) backStartTouchY = touchY
             backEdge = edge
+            backTouchY = touchY
+            val deltaY = touchY - backStartTouchY
+            val maxShiftCap = with(density) { 56.dp.toPx() }
+            val maxShiftYPx = if (hostHeightPx > 0f) minOf(maxShiftCap, hostHeightPx * 0.14f) else maxShiftCap
+            val dampDenomPx = with(density) { 150.dp.toPx() }.coerceAtLeast(1f)
+            val targetOffsetY = maxShiftYPx * tanh(deltaY / dampDenomPx) * (0.4f + 0.6f * clamped)
+            backJob = backScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                launch { backProgress.snapTo(clamped) }
+                launch { backOffsetY.snapTo(targetOffsetY) }
+            }
         },
         onCancel = {
             backJob?.cancel()
+            backStartTouchY = Float.NaN
+            val resetSpec = spring<Float>(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium)
             backJob = backScope.launch {
-                backProgress.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium))
+                launch { backProgress.animateTo(0f, resetSpec) }
+                launch { backOffsetY.animateTo(0f, resetSpec) }
             }
         },
-        onBack = onDismissRequest,
+        onBack = {
+            backStartTouchY = Float.NaN
+            onDismissRequest()
+        },
     )
 
     val backdrop = LocalLiquidBackdrop.current
@@ -229,7 +251,8 @@ fun CantaDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .verticalScroll(scrollState, enabled = canScroll),
+                    .cantaVerticalOverscroll(maxPull = 96.dp)
+                    .verticalScroll(scrollState),
                 content = content,
             )
         } else {
@@ -253,7 +276,15 @@ fun CantaDialog(
         scaleX = scale.value * backScale
         scaleY = scale.value * backScale
         translationX = direction * 24.dp.toPx() * currentBp
-        translationY = offsetY.value.dp.toPx()
+        translationY = offsetY.value.dp.toPx() + backOffsetY.value
+        transformOrigin = if (currentBp > 0.001f) {
+            TransformOrigin(
+                pivotFractionX = if (backEdge == 0) 0.72f else 0.28f,
+                pivotFractionY = if (hostHeightPx > 0f) (backTouchY / hostHeightPx).coerceIn(0.18f, 0.82f) else 0.5f,
+            )
+        } else {
+            TransformOrigin.Center
+        }
     }
     val motionModifier = baseMotionModifier.graphicsLayer {
         this.alpha = cardAlpha
@@ -270,6 +301,7 @@ fun CantaDialog(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .onSizeChanged { hostHeightPx = it.height.toFloat() }
                 .background(Color.Black.copy(alpha = scrimAlpha))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -381,7 +413,8 @@ fun CantaDialog(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .verticalScroll(scrollState, enabled = canScroll)
+                                        .cantaVerticalOverscroll(maxPull = 96.dp)
+                                        .verticalScroll(scrollState)
                                         .padding(
                                             start = innerHPadding,
                                             end = innerHPadding,
@@ -514,7 +547,15 @@ fun CantaDialog(
                     scaleX = scale.value * backScale
                     scaleY = scale.value * backScale
                     translationX = direction * 24.dp.toPx() * currentBp
-                    translationY = offsetY.value.dp.toPx()
+                    translationY = offsetY.value.dp.toPx() + backOffsetY.value
+                    transformOrigin = if (currentBp > 0.001f) {
+                        TransformOrigin(
+                            pivotFractionX = if (backEdge == 0) 0.72f else 0.28f,
+                            pivotFractionY = if (hostHeightPx > 0f) (backTouchY / hostHeightPx).coerceIn(0.18f, 0.82f) else 0.5f,
+                        )
+                    } else {
+                        TransformOrigin.Center
+                    }
                 }
                 Box(
                     modifier = cardSizeModifier
@@ -545,7 +586,9 @@ fun CantaDialog(
         )
         BasicAlertDialog(
             onDismissRequest = onDismissRequest,
-            modifier = if (widthFraction != null) Modifier.fillMaxWidth().padding(horizontal = 16.dp) else Modifier,
+            modifier = Modifier
+                .onSizeChanged { hostHeightPx = it.height.toFloat() }
+                .then(if (widthFraction != null) Modifier.fillMaxWidth().padding(horizontal = 16.dp) else Modifier),
             properties = DialogProperties(
                 dismissOnBackPress = dismissible,
                 dismissOnClickOutside = dismissible,

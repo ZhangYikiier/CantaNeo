@@ -61,7 +61,7 @@ import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.ExpandIcon
 import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
-import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
+import io.github.samolego.canta.ui.component.PlatformPagePredictiveBackHandler
 import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassSurface
@@ -82,10 +82,15 @@ fun FiltersMenu(
 ) {
     var filtersExpanded by remember { mutableStateOf(false) }
     val transition = rememberCouiPopupTransition(visible = showMenu)
+    val density = LocalDensity.current
+    val maxBackShiftYPx = with(density) { 36.dp.toPx() }
+    val dampDenomPx = with(density) { 140.dp.toPx() }
 
-    PlatformPredictiveBackHandler(
+    PlatformPagePredictiveBackHandler(
         enabled = showMenu,
-        onProgress = { progress, _ -> transition.onBackProgress(progress) },
+        onProgress = { progress, _, touchY ->
+            transition.onBackProgress(progress, touchY, maxBackShiftYPx, dampDenomPx)
+        },
         onCancel = { transition.onBackCancel() },
         onBack = onDismiss,
     )
@@ -93,7 +98,6 @@ fun FiltersMenu(
     if (!transition.isMounted) return
 
     val effectiveAlpha = transition.effectiveAlpha
-    val density = LocalDensity.current
     val gapPx = with(density) { 8.dp.toPx() }
     var menuSize by remember { mutableStateOf(IntSize.Zero) }
     val gravityPath = remember(menuSize, gapPx) {

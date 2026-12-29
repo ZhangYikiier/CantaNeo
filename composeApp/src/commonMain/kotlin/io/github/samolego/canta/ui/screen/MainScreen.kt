@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -96,6 +97,7 @@ import io.github.samolego.canta.ui.component.LiquidActionPill
 import io.github.samolego.canta.ui.component.LiquidPullToRefreshIndicator
 import io.github.samolego.canta.ui.component.LiquidVerticalNavRail
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
+import io.github.samolego.canta.ui.component.PlatformPagePredictiveBackHandler
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.PortraitBottomDock
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
@@ -129,6 +131,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
+import kotlin.math.tanh
 
 private val FLOATING_TOP_BAR_HEIGHT = 64.dp
 private val FLOATING_BOTTOM_NAV_CLEARANCE = 96.dp
@@ -271,6 +274,9 @@ fun MainScreen(
     var presetEditBackEdge by remember { mutableIntStateOf(0) }
     var inspectorBackProgress by remember { mutableFloatStateOf(0f) }
     var inspectorBackEdge by remember { mutableIntStateOf(0) }
+    var inspectorBackStartTouchY by remember { mutableFloatStateOf(Float.NaN) }
+    var inspectorBackOffsetY by remember { mutableFloatStateOf(0f) }
+    val mainDensity = LocalDensity.current
 
     val currentPresetEditMode by rememberUpdatedState(presetEditMode)
     LaunchedEffect(pagerState) {
@@ -340,18 +346,28 @@ fun MainScreen(
                 mainViewModel.dialog != null
 
             // Predictive back dismisses the split inspector pane smoothly on wide landscape screens.
-            PlatformPredictiveBackHandler(
+            PlatformPagePredictiveBackHandler(
                 enabled = useSplitInspector &&
                     inspectedApp != null &&
                     !showFiltersMenu &&
                     !showMoreOptionsMenu &&
                     mainViewModel.dialog == null,
-                onProgress = { progress, edge ->
-                    inspectorBackProgress = progress
+                onProgress = { progress, edge, touchY ->
+                    if (inspectorBackStartTouchY.isNaN()) inspectorBackStartTouchY = touchY
+                    val clamped = progress.coerceIn(0f, 1f)
+                    inspectorBackProgress = clamped
                     inspectorBackEdge = edge
+                    val maxShiftYPx = with(mainDensity) { 44.dp.toPx() }
+                    val dampDenomPx = with(mainDensity) { 150.dp.toPx() }.coerceAtLeast(1f)
+                    inspectorBackOffsetY = maxShiftYPx * tanh((touchY - inspectorBackStartTouchY) / dampDenomPx) * (0.4f + 0.6f * clamped)
                 },
-                onCancel = { inspectorBackProgress = 0f },
+                onCancel = {
+                    inspectorBackProgress = 0f
+                    inspectorBackStartTouchY = Float.NaN
+                    inspectorBackOffsetY = 0f
+                },
                 onBack = {
+                    inspectorBackStartTouchY = Float.NaN
                     selectedAppPackageName = null
                 },
             )
@@ -688,11 +704,15 @@ fun MainScreen(
             LaunchedEffect(isInspectorVisible) {
                 if (!isInspectorVisible) {
                     inspectorBackProgress = 0f
+                    inspectorBackStartTouchY = Float.NaN
+                    inspectorBackOffsetY = 0f
                 }
             }
             LaunchedEffect(inspectedApp?.packageName) {
                 if (inspectedApp != null) {
                     inspectorBackProgress = 0f
+                    inspectorBackStartTouchY = Float.NaN
+                    inspectorBackOffsetY = 0f
                 }
             }
             if (isInspectorVisible) {
@@ -704,6 +724,7 @@ fun MainScreen(
                 val inspectorLayerTransform: GraphicsLayerScope.() -> Unit = {
                     val slidePx = (inspectorWidth.toPx() + 32.dp.toPx()) * (1f - inspectorOpenProgress)
                     translationX = slidePx + inspectorBackDir * 24.dp.toPx() * inspectorBackProgress
+                    translationY = inspectorBackOffsetY
                     val backScale = 1f - 0.06f * inspectorBackProgress
                     scaleX = backScale
                     scaleY = backScale

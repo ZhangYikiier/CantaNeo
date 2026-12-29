@@ -60,9 +60,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -76,7 +73,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.compose.foundation.BorderStroke
@@ -88,8 +84,9 @@ import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
-import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
+import io.github.samolego.canta.ui.component.PlatformPagePredictiveBackHandler
 import io.github.samolego.canta.ui.component.SaltGlassDefaults
+import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.rememberUnclippedShadowElevation
 import kotlinx.coroutines.CancellationException
@@ -162,7 +159,8 @@ internal fun buildLiquidMenuLayerTransform(
     scaleX = safeScale * (1f + 0.018f * p + stretchX)
     scaleY = safeScale * (1f + 0.018f * p + stretchY)
     translationX = dragX + pathPoint.x + pivotCompX
-    translationY = dragY + pathPoint.y + pivotCompY
+    translationY = dragY + pathPoint.y + pivotCompY +
+        if (animateContainerOnBack) transition.backOffsetY.value else 0f
     transformOrigin = if (
         rawScale < 0.999f ||
         rawPath < 0.999f ||
@@ -570,109 +568,29 @@ fun GlassScrollableMenuList(
         }
         return
     }
-    val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
-    val maxPullPx = with(density) { 160.dp.toPx() }
-    val overscrollOffset = remember { Animatable(0f) }
-    var rawPullPx by remember { mutableFloatStateOf(0f) }
-
-    val bounceSpec = remember {
-        spring<Float>(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow)
-    }
-
-    val overscrollConnection = remember(scope, maxPullPx) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (source != NestedScrollSource.UserInput || available.y == 0f || rawPullPx == 0f) {
-                    return Offset.Zero
-                }
-                val sameDirection = (rawPullPx > 0f && available.y > 0f) || (rawPullPx < 0f && available.y < 0f)
-                return if (sameDirection) {
-                    rawPullPx += available.y * 0.85f
-                    scope.launch { overscrollOffset.snapTo(maxPullPx * tanh(rawPullPx / maxPullPx)) }
-                    Offset(0f, available.y)
-                } else {
-                    val consumedY = if (abs(available.y) >= abs(rawPullPx)) {
-                        val back = -rawPullPx
-                        rawPullPx = 0f
-                        back
-                    } else {
-                        rawPullPx += available.y
-                        available.y
-                    }
-                    scope.launch { overscrollOffset.snapTo(maxPullPx * tanh(rawPullPx / maxPullPx)) }
-                    Offset(0f, consumedY)
-                }
-            }
-
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset {
-                if (source != NestedScrollSource.UserInput || available.y == 0f) {
-                    return Offset.Zero
-                }
-                rawPullPx += available.y * 0.85f
-                scope.launch { overscrollOffset.snapTo(maxPullPx * tanh(rawPullPx / maxPullPx)) }
-                // Consume remaining overscroll to prevent native Android stretch distortion.
-                return Offset(0f, available.y)
-            }
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                if (rawPullPx != 0f || overscrollOffset.value != 0f) {
-                    rawPullPx = 0f
-                    scope.launch { overscrollOffset.animateTo(0f, bounceSpec) }
-                    return available
-                }
-                return Velocity.Zero
-            }
-
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                if (abs(available.y) > 250f && rawPullPx == 0f && overscrollOffset.value == 0f) {
-                    val impulse = (available.y * 0.04f).coerceIn(-maxPullPx * 0.45f, maxPullPx * 0.45f)
-                    scope.launch {
-                        overscrollOffset.animateTo(
-                            targetValue = impulse,
-                            animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
-                        )
-                        overscrollOffset.animateTo(0f, bounceSpec)
-                    }
-                }
-                return Velocity.Zero
-            }
-        }
-    }
-
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .nestedScroll(overscrollConnection),
+            .cantaVerticalOverscroll(maxPull = 160.dp)
+            .verticalScroll(scrollState)
+            .padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(verticalSpacing),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer { translationY = overscrollOffset.value }
-                .verticalScroll(scrollState)
-                .padding(contentPadding),
-            verticalArrangement = Arrangement.spacedBy(verticalSpacing),
-        ) {
-            entries.forEach { entry ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(CAPSULE_SHAPE)
-                        .clickable(onClick = entry.onActivate),
-                ) {
-                    entry.content(false)
-                }
-                if (entry.showDividerBelow) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                        thickness = 0.5.dp,
-                        color = resolvedDividerColor,
-                    )
-                }
+        entries.forEach { entry ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CAPSULE_SHAPE)
+                    .clickable(onClick = entry.onActivate),
+            ) {
+                entry.content(false)
+            }
+            if (entry.showDividerBelow) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 10.dp),
+                    thickness = 0.5.dp,
+                    color = resolvedDividerColor,
+                )
             }
         }
     }
@@ -694,17 +612,21 @@ fun LiquidGlassAnchoredMenu(
     width: Dp = 196.dp,
 ) {
     val transition = rememberCouiPopupTransition(visible = visible)
+    val density = LocalDensity.current
+    val maxBackShiftYPx = with(density) { 36.dp.toPx() }
+    val dampDenomPx = with(density) { 140.dp.toPx() }
 
-    PlatformPredictiveBackHandler(
+    PlatformPagePredictiveBackHandler(
         enabled = visible,
-        onProgress = { progress, _ -> transition.onBackProgress(progress) },
+        onProgress = { progress, _, touchY ->
+            transition.onBackProgress(progress, touchY, maxBackShiftYPx, dampDenomPx)
+        },
         onCancel = { transition.onBackCancel() },
         onBack = onDismiss,
     )
 
     if (!transition.isMounted) return
 
-    val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val safeHorizontal = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
     val safeStartPx = with(density) { safeHorizontal.calculateStartPadding(layoutDirection).roundToPx() }

@@ -39,7 +39,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -82,6 +84,7 @@ import io.github.samolego.canta.ui.component.LiquidGlassFab
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
 import io.github.samolego.canta.ui.theme.GreenOk
@@ -146,6 +149,8 @@ fun LogsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .cantaVerticalOverscroll()
+                            .verticalScroll(rememberScrollState())
                             .horizontalSafeDrawingPadding(),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -159,7 +164,9 @@ fun LogsScreen(
                     LazyVerticalGrid(
                         state = listState,
                         columns = GridCells.Adaptive(minSize = 340.dp),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .cantaVerticalOverscroll(),
                         contentPadding = PaddingValues(
                             start = 16.dp + safeStart,
                             end = 16.dp + safeEnd,

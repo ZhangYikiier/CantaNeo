@@ -138,6 +138,7 @@ import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.SaltGroupDivider
 import io.github.samolego.canta.ui.component.SaltRoundedGroup
+import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.SaltSectionTitle
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingInlineActionButton
@@ -564,11 +565,12 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .imePadding()
+                        .cantaVerticalOverscroll()
                         .verticalScroll(scrollState)
                         .horizontalSafeDrawingPadding()
                         .padding(
                             top = statusBarTop + if (isTwoColumn) 60.dp else 68.dp,
-                            bottom = navBottom + if (isTwoColumn) 28.dp else 44.dp,
+                            bottom = navBottom + if (isTwoColumn) 40.dp else 56.dp,
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {

@@ -55,6 +55,7 @@ import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.SaltGroupDivider
 import io.github.samolego.canta.ui.component.SaltRoundedGroup
+import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.SaltSectionTitle
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingRowPosition
@@ -282,6 +283,7 @@ fun OpenSourceLicensesScreen(
                             modifier = Modifier
                                 .weight(0.82f)
                                 .fillMaxHeight()
+                                .cantaVerticalOverscroll()
                                 .verticalScroll(leftScrollState)
                                 .padding(
                                     top = statusBarTop + 60.dp,
@@ -299,6 +301,7 @@ fun OpenSourceLicensesScreen(
                             modifier = Modifier
                                 .weight(1.18f)
                                 .fillMaxHeight()
+                                .cantaVerticalOverscroll()
                                 .verticalScroll(scrollState)
                                 .padding(
                                     top = statusBarTop + 60.dp,
@@ -312,11 +315,12 @@ fun OpenSourceLicensesScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .cantaVerticalOverscroll()
                             .verticalScroll(scrollState)
                             .horizontalSafeDrawingPadding()
                             .padding(
                                 top = statusBarTop + 72.dp,
-                                bottom = navBottom + 36.dp,
+                                bottom = navBottom + 48.dp,
                             ),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {

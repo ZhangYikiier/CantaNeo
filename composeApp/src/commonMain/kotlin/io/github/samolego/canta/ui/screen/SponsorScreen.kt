@@ -87,6 +87,7 @@ import io.github.samolego.canta.ui.component.ExpressiveMotion
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.SegmentedPillSwitcher
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
@@ -158,7 +159,6 @@ fun SponsorScreen(
                     .fillMaxSize()
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
-                val canScroll by remember(scrollState) { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
                 val cardShape = RoundedCornerShape(if (isExpressive) 32.dp else 28.dp)
                 val cardColor = if (isExpressive) {
                     if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
@@ -245,11 +245,12 @@ fun SponsorScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .verticalScroll(scrollState, enabled = canScroll)
+                            .cantaVerticalOverscroll()
+                            .verticalScroll(scrollState)
                             .horizontalSafeDrawingPadding()
                             .padding(
                                 top = statusBarTop + 56.dp,
-                                bottom = navBottom + 16.dp,
+                                bottom = navBottom + 24.dp,
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -323,11 +324,12 @@ fun SponsorScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .cantaVerticalOverscroll()
                             .verticalScroll(scrollState)
                             .horizontalSafeDrawingPadding()
                             .padding(
                                 top = statusBarTop + 72.dp,
-                                bottom = navBottom + 36.dp,
+                                bottom = navBottom + 48.dp,
                             ),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
