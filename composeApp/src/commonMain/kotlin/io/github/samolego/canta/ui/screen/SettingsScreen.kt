@@ -236,7 +236,9 @@ fun SettingsScreen(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scrollState = rememberScrollState()
     val settingsScope = rememberCoroutineScope()
-    val showTopBlur by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
+    var settingsOverscrollY by remember { mutableFloatStateOf(0f) }
+    val canScrollTop by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
+    val showTopBlur = canScrollTop || settingsOverscrollY < -1f
 
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageBg)) {
@@ -565,7 +567,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .imePadding()
-                        .cantaVerticalOverscroll()
+                        .cantaVerticalOverscroll(onOffsetChanged = { settingsOverscrollY = it })
                         .verticalScroll(scrollState)
                         .horizontalSafeDrawingPadding()
                         .padding(
@@ -631,7 +633,7 @@ fun SettingsScreen(
                 title = { Text(stringResource(Res.string.settings)) },
                 backdrop = activeBackdrop,
                 maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
-                canScrollToTop = showTopBlur,
+                canScrollToTop = canScrollTop,
                 onScrollToTop = { settingsScope.launch { scrollState.animateScrollTo(0) } },
                 modifier = Modifier.align(Alignment.TopCenter),
             )

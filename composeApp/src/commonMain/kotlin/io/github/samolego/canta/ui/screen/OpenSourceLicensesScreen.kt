@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -179,9 +180,13 @@ fun OpenSourceLicensesScreen(
     val scrollState = rememberScrollState()
     val leftScrollState = rememberScrollState()
     val licensesScope = rememberCoroutineScope()
-    val showTopBlur by remember(scrollState, leftScrollState) {
+    var leftOverscrollY by remember { mutableFloatStateOf(0f) }
+    var rightOverscrollY by remember { mutableFloatStateOf(0f) }
+    var portraitOverscrollY by remember { mutableFloatStateOf(0f) }
+    val canScrollTop by remember(scrollState, leftScrollState) {
         derivedStateOf { scrollState.canScrollBackward || leftScrollState.canScrollBackward }
     }
+    val showTopBlur = canScrollTop || leftOverscrollY < -1f || rightOverscrollY < -1f || portraitOverscrollY < -1f
 
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageBg)) {
@@ -283,7 +288,7 @@ fun OpenSourceLicensesScreen(
                             modifier = Modifier
                                 .weight(0.82f)
                                 .fillMaxHeight()
-                                .cantaVerticalOverscroll()
+                                .cantaVerticalOverscroll(onOffsetChanged = { leftOverscrollY = it })
                                 .verticalScroll(leftScrollState)
                                 .padding(
                                     top = statusBarTop + 60.dp,
@@ -301,7 +306,7 @@ fun OpenSourceLicensesScreen(
                             modifier = Modifier
                                 .weight(1.18f)
                                 .fillMaxHeight()
-                                .cantaVerticalOverscroll()
+                                .cantaVerticalOverscroll(onOffsetChanged = { rightOverscrollY = it })
                                 .verticalScroll(scrollState)
                                 .padding(
                                     top = statusBarTop + 60.dp,
@@ -315,7 +320,7 @@ fun OpenSourceLicensesScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .cantaVerticalOverscroll()
+                            .cantaVerticalOverscroll(onOffsetChanged = { portraitOverscrollY = it })
                             .verticalScroll(scrollState)
                             .horizontalSafeDrawingPadding()
                             .padding(
@@ -358,7 +363,7 @@ fun OpenSourceLicensesScreen(
                 },
                 backdrop = activeBackdrop,
                 maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
-                canScrollToTop = showTopBlur,
+                canScrollToTop = canScrollTop,
                 onScrollToTop = {
                     licensesScope.launch { scrollState.animateScrollTo(0) }
                     if (isTwoColumn) licensesScope.launch { leftScrollState.animateScrollTo(0) }

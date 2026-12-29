@@ -32,13 +32,9 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -91,11 +87,12 @@ import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.component.AlphabetFastScroller
 import io.github.samolego.canta.ui.component.AppList
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
+import io.github.samolego.canta.ui.component.CantaPullToRefresh
 import io.github.samolego.canta.ui.component.CantaTopBar
 import io.github.samolego.canta.ui.component.ExpressiveVerticalNavRail
 import io.github.samolego.canta.ui.component.LiquidActionPill
-import io.github.samolego.canta.ui.component.LiquidPullToRefreshIndicator
 import io.github.samolego.canta.ui.component.LiquidVerticalNavRail
+import io.github.samolego.canta.ui.component.rememberCantaPullToRefreshState
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPagePredictiveBackHandler
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
@@ -141,7 +138,6 @@ private val FLOATING_BOTTOM_NAV_CLEARANCE = 96.dp
  * clear refractive Liquid Glass chrome, draggable top/bottom droplet bars,
  * in-window glass menus, and glass modal dialogs.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
     handler: CantaHandler,
@@ -422,13 +418,18 @@ fun MainScreen(
                 },
             )
 
-            // Hoisted outside layerBackdrop so the Liquid Glass refresh droplet can refract content cleanly.
-            val installedRefreshState = rememberPullToRefreshState()
-            val restrictedRefreshState = rememberPullToRefreshState()
-            val uninstalledRefreshState = rememberPullToRefreshState()
+            val installedRefreshState = rememberCantaPullToRefreshState()
+            val restrictedRefreshState = rememberCantaPullToRefreshState()
+            val uninstalledRefreshState = rememberCantaPullToRefreshState()
             val refreshStates = remember(installedRefreshState, restrictedRefreshState, uninstalledRefreshState) {
                 listOf(installedRefreshState, restrictedRefreshState, uninstalledRefreshState)
             }
+            var installedOverscrollY by remember { mutableFloatStateOf(0f) }
+            var restrictedOverscrollY by remember { mutableFloatStateOf(0f) }
+            var uninstalledOverscrollY by remember { mutableFloatStateOf(0f) }
+            var installedPullOffset by remember { mutableFloatStateOf(0f) }
+            var restrictedPullOffset by remember { mutableFloatStateOf(0f) }
+            var uninstalledPullOffset by remember { mutableFloatStateOf(0f) }
 
             var isPullRefreshing by remember { mutableStateOf(false) }
             LaunchedEffect(appListViewModel.isLoading) {
@@ -456,26 +457,21 @@ fun MainScreen(
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) { page ->
                 val refreshState = refreshStates[page]
-                PullToRefreshBox(
+                CantaPullToRefresh(
                     isRefreshing = showPullRefreshSpinner,
                     onRefresh = {
                         isPullRefreshing = true
                         appListViewModel.loadApps()
                     },
                     state = refreshState,
-                    indicator = {
-                        if (isExpressive) {
-                            PullToRefreshDefaults.Indicator(
-                                state = refreshState,
-                                isRefreshing = showPullRefreshSpinner,
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(
-                                        top = statusBarTop + if (isLandscapeLayout) 62.dp else 76.dp,
-                                        start = railStartClearance,
-                                        end = inspectorClearance,
-                                    ),
-                            )
+                    indicatorTopPadding = topClearance,
+                    indicatorStartPadding = railStartClearance,
+                    indicatorEndPadding = inspectorClearance,
+                    onDragOffsetChanged = { offset ->
+                        when (page) {
+                            0 -> installedPullOffset = offset
+                            1 -> restrictedPullOffset = offset
+                            else -> uninstalledPullOffset = offset
                         }
                     },
                 ) {
@@ -494,6 +490,13 @@ fun MainScreen(
                         gridState = gridStates[page],
                         isPullRefreshing = isPullRefreshing,
                         includeImeBottomPadding = !isLandscapeLayout && portraitSearchActive,
+                        onVerticalOverscrollChanged = { offset ->
+                            when (page) {
+                                0 -> installedOverscrollY = offset
+                                1 -> restrictedOverscrollY = offset
+                                else -> uninstalledOverscrollY = offset
+                            }
+                        },
                         onAppClick = { info ->
                             selectedAppPackageName = if (useSplitInspector && selectedAppPackageName == info.packageName) {
                                 null
@@ -506,13 +509,26 @@ fun MainScreen(
             }
 
             // Progressive edge blur at the top (and bottom in portrait only).
-            val activeGridState = gridStates[pagerState.currentPage]
-            val showTopBlur by remember(activeGridState) {
+            val currentPage = pagerState.currentPage
+            val activeGridState = gridStates[currentPage]
+            val activeOverscrollY = when (currentPage) {
+                0 -> installedOverscrollY
+                1 -> restrictedOverscrollY
+                else -> uninstalledOverscrollY
+            }
+            val activePullOffset = when (currentPage) {
+                0 -> installedPullOffset
+                1 -> restrictedPullOffset
+                else -> uninstalledPullOffset
+            }
+            val canScrollActiveTop by remember(activeGridState) {
                 derivedStateOf { activeGridState.canScrollBackward }
             }
-            val showBottomBlur by remember(activeGridState) {
+            val canScrollActiveBottom by remember(activeGridState) {
                 derivedStateOf { activeGridState.canScrollForward }
             }
+            val showTopBlur = canScrollActiveTop || activeOverscrollY < -1f
+            val showBottomBlur = canScrollActiveBottom || activeOverscrollY > 1f || activePullOffset > 1f
             ProgressiveEdgeBlur(
                 backdrop = activeBackdrop,
                 isTop = true,
@@ -531,21 +547,6 @@ fun MainScreen(
                     portraitSearchActive = portraitSearchActive,
                     navBarBottom = navBarBottom,
                     modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
-
-            if (!isExpressive) {
-                LiquidPullToRefreshIndicator(
-                    state = refreshStates[pagerState.currentPage],
-                    isRefreshing = showPullRefreshSpinner,
-                    backdrop = activeBackdrop,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(
-                            top = statusBarTop + if (isLandscapeLayout) 64.dp else 78.dp,
-                            start = railStartClearance,
-                            end = inspectorClearance,
-                        ),
                 )
             }
 
@@ -800,7 +801,7 @@ fun MainScreen(
                     },
                     backdrop = topBarBackdrop,
                     isLandscape = isLandscapeLayout,
-                    canScrollToTop = showTopBlur,
+                    canScrollToTop = canScrollActiveTop,
                     onTitleDoubleTap = {
                         val targetGrid = gridStates[pagerState.currentPage]
                         coroutineScope.launch {

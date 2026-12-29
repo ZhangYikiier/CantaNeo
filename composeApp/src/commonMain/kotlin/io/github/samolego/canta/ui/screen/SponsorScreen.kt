@@ -46,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -138,7 +139,9 @@ fun SponsorScreen(
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scrollState = rememberScrollState()
-    val showTopBlur by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
+    var sponsorOverscrollY by remember { mutableFloatStateOf(0f) }
+    val canScrollTop by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
+    val showTopBlur = canScrollTop || sponsorOverscrollY < -1f
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
@@ -245,7 +248,7 @@ fun SponsorScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .cantaVerticalOverscroll()
+                            .cantaVerticalOverscroll(onOffsetChanged = { sponsorOverscrollY = it })
                             .verticalScroll(scrollState)
                             .horizontalSafeDrawingPadding()
                             .padding(
@@ -324,7 +327,7 @@ fun SponsorScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .cantaVerticalOverscroll()
+                            .cantaVerticalOverscroll(onOffsetChanged = { sponsorOverscrollY = it })
                             .verticalScroll(scrollState)
                             .horizontalSafeDrawingPadding()
                             .padding(
@@ -428,7 +431,7 @@ fun SponsorScreen(
                 },
                 backdrop = activeBackdrop,
                 maxContentWidth = if (isTwoColumn) 880.dp else Dp.Unspecified,
-                canScrollToTop = showTopBlur,
+                canScrollToTop = canScrollTop,
                 onScrollToTop = { scope.launch { scrollState.animateScrollTo(0) } },
                 modifier = Modifier.align(Alignment.TopCenter),
             )

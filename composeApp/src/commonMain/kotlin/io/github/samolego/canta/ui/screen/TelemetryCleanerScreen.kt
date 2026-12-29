@@ -47,15 +47,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -129,12 +125,13 @@ import io.github.samolego.canta.ui.AppAction
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.ExpressiveMotion
+import io.github.samolego.canta.ui.component.CantaPullToRefresh
 import io.github.samolego.canta.ui.component.LiquidActionPill
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.LiquidGlassFab
-import io.github.samolego.canta.ui.component.LiquidPullToRefreshIndicator
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
+import io.github.samolego.canta.ui.component.rememberCantaPullToRefreshState
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.SaltGroupDivider
@@ -192,7 +189,6 @@ private val TelemetryInstallStatus.isRestricted: Boolean
         this == TelemetryInstallStatus.DISABLED ||
         this == TelemetryInstallStatus.SUSPENDED
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelemetryCleanerScreen(
     platform: CantaPlatform,
@@ -225,9 +221,13 @@ fun TelemetryCleanerScreen(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scrollState = rememberScrollState()
     val leftScrollState = rememberScrollState()
-    val showTopBlur by remember(scrollState, leftScrollState) {
+    var leftOverscrollY by remember { mutableFloatStateOf(0f) }
+    var rightOverscrollY by remember { mutableFloatStateOf(0f) }
+    var portraitOverscrollY by remember { mutableFloatStateOf(0f) }
+    val canScrollTop by remember(scrollState, leftScrollState) {
         derivedStateOf { scrollState.canScrollBackward || leftScrollState.canScrollBackward }
     }
+    val showTopBlur = canScrollTop || leftOverscrollY < -1f || rightOverscrollY < -1f || portraitOverscrollY < -1f
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
@@ -418,7 +418,7 @@ fun TelemetryCleanerScreen(
     val filteredMatchedLabel = stringResource(Res.string.telemetry_filter_matched)
     val filteredAllLabel = stringResource(Res.string.telemetry_filter_all)
 
-    val pullRefreshState = rememberPullToRefreshState()
+    val pullRefreshState = rememberCantaPullToRefreshState()
     var isPullRefreshing by remember { mutableStateOf(false) }
     LaunchedEffect(appListViewModel.isLoading) {
         if (!appListViewModel.isLoading) {
@@ -694,7 +694,7 @@ fun TelemetryCleanerScreen(
                             modifier = Modifier
                                 .weight(0.84f)
                                 .fillMaxHeight()
-                                .cantaVerticalOverscroll()
+                                .cantaVerticalOverscroll(onOffsetChanged = { leftOverscrollY = it })
                                 .verticalScroll(leftScrollState)
                                 .padding(
                                     top = statusBarTop + 60.dp,
@@ -712,7 +712,7 @@ fun TelemetryCleanerScreen(
                             modifier = Modifier
                                 .weight(1.16f)
                                 .fillMaxHeight()
-                                .cantaVerticalOverscroll()
+                                .cantaVerticalOverscroll(onOffsetChanged = { rightOverscrollY = it })
                                 .verticalScroll(scrollState)
                                 .padding(
                                     top = statusBarTop + 60.dp,
@@ -723,7 +723,7 @@ fun TelemetryCleanerScreen(
                         }
                     }
                 } else {
-                    PullToRefreshBox(
+                    CantaPullToRefresh(
                         isRefreshing = showPortraitPullRefreshSpinner,
                         onRefresh = {
                             if (!appListViewModel.isLoading) {
@@ -733,22 +733,16 @@ fun TelemetryCleanerScreen(
                         },
                         state = pullRefreshState,
                         modifier = Modifier.fillMaxSize(),
-                        indicator = {
-                            if (isExpressive) {
-                                PullToRefreshDefaults.Indicator(
-                                    state = pullRefreshState,
-                                    isRefreshing = showPortraitPullRefreshSpinner,
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .padding(top = statusBarTop + 72.dp),
-                                )
-                            }
-                        },
+                        indicatorTopPadding = statusBarTop + 76.dp,
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .cantaVerticalOverscroll(allowTopOverscroll = false, allowBottomOverscroll = true)
+                                .cantaVerticalOverscroll(
+                                    allowTopOverscroll = false,
+                                    allowBottomOverscroll = true,
+                                    onOffsetChanged = { portraitOverscrollY = it },
+                                )
                                 .verticalScroll(scrollState)
                                 .horizontalSafeDrawingPadding()
                                 .padding(
@@ -830,16 +824,6 @@ fun TelemetryCleanerScreen(
                     .fillMaxWidth()
                     .height(statusBarTop + 76.dp),
             )
-            if (!isTwoColumn && !isExpressive) {
-                LiquidPullToRefreshIndicator(
-                    state = pullRefreshState,
-                    isRefreshing = showPortraitPullRefreshSpinner,
-                    backdrop = activeBackdrop,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = statusBarTop + 74.dp),
-                )
-            }
             ScreenTopBar(
                 onNavigateBack = onNavigateBack,
                 title = {
@@ -851,7 +835,7 @@ fun TelemetryCleanerScreen(
                 },
                 backdrop = activeBackdrop,
                 maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
-                canScrollToTop = showTopBlur,
+                canScrollToTop = canScrollTop,
                 onScrollToTop = {
                     scope.launch { scrollState.animateScrollTo(0) }
                     if (isTwoColumn) scope.launch { leftScrollState.animateScrollTo(0) }

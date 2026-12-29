@@ -285,7 +285,9 @@ fun PresetsScreen(
     val deleteLabel = stringResource(Res.string.delete)
     val presetsListState = rememberLazyGridState()
     val presetsScope = rememberCoroutineScope()
-    val showTopBlur by remember(presetsListState) { derivedStateOf { presetsListState.canScrollBackward } }
+    var presetsOverscrollY by remember { mutableFloatStateOf(0f) }
+    val canScrollPresetsTop by remember(presetsListState) { derivedStateOf { presetsListState.canScrollBackward } }
+    val showTopBlur = canScrollPresetsTop || presetsOverscrollY < -1f
 
     CompositionLocalProvider(
         LocalLiquidBackdrop provides activeBackdrop,
@@ -300,7 +302,7 @@ fun PresetsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .cantaVerticalOverscroll()
+                            .cantaVerticalOverscroll(onOffsetChanged = { presetsOverscrollY = it })
                             .verticalScroll(rememberScrollState())
                             .horizontalSafeDrawingPadding()
                             .padding(top = statusBarTop + 68.dp, bottom = navBottom + 44.dp),
@@ -316,7 +318,7 @@ fun PresetsScreen(
                         columns = GridCells.Adaptive(minSize = 320.dp),
                         modifier = Modifier
                             .fillMaxSize()
-                            .cantaVerticalOverscroll(),
+                            .cantaVerticalOverscroll(onOffsetChanged = { presetsOverscrollY = it }),
                         contentPadding = PaddingValues(
                             start = 16.dp + safeStart,
                             end = 16.dp + safeEnd,
@@ -348,7 +350,7 @@ fun PresetsScreen(
                 backdrop = activeBackdrop,
                 isTop = true,
                 tintColor = pageBg,
-                visible = presets.isNotEmpty() && showTopBlur,
+                visible = showTopBlur,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -358,7 +360,7 @@ fun PresetsScreen(
                 onNavigateBack = { onNavigateBack(null) },
                 title = { Text(stringResource(Res.string.presets)) },
                 backdrop = activeBackdrop,
-                canScrollToTop = presets.isNotEmpty() && showTopBlur,
+                canScrollToTop = presets.isNotEmpty() && canScrollPresetsTop,
                 onScrollToTop = if (presets.isNotEmpty()) {
                     {
                         presetsScope.launch {
@@ -651,8 +653,11 @@ private fun ApplyPresetDiffDialog(
     val appsByPackage = remember(allApps) { allApps.associateBy { it.packageName } }
     val diffListState = rememberLazyGridState()
     val diffScope = rememberCoroutineScope()
-    val showDiffTopBlur by remember(diffListState) { derivedStateOf { diffListState.canScrollBackward } }
-    val showDiffBottomBlur by remember(diffListState) { derivedStateOf { diffListState.canScrollForward } }
+    var diffOverscrollY by remember { mutableFloatStateOf(0f) }
+    val canScrollDiffTop by remember(diffListState) { derivedStateOf { diffListState.canScrollBackward } }
+    val canScrollDiffBottom by remember(diffListState) { derivedStateOf { diffListState.canScrollForward } }
+    val showDiffTopBlur = canScrollDiffTop || diffOverscrollY < -1f
+    val showDiffBottomBlur = canScrollDiffBottom || diffOverscrollY > 1f
     val scrollDiffToTop: () -> Unit = {
         diffScope.launch {
             if (diffListState.firstVisibleItemIndex > 12) {
@@ -745,9 +750,7 @@ private fun ApplyPresetDiffDialog(
             drawContent()
         }
     }
-    val canScrollDiff by remember(diffListState) {
-        derivedStateOf { diffListState.canScrollBackward || diffListState.canScrollForward }
-    }
+    val canScrollDiff = showDiffTopBlur || showDiffBottomBlur
     val diffButtonBackdrop = if (isExpressive || isReducedBlur) null else if (canScrollDiff) activeDiffBackdrop else LocalLiquidBackdrop.current
     val diffTopEdgeAlpha by animateFloatAsState(
         targetValue = if (showDiffTopBlur) 1f else 0f,
@@ -809,7 +812,10 @@ private fun ApplyPresetDiffDialog(
                             columns = if (useTwoColumns) GridCells.Adaptive(minSize = 250.dp) else GridCells.Fixed(1),
                             modifier = Modifier
                                 .fillMaxSize()
-                                .cantaVerticalOverscroll(maxPull = 120.dp),
+                                .cantaVerticalOverscroll(
+                                    maxPull = 120.dp,
+                                    onOffsetChanged = { diffOverscrollY = it },
+                                ),
                             contentPadding = PaddingValues(
                                 start = 16.dp,
                                 end = 16.dp,
@@ -1202,8 +1208,11 @@ private fun PresetOverviewDialog(
             drawContent()
         }
     }
-    val showOverviewTopBlur by remember(overviewListState) { derivedStateOf { overviewListState.canScrollBackward } }
-    val showOverviewBottomBlur by remember(overviewListState) { derivedStateOf { overviewListState.canScrollForward } }
+    var overviewOverscrollY by remember { mutableFloatStateOf(0f) }
+    val canScrollOverviewTop by remember(overviewListState) { derivedStateOf { overviewListState.canScrollBackward } }
+    val canScrollOverviewBottom by remember(overviewListState) { derivedStateOf { overviewListState.canScrollForward } }
+    val showOverviewTopBlur = canScrollOverviewTop || overviewOverscrollY < -1f
+    val showOverviewBottomBlur = canScrollOverviewBottom || overviewOverscrollY > 1f
     val canScrollOverview = showOverviewTopBlur || showOverviewBottomBlur
     val overviewOverlayBackdrop = if (isExpressive || isReducedBlur) null else if (canScrollOverview) activeOverviewBackdrop else LocalLiquidBackdrop.current
     val overviewTopEdgeAlpha by animateFloatAsState(
@@ -1295,7 +1304,10 @@ private fun PresetOverviewDialog(
                             columns = if (useTwoColumns) GridCells.Adaptive(minSize = 250.dp) else GridCells.Fixed(1),
                             modifier = Modifier
                                 .fillMaxSize()
-                                .cantaVerticalOverscroll(maxPull = 120.dp),
+                                .cantaVerticalOverscroll(
+                                    maxPull = 120.dp,
+                                    onOffsetChanged = { overviewOverscrollY = it },
+                                ),
                             contentPadding = PaddingValues(
                                 start = 16.dp,
                                 end = 16.dp,

@@ -114,6 +114,7 @@ fun AppList(
     gridState: LazyGridState = rememberLazyGridState(),
     isPullRefreshing: Boolean = false,
     includeImeBottomPadding: Boolean = false,
+    onVerticalOverscrollChanged: ((Float) -> Unit)? = null,
     onAppClick: ((AppInfo) -> Unit)? = null,
 ) {
     var showAppDialog by remember { mutableStateOf<AppInfo?>(null) }
@@ -212,7 +213,11 @@ fun AppList(
                         columns = GridCells.Adaptive(minSize = MIN_TILE_WIDTH),
                         modifier = Modifier
                             .fillMaxSize()
-                            .cantaVerticalOverscroll(allowTopOverscroll = false, allowBottomOverscroll = true),
+                            .cantaVerticalOverscroll(
+                                allowTopOverscroll = false,
+                                allowBottomOverscroll = true,
+                                onOffsetChanged = onVerticalOverscrollChanged,
+                            ),
                         contentPadding = PaddingValues(
                             start = 16.dp + safeStart + safeExtraStart,
                             end = (if (appList.isNotEmpty()) 26.dp else 16.dp) + safeEnd + safeExtraEnd,
@@ -353,7 +358,11 @@ fun AppList(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .cantaVerticalOverscroll(allowTopOverscroll = false, allowBottomOverscroll = true)
+                        .cantaVerticalOverscroll(
+                            allowTopOverscroll = false,
+                            allowBottomOverscroll = true,
+                            onOffsetChanged = onVerticalOverscrollChanged,
+                        )
                         .verticalScroll(rememberScrollState())
                         .padding(
                             start = safeStart + safeExtraStart,

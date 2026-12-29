@@ -333,12 +333,15 @@ fun AppInspectorPane(
                 .then(if (isExpressive || backdrop == null) Modifier.alpha(surfaceAlpha) else Modifier),
         ) { targetApp ->
             val scrollState = rememberScrollState()
+            var inspectorOverscrollY by remember { mutableFloatStateOf(0f) }
             val canScroll by remember { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
-            val showTopBlur by remember { derivedStateOf { scrollState.canScrollBackward } }
+            val canScrollTop by remember { derivedStateOf { scrollState.canScrollBackward } }
+            val canScrollBottom by remember { derivedStateOf { scrollState.canScrollForward } }
+            val showTopBlur = canScrollTop || inspectorOverscrollY < -1f
             val scrollInspectorToTop: () -> Unit = {
                 scope.launch { scrollState.animateScrollTo(0) }
             }
-            val showBottomBlur by remember { derivedStateOf { scrollState.canScrollForward } }
+            val showBottomBlur = canScrollBottom || inspectorOverscrollY > 1f
             val topEdgeAlpha by animateFloatAsState(
                 targetValue = if (showTopBlur) 1f else 0f,
                 animationSpec = tween(durationMillis = 180),
@@ -369,13 +372,13 @@ fun AppInspectorPane(
                 targetApp.isSuspended ||
                 targetApp.packageName == CANTA_PACKAGE_NAME
 
-            val inspectorActionBackdrop = if (isExpressive || isReducedBlur) null else if (canScroll) innerInspectorBackdrop else backdrop
+            val inspectorActionBackdrop = if (isExpressive || isReducedBlur) null else if (canScroll || inspectorOverscrollY > 1f) innerInspectorBackdrop else backdrop
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .doubleTapToScrollTop(
-                        enabled = showTopBlur,
+                        enabled = canScrollTop,
                         consumeSingleTap = true,
                         onScrollToTop = scrollInspectorToTop,
                     ),
@@ -389,7 +392,10 @@ fun AppInspectorPane(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .cantaVerticalOverscroll(maxPull = 96.dp)
+                                .cantaVerticalOverscroll(
+                                    maxPull = 96.dp,
+                                    onOffsetChanged = { inspectorOverscrollY = it },
+                                )
                                 .verticalScroll(scrollState)
                                 .padding(
                                     start = 14.dp,

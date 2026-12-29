@@ -374,8 +374,11 @@ fun CantaDialog(
                             drawContent()
                         }
                     }
-                    val showTopBlur by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
-                    val showBottomBlur by remember(scrollState) { derivedStateOf { scrollState.canScrollForward } }
+                    var dialogOverscrollY by remember { mutableFloatStateOf(0f) }
+                    val canScrollDialogBack by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
+                    val canScrollDialogForward by remember(scrollState) { derivedStateOf { scrollState.canScrollForward } }
+                    val showTopBlur = canScrollDialogBack || dialogOverscrollY < -1f
+                    val showBottomBlur = canScrollDialogForward || dialogOverscrollY > 1f
                     val topEdgeAlpha by animateFloatAsState(
                         targetValue = if (showTopBlur) 1f else 0f,
                         animationSpec = tween(durationMillis = 180),
@@ -413,7 +416,10 @@ fun CantaDialog(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .cantaVerticalOverscroll(maxPull = 96.dp)
+                                        .cantaVerticalOverscroll(
+                                            maxPull = 96.dp,
+                                            onOffsetChanged = { dialogOverscrollY = it },
+                                        )
                                         .verticalScroll(scrollState)
                                         .padding(
                                             start = innerHPadding,
@@ -476,7 +482,7 @@ fun CantaDialog(
                         }
                         if (buttons != null) {
                             CompositionLocalProvider(
-                                LocalLiquidBackdrop provides if (isExpressive) null else if (canScroll) innerDialogBackdrop else backdrop,
+                                LocalLiquidBackdrop provides if (isExpressive) null else if (canScroll || dialogOverscrollY > 1f) innerDialogBackdrop else backdrop,
                             ) {
                                 Row(
                                     modifier = Modifier

@@ -52,6 +52,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -121,7 +122,9 @@ fun LogsScreen(
     val safeEnd = safeHorizontal.calculateEndPadding(layoutDirection)
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val showTopBlur by remember(listState) { derivedStateOf { listState.canScrollBackward } }
+    var logsOverscrollY by remember { mutableFloatStateOf(0f) }
+    val canScrollTop by remember(listState) { derivedStateOf { listState.canScrollBackward } }
+    val showTopBlur = canScrollTop || logsOverscrollY < -1f
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val pageBg = if (isExpressive) {
@@ -149,7 +152,7 @@ fun LogsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .cantaVerticalOverscroll()
+                            .cantaVerticalOverscroll(onOffsetChanged = { logsOverscrollY = it })
                             .verticalScroll(rememberScrollState())
                             .horizontalSafeDrawingPadding(),
                         contentAlignment = Alignment.Center,
@@ -166,7 +169,7 @@ fun LogsScreen(
                         columns = GridCells.Adaptive(minSize = 340.dp),
                         modifier = Modifier
                             .fillMaxSize()
-                            .cantaVerticalOverscroll(),
+                            .cantaVerticalOverscroll(onOffsetChanged = { logsOverscrollY = it }),
                         contentPadding = PaddingValues(
                             start = 16.dp + safeStart,
                             end = 16.dp + safeEnd,
@@ -197,7 +200,7 @@ fun LogsScreen(
                 backdrop = activeBackdrop,
                 isTop = true,
                 tintColor = pageBg,
-                visible = logs.isNotEmpty() && showTopBlur,
+                visible = showTopBlur,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -207,7 +210,7 @@ fun LogsScreen(
                 onNavigateBack = onNavigateBack,
                 title = { Text(stringResource(Res.string.logs)) },
                 backdrop = activeBackdrop,
-                canScrollToTop = logs.isNotEmpty() && showTopBlur,
+                canScrollToTop = logs.isNotEmpty() && canScrollTop,
                 onScrollToTop = if (logs.isNotEmpty()) {
                     {
                         logsScope.launch {

@@ -222,7 +222,9 @@ fun AboutScreen(
             val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
             if (isTwoColumn) {
                 val scrollState = rememberScrollState()
-                val showTopBlur by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
+                var rightOverscrollY by remember { mutableFloatStateOf(0f) }
+                val canScrollRight by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
+                val showTopBlur = canScrollRight || rightOverscrollY < -1f
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -236,94 +238,92 @@ fun AboutScreen(
                         alpha = { 1f },
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        Box(
+                        Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .cantaVerticalOverscroll()
-                                .verticalScroll(scrollState)
+                                .widthIn(max = 920.dp)
+                                .align(Alignment.Center)
                                 .horizontalSafeDrawingPadding()
-                                .padding(
-                                    top = statusBarTop + 56.dp,
-                                    bottom = navBottom + 24.dp,
-                                ),
-                            contentAlignment = Alignment.Center,
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(24.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .widthIn(max = 920.dp)
-                                    .padding(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                    .weight(0.88f)
+                                    .fillMaxHeight()
+                                    .padding(top = statusBarTop + 56.dp, bottom = navBottom + 24.dp)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = onVersionTap,
+                                    ),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
                             ) {
-                                Column(
+                                val iconShape = RoundedCornerShape(if (isExpressive) 26.dp else 22.dp)
+                                Image(
+                                    painter = painterResource(Res.drawable.app_icon),
+                                    contentDescription = APP_NAME,
+                                    contentScale = ContentScale.Crop,
                                     modifier = Modifier
-                                        .weight(0.88f)
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            onClick = onVersionTap,
+                                        .size(80.dp)
+                                        .clip(iconShape)
+                                        .border(
+                                            width = 1.dp,
+                                            color = Color.White.copy(alpha = if (isDark) 0.20f else 0.65f),
+                                            shape = iconShape,
                                         ),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
+                                )
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Text(
+                                    text = APP_NAME,
+                                    style = TextStyle(
+                                        brush = heroTitleBrush,
+                                        fontSize = 30.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.4).sp,
+                                    ),
+                                    textAlign = TextAlign.Center,
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Surface(
+                                    shape = CAPSULE_SHAPE,
+                                    color = if (isExpressive) {
+                                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
+                                    } else {
+                                        Color(0xFF787880).copy(alpha = if (isDark) 0.26f else 0.14f)
+                                    },
                                 ) {
-                                    val iconShape = RoundedCornerShape(if (isExpressive) 26.dp else 22.dp)
-                                    Image(
-                                        painter = painterResource(Res.drawable.app_icon),
-                                        contentDescription = APP_NAME,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(80.dp)
-                                            .clip(iconShape)
-                                            .border(
-                                                width = 1.dp,
-                                                color = Color.White.copy(alpha = if (isDark) 0.20f else 0.65f),
-                                                shape = iconShape,
-                                            ),
-                                    )
-                                    Spacer(modifier = Modifier.height(14.dp))
                                     Text(
-                                        text = APP_NAME,
-                                        style = TextStyle(
-                                            brush = heroTitleBrush,
-                                            fontSize = 30.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = (-0.4).sp,
+                                        text = stringResource(
+                                            Res.string.about_version_badge,
+                                            BuildInfo.VERSION_NAME,
+                                            BuildInfo.VERSION_CODE,
                                         ),
-                                        textAlign = TextAlign.Center,
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Surface(
-                                        shape = CAPSULE_SHAPE,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = if (isExpressive) {
-                                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
+                                            MaterialTheme.colorScheme.onSecondaryContainer
                                         } else {
-                                            Color(0xFF787880).copy(alpha = if (isDark) 0.26f else 0.14f)
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
                                         },
-                                    ) {
-                                        Text(
-                                            text = stringResource(
-                                                Res.string.about_version_badge,
-                                                BuildInfo.VERSION_NAME,
-                                                BuildInfo.VERSION_CODE,
-                                            ),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (isExpressive) {
-                                                MaterialTheme.colorScheme.onSecondaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
-                                            },
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                                        )
-                                    }
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                    )
                                 }
-                                Box(
-                                    modifier = Modifier.weight(1.12f),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    menuGroup(0.dp)
-                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1.12f)
+                                    .fillMaxHeight()
+                                    .cantaVerticalOverscroll(
+                                        onOffsetChanged = { rightOverscrollY = it },
+                                    )
+                                    .verticalScroll(scrollState)
+                                    .padding(top = statusBarTop + 56.dp, bottom = navBottom + 24.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                menuGroup(0.dp)
                             }
                         }
                     }
@@ -350,7 +350,7 @@ fun AboutScreen(
                     },
                     backdrop = activeBackdrop,
                     maxContentWidth = 920.dp,
-                    canScrollToTop = showTopBlur,
+                    canScrollToTop = canScrollRight,
                     onScrollToTop = { aboutScope.launch { scrollState.animateScrollTo(0) } },
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
@@ -372,7 +372,8 @@ fun AboutScreen(
                         }
                     }
                 }
-                val showTopBlur by remember(lazyListState) { derivedStateOf { lazyListState.canScrollBackward } }
+                val canScrollPortraitTop by remember(lazyListState) { derivedStateOf { lazyListState.canScrollBackward } }
+                val showTopBlur = canScrollPortraitTop || heroOverscrollY < -1f
                 val heroContentHeightDp = if (heroContentHeightPx > 0) {
                     with(density) { heroContentHeightPx.toDp() }
                 } else {
@@ -532,7 +533,7 @@ fun AboutScreen(
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
                         .doubleTapToScrollTop(
-                            enabled = showTopBlur,
+                            enabled = canScrollPortraitTop,
                             consumeSingleTap = true,
                             onScrollToTop = {
                                 aboutScope.launch { lazyListState.animateScrollToItem(0) }
