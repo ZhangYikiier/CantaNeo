@@ -184,8 +184,8 @@ internal class CouiPopupTransitionState(
     val pathProgress = Animatable(0f)
     val scaleProgress = Animatable(0f)
     val alphaProgress = Animatable(0f)
-    val backProgress = remember { Animatable(0f) }
-    val backOffsetY = remember { Animatable(0f) }
+    val backProgress = Animatable(0f)
+    val backOffsetY = Animatable(0f)
     private var backStartTouchY = Float.NaN
     private var backJob: Job? = null
     var mounted by mutableStateOf(false)
