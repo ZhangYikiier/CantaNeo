@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -195,6 +196,35 @@ fun AboutScreen(
         }
     }
 
+    val heroContent: @Composable (Boolean, @Composable BoxScope.() -> Unit) -> Unit = { isWide, inner ->
+        if (isExpressive) {
+            val washColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.28f else 0.40f)
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(if (isWide) 320.dp else 400.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(washColor, Color.Transparent),
+                            ),
+                        ),
+                )
+                inner()
+            }
+        } else {
+            AboutAuroraBackground(
+                isDarkTheme = isDark,
+                isWideLayout = isWide,
+                reducedMotion = isReducedBlur,
+                surfaceColor = pageBg,
+                alpha = { 1f },
+                modifier = Modifier.fillMaxSize(),
+                content = inner,
+            )
+        }
+    }
+
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageBg)) {
             val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
@@ -209,14 +239,7 @@ fun AboutScreen(
                         .fillMaxSize()
                         .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
                 ) {
-                    AboutAuroraBackground(
-                        isDarkTheme = isDark,
-                        isWideLayout = true,
-                        reducedMotion = isReducedBlur,
-                        surfaceColor = pageBg,
-                        alpha = { 1f },
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
+                    heroContent(true) {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -258,19 +281,28 @@ fun AboutScreen(
                                 Spacer(modifier = Modifier.height(14.dp))
                                 Text(
                                     text = APP_NAME,
-                                    style = TextStyle(
-                                        brush = heroTitleBrush,
-                                        fontSize = 30.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = (-0.4).sp,
-                                    ),
+                                    style = if (isExpressive) {
+                                        TextStyle(
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontSize = 30.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = (-0.4).sp,
+                                        )
+                                    } else {
+                                        TextStyle(
+                                            brush = heroTitleBrush,
+                                            fontSize = 30.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = (-0.4).sp,
+                                        )
+                                    },
                                     textAlign = TextAlign.Center,
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Surface(
                                     shape = CAPSULE_SHAPE,
                                     color = if (isExpressive) {
-                                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
+                                        MaterialTheme.colorScheme.secondaryContainer
                                     } else {
                                         Color(0xFF787880).copy(alpha = if (isDark) 0.26f else 0.14f)
                                     },
@@ -376,14 +408,7 @@ fun AboutScreen(
                         .fillMaxSize()
                         .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
                 ) {
-                    AboutAuroraBackground(
-                        isDarkTheme = isDark,
-                        isWideLayout = false,
-                        reducedMotion = isReducedBlur,
-                        surfaceColor = pageBg,
-                        alpha = { (1f - scrollProgress).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
+                    val portraitHeroContent: @Composable BoxScope.() -> Unit = {
                         // Sticky collapsing hero pinned behind the scrolling card group (matches Video 2).
                         Column(
                             modifier = Modifier
@@ -433,12 +458,21 @@ fun AboutScreen(
                             Spacer(modifier = Modifier.height(14.dp))
                             Text(
                                 text = APP_NAME,
-                                style = TextStyle(
-                                    brush = heroTitleBrush,
-                                    fontSize = 34.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.5).sp,
-                                ),
+                                style = if (isExpressive) {
+                                    TextStyle(
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontSize = 34.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.5).sp,
+                                    )
+                                } else {
+                                    TextStyle(
+                                        brush = heroTitleBrush,
+                                        fontSize = 34.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.5).sp,
+                                    )
+                                },
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.graphicsLayer {
                                     val p = ((scrollProgress - 0.20f) / 0.15f).coerceIn(0f, 1f)
@@ -448,25 +482,51 @@ fun AboutScreen(
                                     scaleY = s
                                 },
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = stringResource(
-                                    Res.string.about_version_badge,
-                                    BuildInfo.VERSION_NAME,
-                                    BuildInfo.VERSION_CODE,
-                                ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.graphicsLayer {
-                                    val p = ((scrollProgress - 0.05f) / 0.15f).coerceIn(0f, 1f)
-                                    alpha = 1f - p
-                                    val s = 1f - 0.05f * p
-                                    scaleX = s
-                                    scaleY = s
-                                },
-                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            if (isExpressive) {
+                                Surface(
+                                    shape = CAPSULE_SHAPE,
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    modifier = Modifier.graphicsLayer {
+                                        val p = ((scrollProgress - 0.05f) / 0.15f).coerceIn(0f, 1f)
+                                        alpha = 1f - p
+                                        val s = 1f - 0.05f * p
+                                        scaleX = s
+                                        scaleY = s
+                                    },
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            Res.string.about_version_badge,
+                                            BuildInfo.VERSION_NAME,
+                                            BuildInfo.VERSION_CODE,
+                                        ),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = stringResource(
+                                        Res.string.about_version_badge,
+                                        BuildInfo.VERSION_NAME,
+                                        BuildInfo.VERSION_CODE,
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.graphicsLayer {
+                                        val p = ((scrollProgress - 0.05f) / 0.15f).coerceIn(0f, 1f)
+                                        alpha = 1f - p
+                                        val s = 1f - 0.05f * p
+                                        scaleX = s
+                                        scaleY = s
+                                    },
+                                )
+                            }
                         }
 
                         LazyColumn(
@@ -506,6 +566,33 @@ fun AboutScreen(
                                 }
                             }
                         }
+                    }
+                    if (isExpressive) {
+                        val washColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.28f else 0.40f)
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(400.dp)
+                                    .graphicsLayer { alpha = (1f - scrollProgress).coerceIn(0f, 1f) }
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(washColor, Color.Transparent),
+                                        ),
+                                    ),
+                            )
+                            portraitHeroContent()
+                        }
+                    } else {
+                        AboutAuroraBackground(
+                            isDarkTheme = isDark,
+                            isWideLayout = false,
+                            reducedMotion = isReducedBlur,
+                            surfaceColor = pageBg,
+                            alpha = { (1f - scrollProgress).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxSize(),
+                            content = portraitHeroContent,
+                        )
                     }
                 }
 

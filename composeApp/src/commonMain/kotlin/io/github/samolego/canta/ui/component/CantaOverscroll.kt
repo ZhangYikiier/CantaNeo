@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
+import io.github.samolego.canta.data.AppUiStyle
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
@@ -255,6 +257,9 @@ private class CantaOverscrollNode(
     private val pullToRefreshState: CantaPullToRefreshState?
         get() = currentValueOf(LocalCantaPullToRefreshState)
 
+    private val isExpressive: Boolean
+        get() = isAttached && currentValueOf(LocalAppUiStyle) == AppUiStyle.MATERIAL_EXPRESSIVE
+
     private val springEngine = CantaSpringEngine()
     private var animationJob: Job? = null
     private val offsetThreshold = 1f
@@ -304,7 +309,10 @@ private class CantaOverscrollNode(
                             else -> event.changes.fastAny { it.pressed }
                         }
                         if (gestureActive && !active && animationJob?.isActive != true) {
-                            if (abs(offset) > offsetThreshold) {
+                            if (isExpressive) {
+                                rawTouchAccumulation = 0f
+                                boundaryHapticDirection = 0
+                            } else if (abs(offset) > offsetThreshold) {
                                 startSpringAnimation()
                             } else {
                                 boundaryHapticDirection = 0
@@ -445,6 +453,10 @@ private class CantaOverscrollNode(
 
     override fun ContentDrawScope.draw() {
         drawHeightPx = size.height
+        if (isExpressive) {
+            drawContent()
+            return
+        }
         val dy = round(offset)
         if (dy == 0f) {
             drawContent()
@@ -457,6 +469,10 @@ private class CantaOverscrollNode(
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
         if (!isAttached || !enabled) return Offset.Zero
+        if (isExpressive) {
+            if (offset != 0f) resetState()
+            return Offset.Zero
+        }
         val active = abs(offset) > offsetThreshold
         if (overScrollState.isOverScrollActive != active) {
             overScrollState.isOverScrollActive = active
@@ -485,6 +501,36 @@ private class CantaOverscrollNode(
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
         if (!isAttached || !enabled) return Offset.Zero
+        if (isExpressive) {
+            val delta = available.y
+            val consumedDelta = consumed.y
+            if (consumedDelta != 0f && delta == 0f) {
+                rawTouchAccumulation = 0f
+                val consumedDir = sign(consumedDelta).toInt()
+                if (consumedDir != boundaryHapticDirection) {
+                    boundaryHapticDirection = 0
+                }
+            }
+            if (source == NestedScrollSource.UserInput && gestureActive && delta != 0f && isDirectionAllowed(delta)) {
+                val handOff = pullToRefreshState?.canPullDown(delta, source) == true
+                if (handOff) {
+                    if (consumedDelta != 0f && delta > 0f) {
+                        triggerBoundaryHaptic(1)
+                    }
+                } else if (!shouldBypassForPullToRefresh()) {
+                    val dir = sign(delta).toInt()
+                    if (rawTouchAccumulation != 0f && sign(rawTouchAccumulation) != sign(delta)) {
+                        rawTouchAccumulation = 0f
+                    }
+                    rawTouchAccumulation += delta
+                    val hapticThresholdPx = with(currentValueOf(LocalDensity)) { 6.dp.toPx() }
+                    if (dir != 0 && ((consumedDelta != 0f && sign(consumedDelta) == sign(delta)) || abs(rawTouchAccumulation) >= hapticThresholdPx)) {
+                        triggerBoundaryHaptic(dir)
+                    }
+                }
+            }
+            return Offset.Zero
+        }
         val active = abs(offset) > offsetThreshold
         if (overScrollState.isOverScrollActive != active) {
             overScrollState.isOverScrollActive = active
@@ -544,6 +590,7 @@ private class CantaOverscrollNode(
 
     override suspend fun onPreFling(available: Velocity): Velocity {
         if (!isAttached || !enabled) return Velocity.Zero
+        if (isExpressive) return Velocity.Zero
         val active = abs(offset) > offsetThreshold
         if (overScrollState.isOverScrollActive != active) {
             overScrollState.isOverScrollActive = active
@@ -567,6 +614,12 @@ private class CantaOverscrollNode(
 
     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
         if (!isAttached || !enabled) return Velocity.Zero
+        if (isExpressive) {
+            if (!shouldBypassForPullToRefresh() && abs(available.y) > 180f && isDirectionAllowed(available.y)) {
+                triggerBoundaryHaptic(sign(available.y).toInt())
+            }
+            return Velocity.Zero
+        }
         val active = abs(offset) > offsetThreshold
         if (overScrollState.isOverScrollActive != active) {
             overScrollState.isOverScrollActive = active

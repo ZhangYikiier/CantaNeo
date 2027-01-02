@@ -463,7 +463,7 @@ private fun ExpressiveTopBarContent(
 
     val barRestBg = cantaPageBackgroundColor()
     val barBg by animateColorAsState(
-        targetValue = if (canScrollToTop) MaterialTheme.colorScheme.surfaceContainerHigh else barRestBg,
+        targetValue = if (canScrollToTop) MaterialTheme.colorScheme.surfaceContainer else barRestBg,
         animationSpec = tween(durationMillis = 180),
         label = "expressiveMainTopBarBg",
     )
@@ -579,7 +579,7 @@ private fun ExpressiveTopBarContent(
             val actionsAlpha = (1f - clampedHide).fastCoerceIn(0f, 1f)
             if (actionsAlpha > 0.01f) {
                 ExpressiveConnectedButtonGroup(
-                    height = 52.dp,
+                    height = 56.dp,
                     itemWidth = 44.dp,
                     shadowAlpha = actionsAlpha,
                     modifier = Modifier
@@ -614,7 +614,7 @@ private fun ExpressiveTopBarContent(
                 onFocusedChange = onInlineSearchFocusedChange,
                 onCancel = onExitSearch,
                 backdrop = null,
-                height = 52.dp,
+                height = 56.dp,
                 gap = 10.dp,
                 showCancel = showInlineCancel,
                 predictiveBackProgress = searchBackProgress.value,

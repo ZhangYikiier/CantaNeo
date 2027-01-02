@@ -20,8 +20,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -47,9 +51,11 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -379,6 +385,7 @@ fun CantaPullToRefresh(
 ) {
     val scope = rememberCoroutineScope()
     val overScrollState = remember { CantaOverScrollState() }
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val density = LocalDensity.current
     val headerBaseHeightPx = with(density) { HEADER_BASE_HEIGHT.toPx() }
     val currentOnRefresh by rememberUpdatedState(onRefresh)
@@ -386,9 +393,13 @@ fun CantaPullToRefresh(
     val currentOnDragOffsetChanged by rememberUpdatedState(onDragOffsetChanged)
     val isRefreshingNow: () -> Boolean = remember { { currentIsRefreshing } }
 
-    LaunchedEffect(state, headerBaseHeightPx) {
-        snapshotFlow { computeHeaderHeightPx(state, headerBaseHeightPx) }.collect { heightPx ->
-            currentOnDragOffsetChanged?.invoke(heightPx)
+    LaunchedEffect(state, headerBaseHeightPx, isExpressive) {
+        if (isExpressive) {
+            currentOnDragOffsetChanged?.invoke(0f)
+        } else {
+            snapshotFlow { computeHeaderHeightPx(state, headerBaseHeightPx) }.collect { heightPx ->
+                currentOnDragOffsetChanged?.invoke(heightPx)
+            }
         }
     }
 
@@ -520,32 +531,167 @@ fun CantaPullToRefresh(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .drawWithContent {
-                        val dy = round(computeHeaderHeightPx(state, headerBaseHeightPx))
-                        if (dy > 0.5f) {
-                            translate(top = dy) {
-                                this@drawWithContent.drawContent()
-                            }
+                    .then(
+                        if (isExpressive) {
+                            Modifier
                         } else {
-                            drawContent()
-                        }
-                    },
+                            Modifier.drawWithContent {
+                                val dy = round(computeHeaderHeightPx(state, headerBaseHeightPx))
+                                if (dy > 0.5f) {
+                                    translate(top = dy) {
+                                        this@drawWithContent.drawContent()
+                                    }
+                                } else {
+                                    drawContent()
+                                }
+                            }
+                        },
+                    ),
             ) {
                 content()
             }
 
             if (state.refreshState != CantaRefreshState.Idle) {
-                CantaRefreshHeader(
-                    state = state,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .padding(
-                            top = indicatorTopPadding,
-                            start = indicatorStartPadding,
-                            end = indicatorEndPadding,
-                        ),
+                if (isExpressive) {
+                    ExpressivePullToRefreshIndicator(
+                        state = state,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(
+                                top = indicatorTopPadding,
+                                start = indicatorStartPadding,
+                                end = indicatorEndPadding,
+                            ),
+                    )
+                } else {
+                    CantaRefreshHeader(
+                        state = state,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .padding(
+                                top = indicatorTopPadding,
+                                start = indicatorStartPadding,
+                                end = indicatorEndPadding,
+                            ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Native Material 3 floating circular pull-to-refresh indicator used exclusively
+ * in Material 3 Expressive mode (no MiuiX capsule, no text labels, zero content shift).
+ */
+@Composable
+private fun ExpressivePullToRefreshIndicator(
+    state: CantaPullToRefreshState,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val density = LocalDensity.current
+    val maxDropPx = with(density) { 64.dp.toPx() }
+    val restDropPx = with(density) { 12.dp.toPx() }
+
+    LaunchedEffect(state.refreshState) {
+        if (state.refreshState == CantaRefreshState.ThresholdReached) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+
+    val pullFraction = if (state.triggerProgressOffset > 0f) {
+        (state.dragOffset / state.triggerProgressOffset).coerceIn(0f, 1.35f)
+    } else {
+        0f
+    }
+    val indicatorScale = when (state.refreshState) {
+        CantaRefreshState.Idle -> 0f
+        CantaRefreshState.Pulling -> state.visualProgress.coerceIn(0.35f, 1f)
+        CantaRefreshState.ThresholdReached, CantaRefreshState.Refreshing -> 1f
+        CantaRefreshState.RefreshComplete -> (1f - state.refreshCompleteAnimProgress).coerceIn(0f, 1f)
+    }
+    val indicatorAlpha = when (state.refreshState) {
+        CantaRefreshState.Idle -> 0f
+        CantaRefreshState.Pulling -> ((state.visualProgress - 0.12f) / 0.88f).coerceIn(0f, 1f)
+        CantaRefreshState.ThresholdReached, CantaRefreshState.Refreshing -> 1f
+        CantaRefreshState.RefreshComplete -> (1f - state.refreshCompleteAnimProgress).coerceIn(0f, 1f)
+    }
+    val dropY = when (state.refreshState) {
+        CantaRefreshState.Idle -> 0f
+        CantaRefreshState.Refreshing -> (state.dragOffset * 0.45f).coerceIn(restDropPx, maxDropPx)
+        CantaRefreshState.RefreshComplete -> restDropPx * (1f - state.refreshCompleteAnimProgress)
+        else -> (state.dragOffset * 0.65f).coerceIn(0f, maxDropPx)
+    }
+
+    val arrowPath = remember { Path() }
+    Surface(
+        modifier = modifier
+            .size(40.dp)
+            .graphicsLayer {
+                translationY = dropY
+                scaleX = indicatorScale
+                scaleY = indicatorScale
+                alpha = indicatorAlpha
+            },
+        shape = CircleShape,
+        color = containerColor,
+        shadowElevation = rememberUnclippedShadowElevation(3.dp, indicatorAlpha),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (state.refreshState == CantaRefreshState.Refreshing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.5.dp,
+                    color = primaryColor,
                 )
+            } else {
+                Canvas(modifier = Modifier.size(22.dp)) {
+                    val strokePx = 2.5.dp.toPx()
+                    val clamped = pullFraction.coerceIn(0f, 1f)
+                    val sweep = (clamped * 280f).coerceIn(20f, 280f)
+                    val rotation = -90f + pullFraction * 180f
+                    val arcAlpha = clamped.coerceIn(0.35f, 1f)
+                    val radius = (size.minDimension - strokePx) / 2f
+                    val topLeft = Offset((size.width - radius * 2f) / 2f, (size.height - radius * 2f) / 2f)
+                    val arcSize = Size(radius * 2f, radius * 2f)
+                    val color = primaryColor.copy(alpha = arcAlpha)
+
+                    rotate(degrees = rotation) {
+                        drawArc(
+                            color = color,
+                            startAngle = 0f,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                        )
+                        val tipRad = sweep * PI / 180.0
+                        val cx = size.width / 2f + (radius * cos(tipRad)).toFloat()
+                        val cy = size.height / 2f + (radius * sin(tipRad)).toFloat()
+                        val headLen = 5.dp.toPx() * (0.5f + 0.5f * clamped)
+                        val tx = (-sin(tipRad)).toFloat()
+                        val ty = cos(tipRad).toFloat()
+                        val nx = cos(tipRad).toFloat()
+                        val ny = sin(tipRad).toFloat()
+                        arrowPath.reset()
+                        arrowPath.moveTo(cx + tx * headLen * 0.55f, cy + ty * headLen * 0.55f)
+                        arrowPath.lineTo(
+                            cx - tx * headLen * 0.45f + nx * headLen * 0.65f,
+                            cy - ty * headLen * 0.45f + ny * headLen * 0.65f,
+                        )
+                        arrowPath.lineTo(
+                            cx - tx * headLen * 0.45f - nx * headLen * 0.65f,
+                            cy - ty * headLen * 0.45f - ny * headLen * 0.65f,
+                        )
+                        arrowPath.close()
+                        drawPath(arrowPath, color = color)
+                    }
+                }
             }
         }
     }

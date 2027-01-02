@@ -40,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -1314,6 +1315,9 @@ fun LiquidActionPill(
     }
 }
 
+/** True when rendered inside a [CantaDialog] action bar so M3E neutral buttons follow MD3 TextButton. */
+internal val LocalIsDialogActionBar = compositionLocalOf { false }
+
 /** Semantic emphasis tone for unified pill/dialog buttons across Canta. */
 enum class LiquidButtonTone {
     Neutral,
@@ -1340,28 +1344,33 @@ fun LiquidDialogButton(
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isDialogActionBar = LocalIsDialogActionBar.current
     val effectiveAlpha = if (enabled) 1f else 0.42f
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
 
     if (isExpressive) {
-        val bgColor = when (tone) {
-            LiquidButtonTone.Neutral -> MaterialTheme.colorScheme.surfaceContainerHighest
-            LiquidButtonTone.Primary -> MaterialTheme.colorScheme.primary
-            LiquidButtonTone.Destructive -> MaterialTheme.colorScheme.error
+        val isDialogTextButton = isDialogActionBar && tone == LiquidButtonTone.Neutral
+        val bgColor = when {
+            isDialogTextButton -> Color.Transparent
+            tone == LiquidButtonTone.Neutral -> MaterialTheme.colorScheme.secondaryContainer
+            tone == LiquidButtonTone.Primary -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.error
         }
-        val fgColor = when (tone) {
-            LiquidButtonTone.Neutral -> MaterialTheme.colorScheme.onSurface
-            LiquidButtonTone.Primary -> MaterialTheme.colorScheme.onPrimary
-            LiquidButtonTone.Destructive -> MaterialTheme.colorScheme.onError
+        val fgColor = when {
+            isDialogTextButton -> MaterialTheme.colorScheme.primary
+            tone == LiquidButtonTone.Neutral -> MaterialTheme.colorScheme.onSecondaryContainer
+            tone == LiquidButtonTone.Primary -> MaterialTheme.colorScheme.onPrimary
+            else -> MaterialTheme.colorScheme.onError
         }
+        val resolvedHorizontalPadding = if (isDialogTextButton) 14.dp else horizontalPadding
         val corner by animateDpAsState(
-            targetValue = if (pressed && enabled) 12.dp else 24.dp,
+            targetValue = if (pressed && enabled && !isDialogTextButton) 12.dp else 24.dp,
             animationSpec = ExpressiveMotion.SpatialDpSpring,
             label = "expressiveBtnCorner",
         )
         val scale by animateFloatAsState(
-            targetValue = if (pressed && enabled) 0.95f else 1f,
+            targetValue = if (pressed && enabled && !isDialogTextButton) 0.95f else 1f,
             animationSpec = ExpressiveMotion.SpatialSpring,
             label = "expressiveBtnScale",
         )
@@ -1387,7 +1396,7 @@ fun LiquidDialogButton(
             contentColor = fgColor,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = horizontalPadding),
+                modifier = Modifier.padding(horizontal = resolvedHorizontalPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             ) {
@@ -1402,7 +1411,7 @@ fun LiquidDialogButton(
                 Text(
                     text = text,
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = if (isDialogTextButton) FontWeight.SemiBold else FontWeight.Bold,
                     color = fgColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -1,5 +1,6 @@
 package io.github.samolego.canta.ui
 
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -146,8 +147,9 @@ fun CantaApp(
             modifier = Modifier.fillMaxSize(),
             color = io.github.samolego.canta.ui.component.cantaPageBackgroundColor(),
         ) {
+            val defaultOverscroll = LocalOverscrollFactory.current
             CompositionLocalProvider(
-                LocalOverscrollFactory provides null,
+                LocalOverscrollFactory provides if (uiStyle == AppUiStyle.MATERIAL_EXPRESSIVE) defaultOverscroll else null,
                 LocalHapticFeedback provides gatedHaptic,
             ) {
                 CantaNavigation(deps, closeApp, onRootBack, uiStyle, appViewModelStoreOwner)
@@ -613,7 +615,7 @@ private fun CantaNavigation(
         ) { data ->
             val isExpressive = uiStyle == AppUiStyle.MATERIAL_EXPRESSIVE
             Surface(
-                shape = if (isExpressive) RoundedCornerShape(18.dp) else CAPSULE_SHAPE,
+                shape = if (isExpressive) RoundedCornerShape(12.dp) else CAPSULE_SHAPE,
                 color = if (isExpressive) {
                     MaterialTheme.colorScheme.inverseSurface
                 } else {

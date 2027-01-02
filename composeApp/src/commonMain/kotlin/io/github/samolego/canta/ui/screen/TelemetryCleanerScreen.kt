@@ -7,7 +7,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -16,10 +15,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,6 +42,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
@@ -128,7 +128,6 @@ import io.github.samolego.canta.generated.resources.telemetry_summary_counts
 import io.github.samolego.canta.ui.AppAction
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
-import io.github.samolego.canta.ui.component.ExpressiveMotion
 import io.github.samolego.canta.ui.component.CantaPullToRefresh
 import io.github.samolego.canta.ui.component.LiquidActionPill
 import io.github.samolego.canta.ui.component.LiquidButtonTone
@@ -507,7 +506,7 @@ fun TelemetryCleanerScreen(
         }
     }
     PlatformPredictiveBackHandler(
-        enabled = selectedPackages.isNotEmpty() && !appListViewModel.isOperating && inspectedApp == null && activeDialog == null,
+        enabled = selectedPackages.isNotEmpty() && !appListViewModel.isOperating && inspectedApp == null && activeDialog == null && !searchActive,
         onProgress = { progress, edge ->
             selectionBackProgress = progress
             selectionBackEdge = edge
@@ -564,13 +563,23 @@ fun TelemetryCleanerScreen(
                                     modifier = Modifier
                                         .size(38.dp)
                                         .clip(RoundedCornerShape(if (isExpressive) 14.dp else 11.dp))
-                                        .background(Color(0xFF0EA5E9).copy(alpha = if (isDark) 0.22f else 0.14f)),
+                                        .background(
+                                            if (isExpressive) {
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            } else {
+                                                Color(0xFF0EA5E9).copy(alpha = if (isDark) 0.22f else 0.14f)
+                                            },
+                                        ),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
                                         imageVector = CantaIcons.CleaningServices,
                                         contentDescription = null,
-                                        tint = Color(0xFF0EA5E9),
+                                        tint = if (isExpressive) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            Color(0xFF0EA5E9)
+                                        },
                                         modifier = Modifier.size(21.dp),
                                     )
                                 }
@@ -1432,49 +1441,26 @@ private fun TelemetryLandscapeRefreshButton(
     }
     val contentDesc = stringResource(Res.string.telemetry_rescan)
     if (isExpressive) {
-        val interactionSource = remember { MutableInteractionSource() }
-        val pressed by interactionSource.collectIsPressedAsState()
-        val corner by animateDpAsState(
-            targetValue = if (pressed) 14.dp else 22.dp,
-            animationSpec = ExpressiveMotion.SpatialDpSpring,
-            label = "telemetryRefreshCorner",
-        )
-        val scale by animateFloatAsState(
-            targetValue = if (pressed) 0.92f else 1f,
-            animationSpec = ExpressiveMotion.SpatialSpring,
-            label = "telemetryRefreshScale",
-        )
-        Surface(
+        Box(
             modifier = Modifier
-                .size(44.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                },
-            shape = RoundedCornerShape(corner),
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            shadowElevation = 0.dp,
+                .size(48.dp)
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = LocalIndication.current,
+                    role = Role.Button,
+                    onClick = handleClick,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
+            Icon(
+                imageVector = CantaIcons.Refresh,
+                contentDescription = contentDesc,
+                tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = handleClick,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = CantaIcons.Refresh,
-                    contentDescription = contentDesc,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .size(22.dp)
-                        .graphicsLayer { rotationZ = rotation.value },
-                )
-            }
+                    .size(24.dp)
+                    .graphicsLayer { rotationZ = rotation.value },
+            )
         }
     } else {
         LiquidGlassFab(

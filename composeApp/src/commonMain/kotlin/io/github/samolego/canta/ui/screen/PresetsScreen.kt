@@ -8,8 +8,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,6 +43,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
@@ -80,6 +83,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -156,6 +160,7 @@ import io.github.samolego.canta.ui.component.LiquidActionPill
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.LiquidGlassFab
+import io.github.samolego.canta.ui.component.LocalIsDialogActionBar
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
@@ -451,7 +456,7 @@ fun PresetsScreen(
                     entries = listOf(
                         GlassSlidingMenuEntry(
                             key = "overview",
-                            showDividerBelow = true,
+                            showDividerBelow = !isExpressive,
                             onActivate = {
                                 activeMenuPreset = null
                                 overviewPresetUuid = menuTarget.uuid
@@ -465,7 +470,7 @@ fun PresetsScreen(
                         },
                         GlassSlidingMenuEntry(
                             key = "edit",
-                            showDividerBelow = true,
+                            showDividerBelow = !isExpressive,
                             onActivate = {
                                 activeMenuPreset = null
                                 dialogKey = "edit:${menuTarget.uuid}"
@@ -479,7 +484,7 @@ fun PresetsScreen(
                         },
                         GlassSlidingMenuEntry(
                             key = "add_apps",
-                            showDividerBelow = true,
+                            showDividerBelow = !isExpressive,
                             onActivate = {
                                 activeMenuPreset = null
                                 presetViewModel.editingPreset = menuTarget
@@ -1362,9 +1367,10 @@ private fun PresetOverviewDialog(
                             val isSelected = pkg in selectedForRemoval
                             val targetAction = preset.actionFor(pkg)
                             val modeStyle = targetAction.modeStyle(isDark)
+                            val rowShape = RoundedCornerShape(if (isExpressive) 20.dp else 16.dp)
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(if (isExpressive) 20.dp else 16.dp),
+                                shape = rowShape,
                                 color = when {
                                     isSelected && isExpressive -> MaterialTheme.colorScheme.errorContainer.copy(alpha = if (isDark) 0.55f else 0.72f)
                                     isSelected -> MaterialTheme.colorScheme.error.copy(alpha = if (isDark) 0.22f else 0.10f)
@@ -1384,7 +1390,11 @@ private fun PresetOverviewDialog(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
+                                        .clip(rowShape)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = if (isExpressive) LocalIndication.current else null,
+                                        ) {
                                             if (info != null) {
                                                 focusManager.clearFocus()
                                                 keyboardController?.hide()
@@ -1612,45 +1622,84 @@ private fun PresetOverviewDialog(
                     ) {
                         if (deleteProgress > 0.005f) {
                             val displayCount = if (selectedForRemoval.isNotEmpty()) selectedForRemoval.size else lastRemoveCount
+                            if (isExpressive) {
+                                val backDir = if (removalBackEdge == 0) 1f else -1f
+                                LiquidDialogButton(
+                                    text = stringResource(Res.string.preset_remove_count, displayCount),
+                                    icon = CantaIcons.RemoveCircle,
+                                    tone = LiquidButtonTone.Destructive,
+                                    height = 42.dp,
+                                    horizontalPadding = 16.dp,
+                                    backdrop = null,
+                                    onClick = { if (bottomActionsVisible) showRemoveConfirm = true },
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .graphicsLayer {
+                                            val s = lerp(0.86f, 1f, deleteProgress) * (1f - 0.10f * removalBackProgress)
+                                            scaleX = s
+                                            scaleY = s
+                                            alpha = (deleteProgress * bottomBarAlpha * (1f - 0.45f * removalBackProgress)).coerceIn(0f, 1f)
+                                            translationX = backDir * 12.dp.toPx() * removalBackProgress
+                                            translationY = 12.dp.toPx() * (1f - deleteProgress)
+                                        },
+                                )
+                            } else {
+                                LiquidActionPill(
+                                    label = stringResource(Res.string.preset_remove_count, displayCount),
+                                    icon = CantaIcons.RemoveCircle,
+                                    isOperating = false,
+                                    tint = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                    backdrop = overviewOverlayBackdrop,
+                                    predictiveBackProgress = removalBackProgress,
+                                    swipeEdge = removalBackEdge,
+                                    surfaceAlpha = deleteProgress * bottomBarAlpha,
+                                    height = 44.dp,
+                                    horizontalPadding = 16.dp,
+                                    maxDragOffset = 10.dp,
+                                    onClick = { if (bottomActionsVisible) showRemoveConfirm = true },
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .graphicsLayer {
+                                            val s = lerp(0.86f, 1f, deleteProgress)
+                                            scaleX = s
+                                            scaleY = s
+                                            translationY = 12.dp.toPx() * (1f - deleteProgress)
+                                        },
+                                )
+                            }
+                        }
+
+                        if (isExpressive) {
+                            CompositionLocalProvider(LocalIsDialogActionBar provides true) {
+                                LiquidDialogButton(
+                                    text = stringResource(Res.string.close),
+                                    icon = CantaIcons.Close,
+                                    tone = LiquidButtonTone.Neutral,
+                                    height = 42.dp,
+                                    backdrop = null,
+                                    onClick = { if (bottomActionsVisible) onDismiss() },
+                                    modifier = Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .graphicsLayer { alpha = bottomBarAlpha },
+                                )
+                            }
+                        } else {
                             LiquidActionPill(
-                                label = stringResource(Res.string.preset_remove_count, displayCount),
-                                icon = CantaIcons.RemoveCircle,
+                                label = stringResource(Res.string.close),
+                                icon = CantaIcons.Close,
                                 isOperating = false,
-                                tint = MaterialTheme.colorScheme.errorContainer,
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                tint = if (isDark) Color(0xFF2C2C2E) else Color(0xFFFFFFFF),
+                                contentColor = MaterialTheme.colorScheme.onSurface,
                                 backdrop = overviewOverlayBackdrop,
-                                predictiveBackProgress = removalBackProgress,
-                                swipeEdge = removalBackEdge,
-                                surfaceAlpha = deleteProgress * bottomBarAlpha,
+                                surfaceAlpha = bottomBarAlpha,
                                 height = 44.dp,
                                 horizontalPadding = 16.dp,
                                 maxDragOffset = 10.dp,
-                                onClick = { if (bottomActionsVisible) showRemoveConfirm = true },
-                                modifier = Modifier
-                                    .align(Alignment.CenterStart)
-                                    .graphicsLayer {
-                                        val s = lerp(0.86f, 1f, deleteProgress)
-                                        scaleX = s
-                                        scaleY = s
-                                        translationY = 12.dp.toPx() * (1f - deleteProgress)
-                                    },
+                                onClick = { if (bottomActionsVisible) onDismiss() },
+                                modifier = Modifier.align(Alignment.CenterEnd),
                             )
                         }
-
-                        LiquidActionPill(
-                            label = stringResource(Res.string.close),
-                            icon = CantaIcons.Close,
-                            isOperating = false,
-                            tint = if (isDark) Color(0xFF2C2C2E) else Color(0xFFFFFFFF),
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            backdrop = overviewOverlayBackdrop,
-                            surfaceAlpha = bottomBarAlpha,
-                            height = 44.dp,
-                            horizontalPadding = 16.dp,
-                            maxDragOffset = 10.dp,
-                            onClick = { if (bottomActionsVisible) onDismiss() },
-                            modifier = Modifier.align(Alignment.CenterEnd),
-                        )
                     }
                 }
             }
@@ -1980,20 +2029,46 @@ private fun PresetCard(
                     }
                 }
 
-                LiquidGlassFab(
-                    icon = CantaIcons.MoreVert,
-                    contentDescription = stringResource(Res.string.more_options),
-                    backdrop = null,
-                    size = 40.dp,
-                    iconSize = 20.dp,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxDragOffset = 8.dp,
-                    onClick = { onMenuClick(menuAnchor) },
-                    modifier = Modifier.onGloballyPositioned { coords ->
-                        val pos = coords.positionInRoot()
-                        menuAnchor = Offset(pos.x + coords.size.width, pos.y + coords.size.height)
-                    },
-                )
+                if (isExpressive) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .onGloballyPositioned { coords ->
+                                val pos = coords.positionInRoot()
+                                menuAnchor = Offset(pos.x + coords.size.width, pos.y + coords.size.height)
+                            }
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = LocalIndication.current,
+                                role = Role.Button,
+                                onClick = { onMenuClick(menuAnchor) },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = CantaIcons.MoreVert,
+                            contentDescription = stringResource(Res.string.more_options),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                } else {
+                    LiquidGlassFab(
+                        icon = CantaIcons.MoreVert,
+                        contentDescription = stringResource(Res.string.more_options),
+                        backdrop = null,
+                        size = 40.dp,
+                        iconSize = 20.dp,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxDragOffset = 8.dp,
+                        onClick = { onMenuClick(menuAnchor) },
+                        modifier = Modifier.onGloballyPositioned { coords ->
+                            val pos = coords.positionInRoot()
+                            menuAnchor = Offset(pos.x + coords.size.width, pos.y + coords.size.height)
+                        },
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))

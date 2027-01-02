@@ -344,7 +344,7 @@ fun MainScreen(
             val topClearance = statusBarTop + when {
                 isLandscapeLayout && isExpressive -> 64.dp
                 isLandscapeLayout -> 56.dp
-                isExpressive -> 70.dp
+                isExpressive -> 74.dp
                 else -> FLOATING_TOP_BAR_HEIGHT
             }
             val bottomClearance = if (isLandscapeLayout) {

@@ -261,11 +261,13 @@ fun CantaDialog(
         }
         if (buttons != null) {
             Spacer(modifier = Modifier.height(18.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                content = buttons,
-            )
+            CompositionLocalProvider(LocalIsDialogActionBar provides true) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                    content = buttons,
+                )
+            }
         }
     }
 
@@ -497,6 +499,7 @@ fun CantaDialog(
                         if (buttons != null) {
                             CompositionLocalProvider(
                                 LocalLiquidBackdrop provides if (isExpressive) null else if (canScroll || dialogOverscrollY > 1f) innerDialogBackdrop else backdrop,
+                                LocalIsDialogActionBar provides true,
                             ) {
                                 Box(
                                     modifier = Modifier

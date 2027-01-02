@@ -73,6 +73,144 @@ fun MoreOptionsMenu(
     onDismiss: () -> Unit,
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
 ) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val badgeInfoLabel = stringResource(Res.string.badge_info)
+    val logsLabel = stringResource(Res.string.logs)
+    val settingsLabel = stringResource(Res.string.settings)
+    val presetsLabel = stringResource(Res.string.presets)
+    val telemetryLabel = stringResource(Res.string.telemetry_cleaner_title)
+
+    if (isExpressive) {
+        val transition = rememberExpressivePopupTransition(visible = showMenu)
+        PlatformPredictiveBackHandler(
+            enabled = showMenu,
+            onProgress = { progress, _ -> transition.onBackProgress(progress) },
+            onCancel = { transition.onBackCancel() },
+            onBack = onDismiss,
+        )
+        if (!transition.isMounted) return
+
+        val menuEntries = listOf(
+            GlassSlidingMenuEntry(
+                key = "badge_info",
+                showDividerBelow = false,
+                onActivate = {
+                    showBadgeInfoDialog()
+                    onDismiss()
+                },
+            ) { isHovered ->
+                GlassMenuItemContent(
+                    icon = CantaIcons.Label,
+                    label = badgeInfoLabel,
+                    isHovered = isHovered,
+                )
+            },
+            GlassSlidingMenuEntry(
+                key = "telemetry_cleaner",
+                showDividerBelow = false,
+                onActivate = {
+                    navigateToPage(Screen.TelemetryCleaner.route)
+                    onDismiss()
+                },
+            ) { isHovered ->
+                GlassMenuItemContent(
+                    icon = CantaIcons.CleaningServices,
+                    label = telemetryLabel,
+                    isHovered = isHovered,
+                )
+            },
+            GlassSlidingMenuEntry(
+                key = "logs",
+                showDividerBelow = false,
+                onActivate = {
+                    navigateToPage(Screen.Logs.route)
+                    onDismiss()
+                },
+            ) { isHovered ->
+                GlassMenuItemContent(
+                    icon = CantaIcons.Description,
+                    label = logsLabel,
+                    isHovered = isHovered,
+                )
+            },
+            GlassSlidingMenuEntry(
+                key = "presets",
+                showDividerBelow = false,
+                onActivate = {
+                    navigateToPage(Screen.Presets.route)
+                    onDismiss()
+                },
+            ) { isHovered ->
+                GlassMenuItemContent(
+                    icon = CantaIcons.FactCheck,
+                    label = presetsLabel,
+                    isHovered = isHovered,
+                )
+            },
+            GlassSlidingMenuEntry(
+                key = "settings",
+                showDividerBelow = false,
+                onActivate = {
+                    navigateToPage(Screen.Settings.route)
+                    onDismiss()
+                },
+            ) { isHovered ->
+                GlassMenuItemContent(
+                    icon = CantaIcons.Settings,
+                    label = settingsLabel,
+                    isHovered = isHovered,
+                )
+            },
+        )
+
+        if (!transition.passTouches) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    ),
+            )
+        }
+        val shadowElev = rememberUnclippedShadowElevation(3.dp, transition.effectiveAlpha)
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isLandscape = maxWidth > maxHeight && maxWidth >= 600.dp
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .horizontalSafeDrawingPadding()
+                    .padding(
+                        top = if (isLandscape) 64.dp else 74.dp,
+                        end = 16.dp,
+                    ),
+                contentAlignment = Alignment.TopEnd,
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .width(210.dp)
+                        .expressivePopupTransform(
+                            transition = transition,
+                            transformOrigin = TransformOrigin(0.90f, 0f),
+                        ),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shadowElevation = shadowElev,
+                ) {
+                    Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
+                        GlassSlidingMenuList(
+                            entries = menuEntries,
+                            interactionEnabled = transition.interactionEnabled,
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+
     val transition = rememberCouiPopupTransition(visible = showMenu)
     val density = LocalDensity.current
 
@@ -116,32 +254,21 @@ fun MoreOptionsMenu(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isLandscape = maxWidth > maxHeight && maxWidth >= 600.dp
-        val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .horizontalSafeDrawingPadding()
                 .padding(
-                    top = if (isLandscape) {
-                        if (isExpressive) 64.dp else 56.dp
-                    } else {
-                        if (isExpressive) 70.dp else 64.dp
-                    },
+                    top = if (isLandscape) 56.dp else 64.dp,
                     end = 16.dp,
                 ),
             contentAlignment = Alignment.TopEnd,
         ) {
         run {
             val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-            val shape = RoundedCornerShape(if (isExpressive) 20.dp else 22.dp)
+            val shape = RoundedCornerShape(22.dp)
             val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
-
-            val badgeInfoLabel = stringResource(Res.string.badge_info)
-            val logsLabel = stringResource(Res.string.logs)
-            val settingsLabel = stringResource(Res.string.settings)
-            val presetsLabel = stringResource(Res.string.presets)
-            val telemetryLabel = stringResource(Res.string.telemetry_cleaner_title)
 
             val menuEntries = listOf(
                 GlassSlidingMenuEntry(
@@ -226,69 +353,40 @@ fun MoreOptionsMenu(
                 )
             }
 
-            if (isExpressive) {
-                val shadowElev = rememberUnclippedShadowElevation(3.dp, effectiveAlpha)
-                Surface(
-                    modifier = Modifier
-                        .width(210.dp)
-                        .onSizeChanged { menuSize = it }
-                        .liquidMenuDragTransform(
-                            highlight = menuHighlight,
-                            transition = transition,
-                            gravityPath = gravityPath,
-                            restTransformOrigin = TransformOrigin(0.90f, 0f),
-                            dragEnabled = false,
-                            animateContainerOnBack = true,
-                        )
-                        .alpha(effectiveAlpha),
-                    shape = shape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shadowElevation = shadowElev,
-                ) {
-                    Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
-                        GlassSlidingMenuList(
-                            entries = menuEntries,
-                            dividerColor = dividerColor,
-                            interactionEnabled = transition.interactionEnabled,
-                        )
-                    }
-                }
-            } else {
-                val menuLayerTransform = buildLiquidMenuLayerTransform(
-                    highlight = menuHighlight,
-                    transition = transition,
-                    gravityPath = gravityPath,
-                    restTransformOrigin = TransformOrigin(0.90f, 0f),
-                    dragEnabled = true,
-                    animateContainerOnBack = true,
-                )
-                Box(
-                    modifier = Modifier
-                        .width(210.dp)
-                        .onSizeChanged { menuSize = it }
-                        .then(if (transition.interactionEnabled) menuHighlight.gestureModifier else Modifier)
-                        .then(if (!useGlass) Modifier.graphicsLayer(menuLayerTransform) else Modifier)
-                        .liquidGlassSurface(
-                            backdrop = backdrop,
-                            shape = shape,
-                            blurRadius = SaltGlassDefaults.RegularBlurRadius,
-                            refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
-                            refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
-                            chromaticAberration = false,
-                            surfaceAlpha = effectiveAlpha,
-                            layerTransform = menuLayerTransform,
-                        )
-                        .clip(shape)
-                        .then(menuHighlight.modifier)
-                        .padding(horizontal = 6.dp, vertical = 6.dp),
-                ) {
-                    Box(modifier = if (!useGlass) Modifier.alpha(effectiveAlpha) else Modifier) {
-                        GlassSlidingMenuList(
-                            entries = menuEntries,
-                            dividerColor = dividerColor,
-                            interactionEnabled = transition.interactionEnabled,
-                        )
-                    }
+            val menuLayerTransform = buildLiquidMenuLayerTransform(
+                highlight = menuHighlight,
+                transition = transition,
+                gravityPath = gravityPath,
+                restTransformOrigin = TransformOrigin(0.90f, 0f),
+                dragEnabled = true,
+                animateContainerOnBack = true,
+            )
+            Box(
+                modifier = Modifier
+                    .width(210.dp)
+                    .onSizeChanged { menuSize = it }
+                    .then(if (transition.interactionEnabled) menuHighlight.gestureModifier else Modifier)
+                    .then(if (!useGlass) Modifier.graphicsLayer(menuLayerTransform) else Modifier)
+                    .liquidGlassSurface(
+                        backdrop = backdrop,
+                        shape = shape,
+                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
+                        chromaticAberration = false,
+                        surfaceAlpha = effectiveAlpha,
+                        layerTransform = menuLayerTransform,
+                    )
+                    .clip(shape)
+                    .then(menuHighlight.modifier)
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+            ) {
+                Box(modifier = if (!useGlass) Modifier.alpha(effectiveAlpha) else Modifier) {
+                    GlassSlidingMenuList(
+                        entries = entries,
+                        dividerColor = dividerColor,
+                        interactionEnabled = transition.interactionEnabled,
+                    )
                 }
             }
         }
@@ -302,6 +400,7 @@ private fun GlassMenuItemContent(
     label: String,
     isHovered: Boolean,
 ) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -312,7 +411,7 @@ private fun GlassMenuItemContent(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = if (isExpressive) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(19.dp),
         )
         Text(

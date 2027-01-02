@@ -4,6 +4,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -37,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -90,12 +94,113 @@ import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.rememberUnclippedShadowElevation
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.tanh
+
+/**
+ * Pure MD3/M3E anchor popup transition: crisp scale (`0.88f -> 1f`) + fade (`0f -> 1f`)
+ * with live predictive-back tracking and zero COUI Bezier gravity arc.
+ */
+@Stable
+internal class ExpressivePopupTransitionState(
+    private val scope: CoroutineScope,
+    private val visibleProvider: () -> Boolean,
+) {
+    val openProgress = Animatable(0f)
+    val alphaProgress = Animatable(0f)
+    val backProgress = Animatable(0f)
+    private var backJob: Job? = null
+    var mounted by mutableStateOf(false)
+
+    val isMounted: Boolean get() = visibleProvider() || mounted
+
+    val passTouches: Boolean by derivedStateOf {
+        !visibleProvider() || alphaProgress.value < 0.08f
+    }
+
+    val interactionEnabled: Boolean
+        get() = visibleProvider() && backProgress.value == 0f
+
+    val effectiveAlpha: Float
+        get() = (alphaProgress.value * (1f - backProgress.value)).coerceIn(0f, 1f)
+
+    val effectiveScale: Float
+        get() {
+            val base = lerp(0.88f, 1f, openProgress.value.coerceIn(0f, 1.05f))
+            return (base * (1f - 0.14f * backProgress.value)).coerceAtLeast(0.01f)
+        }
+
+    fun onBackProgress(progress: Float) {
+        backJob?.cancel()
+        val clamped = progress.coerceIn(0f, 1f)
+        backJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            backProgress.snapTo(clamped)
+        }
+    }
+
+    fun onBackCancel() {
+        backJob?.cancel()
+        backJob = scope.launch {
+            backProgress.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium))
+        }
+    }
+}
+
+@Composable
+internal fun rememberExpressivePopupTransition(visible: Boolean): ExpressivePopupTransitionState {
+    val scope = rememberCoroutineScope()
+    val currentVisible by rememberUpdatedState(visible)
+    val state = remember(scope) { ExpressivePopupTransitionState(scope) { currentVisible } }
+    LaunchedEffect(visible) {
+        if (visible) {
+            state.mounted = true
+            state.backProgress.snapTo(0f)
+            launch {
+                state.openProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+                )
+            }
+            launch {
+                state.alphaProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 120, easing = LinearOutSlowInEasing),
+                )
+            }
+        } else {
+            launch {
+                state.openProgress.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing),
+                )
+            }
+            state.alphaProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 90, easing = FastOutSlowInEasing),
+            )
+            state.backProgress.snapTo(0f)
+            state.mounted = false
+        }
+    }
+    return state
+}
+
+internal fun Modifier.expressivePopupTransform(
+    transition: ExpressivePopupTransitionState,
+    transformOrigin: TransformOrigin,
+): Modifier = graphicsLayer {
+    val s = transition.effectiveScale
+    scaleX = s
+    scaleY = s
+    alpha = transition.effectiveAlpha
+    this.transformOrigin = transformOrigin
+}
 
 /**
  * Thrown inside the highlight fade-out coroutine once [CouiPopupMotionDefaults.ItemPressMinVisibleProgress]
@@ -238,7 +343,7 @@ fun GlassSlidingMenuList(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable(enabled = interactionEnabled, onClick = entry.onActivate),
                 ) {
                     entry.content(false)
@@ -554,7 +659,7 @@ fun GlassScrollableMenuList(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable(onClick = entry.onActivate),
                 ) {
                     entry.content(false)
@@ -613,6 +718,88 @@ fun LiquidGlassAnchoredMenu(
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
     width: Dp = 196.dp,
 ) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    if (isExpressive) {
+        val transition = rememberExpressivePopupTransition(visible = visible)
+        PlatformPredictiveBackHandler(
+            enabled = visible,
+            onProgress = { progress, _ -> transition.onBackProgress(progress) },
+            onCancel = { transition.onBackCancel() },
+            onBack = onDismiss,
+        )
+        if (!transition.isMounted) return
+
+        val density = LocalDensity.current
+        val layoutDirection = LocalLayoutDirection.current
+        val safeHorizontal = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+        val safeStartPx = with(density) { safeHorizontal.calculateStartPadding(layoutDirection).roundToPx() }
+        val safeEndPx = with(density) { safeHorizontal.calculateEndPadding(layoutDirection).roundToPx() }
+        val statusBarTopPx = with(density) { WindowInsets.statusBars.asPaddingValues().calculateTopPadding().roundToPx() }
+        val navBottomPx = with(density) { WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().roundToPx() }
+        val marginPx = with(density) { 12.dp.roundToPx() }
+        val gapPx = with(density) { 4.dp.roundToPx() }
+        val defaultWidthPx = with(density) { width.roundToPx() }
+
+        var rootSize by remember { mutableStateOf(IntSize.Zero) }
+        var menuSize by remember { mutableStateOf(IntSize.Zero) }
+
+        val menuW = if (menuSize.width > 0) menuSize.width else defaultWidthPx
+        val menuH = menuSize.height
+        val minX = safeStartPx + marginPx
+        val maxX = (rootSize.width - menuW - safeEndPx - marginPx).coerceAtLeast(minX)
+        val topMarginPx = statusBarTopPx + marginPx
+        val bottomMarginPx = navBottomPx + marginPx
+        val maxY = (rootSize.height - menuH - bottomMarginPx).coerceAtLeast(topMarginPx)
+        val placedX = (anchorBottomEnd.x.roundToInt() - menuW).coerceIn(minX, maxX)
+        val placedY = (anchorBottomEnd.y.roundToInt() + gapPx).coerceIn(topMarginPx, maxY)
+        val pivotFractionX = if (menuW > 0) {
+            ((anchorBottomEnd.x - placedX) / menuW.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0.92f
+        }
+        val effectiveAlpha = transition.effectiveAlpha
+        val shadowElev = rememberUnclippedShadowElevation(3.dp, effectiveAlpha)
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .onSizeChanged { rootSize = it },
+        ) {
+            if (!transition.passTouches) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onDismiss,
+                        ),
+                )
+            }
+            Surface(
+                modifier = Modifier
+                    .offset { IntOffset(placedX, placedY) }
+                    .width(width)
+                    .onSizeChanged { menuSize = it }
+                    .expressivePopupTransform(
+                        transition = transition,
+                        transformOrigin = TransformOrigin(pivotFractionX, 0f),
+                    ),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shadowElevation = shadowElev,
+            ) {
+                Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
+                    GlassSlidingMenuList(
+                        entries = entries,
+                        interactionEnabled = transition.interactionEnabled,
+                    )
+                }
+            }
+        }
+        return
+    }
+
     val transition = rememberCouiPopupTransition(visible = visible)
     val density = LocalDensity.current
 
@@ -665,8 +852,7 @@ fun LiquidGlassAnchoredMenu(
     }
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
-    val shape = RoundedCornerShape(if (isExpressive) 20.dp else 22.dp)
+    val shape = RoundedCornerShape(22.dp)
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
     val effectiveAlpha = transition.effectiveAlpha
 
@@ -697,71 +883,41 @@ fun LiquidGlassAnchoredMenu(
             )
         }
 
-        if (isExpressive) {
-            val shadowElev = rememberUnclippedShadowElevation(3.dp, effectiveAlpha)
-            Surface(
-                modifier = Modifier
-                    .offset { IntOffset(placedX, placedY) }
-                    .width(width)
-                    .onSizeChanged { menuSize = it }
-                    .liquidMenuDragTransform(
-                        highlight = menuHighlight,
-                        transition = transition,
-                        gravityPath = gravityPath,
-                        restTransformOrigin = TransformOrigin(pivotFractionX, 0f),
-                        dragEnabled = false,
-                        animateContainerOnBack = true,
-                    )
-                    .alpha(effectiveAlpha),
-                shape = shape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shadowElevation = shadowElev,
-            ) {
-                Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
-                    GlassSlidingMenuList(
-                        entries = entries,
-                        dividerColor = dividerColor,
-                        interactionEnabled = transition.interactionEnabled,
-                    )
-                }
-            }
-        } else {
-            val menuLayerTransform = buildLiquidMenuLayerTransform(
-                highlight = menuHighlight,
-                transition = transition,
-                gravityPath = gravityPath,
-                restTransformOrigin = TransformOrigin(pivotFractionX, 0f),
-                dragEnabled = true,
-                animateContainerOnBack = true,
-            )
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(placedX, placedY) }
-                    .width(width)
-                    .onSizeChanged { menuSize = it }
-                    .then(if (transition.interactionEnabled) menuHighlight.gestureModifier else Modifier)
-                    .then(if (!useGlass) Modifier.graphicsLayer(menuLayerTransform) else Modifier)
-                    .liquidGlassSurface(
-                        backdrop = backdrop,
-                        shape = shape,
-                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
-                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
-                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
-                        chromaticAberration = false,
-                        surfaceAlpha = effectiveAlpha,
-                        layerTransform = menuLayerTransform,
-                    )
-                    .clip(shape)
-                    .then(menuHighlight.modifier)
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-            ) {
-                Box(modifier = if (!useGlass) Modifier.alpha(effectiveAlpha) else Modifier) {
-                    GlassSlidingMenuList(
-                        entries = entries,
-                        dividerColor = dividerColor,
-                        interactionEnabled = transition.interactionEnabled,
-                    )
-                }
+        val menuLayerTransform = buildLiquidMenuLayerTransform(
+            highlight = menuHighlight,
+            transition = transition,
+            gravityPath = gravityPath,
+            restTransformOrigin = TransformOrigin(pivotFractionX, 0f),
+            dragEnabled = true,
+            animateContainerOnBack = true,
+        )
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(placedX, placedY) }
+                .width(width)
+                .onSizeChanged { menuSize = it }
+                .then(if (transition.interactionEnabled) menuHighlight.gestureModifier else Modifier)
+                .then(if (!useGlass) Modifier.graphicsLayer(menuLayerTransform) else Modifier)
+                .liquidGlassSurface(
+                    backdrop = backdrop,
+                    shape = shape,
+                    blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                    refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                    refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
+                    chromaticAberration = false,
+                    surfaceAlpha = effectiveAlpha,
+                    layerTransform = menuLayerTransform,
+                )
+                .clip(shape)
+                .then(menuHighlight.modifier)
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+        ) {
+            Box(modifier = if (!useGlass) Modifier.alpha(effectiveAlpha) else Modifier) {
+                GlassSlidingMenuList(
+                    entries = entries,
+                    dividerColor = dividerColor,
+                    interactionEnabled = transition.interactionEnabled,
+                )
             }
         }
     }
@@ -779,7 +935,12 @@ fun GlassMenuActionRow(
     isDestructive: Boolean = false,
     trailingIcon: ImageVector? = null,
 ) {
-    val accentColor = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val accentColor = when {
+        isDestructive -> MaterialTheme.colorScheme.error
+        isExpressive -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.primary
+    }
     val textColor = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     Row(
         modifier = Modifier

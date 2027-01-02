@@ -3,7 +3,6 @@ package io.github.samolego.canta.ui.component
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -14,7 +13,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -52,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
@@ -77,6 +75,7 @@ import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.back
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.clear_search
 import io.github.samolego.canta.generated.resources.search
@@ -314,6 +313,7 @@ fun CouiMorphingSearchPair(
     ClearFocusOnImeDismissEffect(isFocused = active && inputFocused)
 
     val searchLabel = stringResource(Res.string.search)
+    val backLabel = stringResource(Res.string.back)
     val cancelLabel = stringResource(Res.string.cancel)
     val clearLabel = stringResource(Res.string.clear_search)
 
@@ -326,30 +326,21 @@ fun CouiMorphingSearchPair(
     val inputInteraction = remember { MutableInteractionSource() }
     val inputPressed by inputInteraction.collectIsPressedAsState()
     val cancelInteraction = remember { MutableInteractionSource() }
-    val cancelPressed by cancelInteraction.collectIsPressedAsState()
-
-    val inputHighlight = remember(animationScope) {
-        LiquidInteractiveHighlight(animationScope = animationScope)
+    val inputHighlight = if (!isExpressive) {
+        remember(animationScope) {
+            LiquidInteractiveHighlight(animationScope = animationScope)
+        }
+    } else {
+        null
     }
-    val cancelHighlight = remember(animationScope) {
-        LiquidInteractiveHighlight(animationScope = animationScope)
+    val cancelHighlight = if (!isExpressive) {
+        remember(animationScope) {
+            LiquidInteractiveHighlight(animationScope = animationScope)
+        }
+    } else {
+        null
     }
 
-    val cancelCorner by animateDpAsState(
-        targetValue = if (cancelPressed) 12.dp else expandedHeight / 2,
-        animationSpec = ExpressiveMotion.SpatialDpSpring,
-        label = "couiCancelCorner",
-    )
-    val inputRestCorner by animateDpAsState(
-        targetValue = if (!active && inputPressed) 14.dp else collapsedHeight / 2,
-        animationSpec = ExpressiveMotion.SpatialDpSpring,
-        label = "couiInputRestCorner",
-    )
-    val cancelPressScale by animateFloatAsState(
-        targetValue = if (cancelPressed) 0.94f else 1f,
-        animationSpec = ExpressiveMotion.SpatialSpring,
-        label = "couiCancelScale",
-    )
     val inputRestPressScale by animateFloatAsState(
         targetValue = if (!active && inputPressed) 0.92f else 1f,
         animationSpec = ExpressiveMotion.SpatialSpring,
@@ -369,17 +360,16 @@ fun CouiMorphingSearchPair(
     Layout(
         modifier = modifier,
         content = {
-            // Child 0: Detached Cancel capsule pill.
-            val cancelTransform: GraphicsLayerScope.() -> Unit = {
-                val f = controller.visualProgress
-                val s = lerp(0.55f, 1f, f)
-                if (isExpressive) {
-                    scaleX = s * cancelPressScale
-                    scaleY = s * cancelPressScale
-                    alpha = ((f - 0.08f) / 0.32f).fastCoerceIn(0f, 1f)
-                } else {
-                    val offset = cancelHighlight.offset
-                    val p = cancelHighlight.pressProgress
+            // Child 0: Detached Cancel capsule pill (Liquid Glass only; MD3/M3E uses leading back arrow).
+            if (isExpressive) {
+                Box(modifier = Modifier)
+            } else {
+                val cancelHighlightRef = checkNotNull(cancelHighlight)
+                val cancelTransform: GraphicsLayerScope.() -> Unit = {
+                    val f = controller.visualProgress
+                    val s = lerp(0.55f, 1f, f)
+                    val offset = cancelHighlightRef.offset
+                    val p = cancelHighlightRef.pressProgress
                     val maxOffset = size.minDimension.coerceAtLeast(1f)
                     translationX = maxOffset * tanh(0.08f * offset.x / maxOffset)
                     translationY = maxOffset * tanh(0.08f * offset.y / maxOffset)
@@ -388,53 +378,11 @@ fun CouiMorphingSearchPair(
                     scaleX = s * (1f + 0.035f * p + 0.018f * normX - 0.005f * normY)
                     scaleY = s * (1f + 0.035f * p + 0.018f * normY - 0.005f * normX)
                 }
-            }
-            if (isExpressive) {
-                Surface(
-                    modifier = Modifier
-                        .height(expandedHeight)
-                        .widthIn(min = expandedHeight)
-                        .graphicsLayer(cancelTransform)
-                        .then(if (!active) Modifier.clearAndSetSemantics {} else Modifier),
-                    shape = RoundedCornerShape(cancelCorner),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shadowElevation = 0.dp,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .clickable(
-                                interactionSource = cancelInteraction,
-                                indication = LocalIndication.current,
-                                enabled = active,
-                                role = Role.Button,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    collapseSearch(false)
-                                },
-                            )
-                            .padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = cancelLabel,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.graphicsLayer {
-                                alpha = ((controller.visualProgress - 0.18f) / 0.55f).fastCoerceIn(0f, 1f)
-                            },
-                        )
-                    }
-                }
-            } else {
                 Box(
                     modifier = Modifier
                         .height(expandedHeight)
                         .widthIn(min = expandedHeight)
-                        .then(if (active) cancelHighlight.gestureModifier else Modifier)
+                        .then(if (active) cancelHighlightRef.gestureModifier else Modifier)
                         .then(if (!useGlass) Modifier.graphicsLayer(cancelTransform) else Modifier)
                         .liquidGlassSurface(
                             backdrop = backdrop,
@@ -449,7 +397,7 @@ fun CouiMorphingSearchPair(
                             layerTransform = cancelTransform,
                         )
                         .clip(CAPSULE_SHAPE)
-                        .then(cancelHighlight.modifier)
+                        .then(cancelHighlightRef.modifier)
                         .then(if (!active) Modifier.clearAndSetSemantics {} else Modifier)
                         .clickable(
                             interactionSource = cancelInteraction,
@@ -482,8 +430,9 @@ fun CouiMorphingSearchPair(
                     scaleX = inputRestPressScale
                     scaleY = inputRestPressScale
                 } else {
-                    val offset = inputHighlight.offset
-                    val p = inputHighlight.pressProgress
+                    val inputHighlightRef = checkNotNull(inputHighlight)
+                    val offset = inputHighlightRef.offset
+                    val p = inputHighlightRef.pressProgress
                     val maxOffset = size.minDimension.coerceAtLeast(1f)
                     val dragFactor = if (active) 0.05f else 0.12f
                     translationX = maxOffset * tanh(dragFactor * offset.x / maxOffset)
@@ -503,33 +452,96 @@ fun CouiMorphingSearchPair(
                             modifier = Modifier.fillMaxSize(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            val iconSizeDp = lerpDp(collapsedIconSize, expandedIconSize, fNow.fastCoerceIn(0f, 1f))
-                            val restingIconOffset = ((collapsedWidth - collapsedIconSize) / 2f).coerceAtLeast(0.dp)
-                            val iconStartDp = lerpDp(restingIconOffset, 14.dp, fNow.fastCoerceIn(0f, 1f)).coerceAtLeast(0.dp)
-                            Box(
-                                modifier = Modifier
-                                    .padding(start = iconStartDp)
-                                    .size(iconSizeDp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = CantaIcons.Search,
-                                    contentDescription = if (active) null else searchLabel,
-                                    tint = if (isExpressive && active && inputFocused) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else if (active) {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                                    modifier = Modifier.size(iconSizeDp),
-                                )
+                            val clampedF = fNow.fastCoerceIn(0f, 1f)
+                            val iconSizeDp = lerpDp(collapsedIconSize, expandedIconSize, clampedF)
+                            if (isExpressive) {
+                                val leadingBoxSize = 36.dp
+                                val restingIconOffset = ((collapsedWidth - leadingBoxSize) / 2f).coerceAtLeast(0.dp)
+                                val iconStartDp = lerpDp(restingIconOffset, 6.dp, clampedF).coerceAtLeast(0.dp)
+                                val backIconAlpha = ((clampedF - 0.35f) / 0.45f).fastCoerceIn(0f, 1f)
+                                val searchIconAlpha = (1f - clampedF / 0.55f).fastCoerceIn(0f, 1f)
+                                Box(
+                                    modifier = Modifier
+                                        .padding(start = iconStartDp)
+                                        .size(leadingBoxSize)
+                                        .clip(CircleShape)
+                                        .then(
+                                            if (active) {
+                                                Modifier.clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = LocalIndication.current,
+                                                    role = Role.Button,
+                                                    onClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        collapseSearch(false)
+                                                    },
+                                                )
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (searchIconAlpha > 0.01f) {
+                                        Icon(
+                                            imageVector = CantaIcons.Search,
+                                            contentDescription = if (active) null else searchLabel,
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .graphicsLayer {
+                                                    alpha = searchIconAlpha
+                                                    val s = lerp(0.7f, 1f, searchIconAlpha)
+                                                    scaleX = s
+                                                    scaleY = s
+                                                },
+                                        )
+                                    }
+                                    if (backIconAlpha > 0.01f) {
+                                        Icon(
+                                            imageVector = CantaIcons.ArrowBack,
+                                            contentDescription = if (active) backLabel else null,
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .graphicsLayer {
+                                                    alpha = backIconAlpha
+                                                    val s = lerp(0.7f, 1f, backIconAlpha)
+                                                    scaleX = s
+                                                    scaleY = s
+                                                },
+                                        )
+                                    }
+                                }
+                            } else {
+                                val restingIconOffset = ((collapsedWidth - collapsedIconSize) / 2f).coerceAtLeast(0.dp)
+                                val iconStartDp = lerpDp(restingIconOffset, 14.dp, clampedF).coerceAtLeast(0.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .padding(start = iconStartDp)
+                                        .size(iconSizeDp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = CantaIcons.Search,
+                                        contentDescription = if (active) null else searchLabel,
+                                        tint = if (active) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        modifier = Modifier.size(iconSizeDp),
+                                    )
+                                }
                             }
 
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .padding(start = 8.dp, end = if (query.isNotEmpty()) 4.dp else 14.dp)
+                                    .padding(
+                                        start = if (isExpressive) 6.dp else 8.dp,
+                                        end = if (query.isNotEmpty()) 4.dp else 14.dp,
+                                    )
                                     .alpha(inputContentAlphaNow)
                                     .then(if (!active) Modifier.clearAndSetSemantics {} else Modifier),
                                 contentAlignment = Alignment.CenterStart,
@@ -589,10 +601,16 @@ fun CouiMorphingSearchPair(
             }
 
             if (isExpressive) {
+                val md3Shape = if (active) CAPSULE_SHAPE else CircleShape
+                val md3ContainerColor = lerpColor(
+                    Color.Transparent,
+                    MaterialTheme.colorScheme.surfaceContainerHighest,
+                    fNow.fastCoerceIn(0f, 1f),
+                )
                 Surface(
                     modifier = Modifier
                         .graphicsLayer(inputTransform)
-                        .clip(RoundedCornerShape(if (active) expandedHeight / 2 else inputRestCorner))
+                        .clip(md3Shape)
                         .then(
                             if (!active) {
                                 Modifier.clickable(
@@ -608,16 +626,17 @@ fun CouiMorphingSearchPair(
                                 Modifier
                             },
                         ),
-                    shape = RoundedCornerShape(if (active) expandedHeight / 2 else inputRestCorner),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    shape = md3Shape,
+                    color = md3ContainerColor,
                     shadowElevation = 0.dp,
                 ) {
                     inputContent()
                 }
             } else {
+                val inputHighlightRef = checkNotNull(inputHighlight)
                 Box(
                     modifier = Modifier
-                        .then(inputHighlight.gestureModifier)
+                        .then(inputHighlightRef.gestureModifier)
                         .then(if (!useGlass) Modifier.graphicsLayer(inputTransform) else Modifier)
                         .liquidGlassSurface(
                             backdrop = backdrop,
@@ -632,7 +651,7 @@ fun CouiMorphingSearchPair(
                             layerTransform = inputTransform,
                         )
                         .clip(CAPSULE_SHAPE)
-                        .then(inputHighlight.modifier)
+                        .then(inputHighlightRef.modifier)
                         .then(
                             if (!active) {
                                 Modifier.clickable(
@@ -664,23 +683,30 @@ fun CouiMorphingSearchPair(
         val f = controller.visualProgress.coerceIn(0f, 1f)
         val currentHeightPx = lerp(collapsedHeightPx, expandedHeightPx, f).roundToInt().coerceAtLeast(1)
 
-        val actionWidthLimit = min(
-            maxActionWidthPx.roundToInt(),
-            (maxWidthPx * 0.34f).roundToInt(),
-        ).coerceAtLeast(expandedHeightPx.roundToInt())
-
-        val cancelPlaceable = measurables[0].measure(
-            Constraints(
-                minWidth = expandedHeightPx.roundToInt().coerceAtMost(actionWidthLimit),
-                maxWidth = actionWidthLimit,
-                minHeight = expandedHeightPx.roundToInt(),
-                maxHeight = expandedHeightPx.roundToInt(),
-            ),
-        )
-        val effectiveGap = min(gapPx, (maxWidthPx - cancelPlaceable.width - collapsedWidthPx).coerceAtLeast(0f))
-        val finalInputWidthPx = (maxWidthPx - cancelPlaceable.width - effectiveGap).roundToInt()
-            .coerceAtLeast(collapsedWidthPx.roundToInt())
-            .coerceAtMost(maxWidthPx)
+        val cancelPlaceable = if (isExpressive) {
+            measurables[0].measure(Constraints.fixed(0, 0))
+        } else {
+            val actionWidthLimit = min(
+                maxActionWidthPx.roundToInt(),
+                (maxWidthPx * 0.34f).roundToInt(),
+            ).coerceAtLeast(expandedHeightPx.roundToInt())
+            measurables[0].measure(
+                Constraints(
+                    minWidth = expandedHeightPx.roundToInt().coerceAtMost(actionWidthLimit),
+                    maxWidth = actionWidthLimit,
+                    minHeight = expandedHeightPx.roundToInt(),
+                    maxHeight = expandedHeightPx.roundToInt(),
+                ),
+            )
+        }
+        val finalInputWidthPx = if (isExpressive) {
+            maxWidthPx
+        } else {
+            val effectiveGap = min(gapPx, (maxWidthPx - cancelPlaceable.width - collapsedWidthPx).coerceAtLeast(0f))
+            (maxWidthPx - cancelPlaceable.width - effectiveGap).roundToInt()
+                .coerceAtLeast(collapsedWidthPx.roundToInt())
+                .coerceAtMost(maxWidthPx)
+        }
         finalInputWidthPxRef[0] = finalInputWidthPx
 
         val inputLeftLtr = lerp(maxWidthPx - collapsedWidthPx, 0f, f)
@@ -702,7 +728,7 @@ fun CouiMorphingSearchPair(
         val inputY = (layoutHeightPx - inputPlaceable.height) / 2
         val cancelY = (layoutHeightPx - cancelPlaceable.height) / 2
 
-        val showCancel = ((f - 0.08f) / 0.32f) > 0.01f
+        val showCancel = !isExpressive && ((f - 0.08f) / 0.32f) > 0.01f
         layout(maxWidthPx, layoutHeightPx) {
             if (showCancel) {
                 cancelPlaceable.place(actionX, cancelY, zIndex = if (active) 1f else 0f)
@@ -765,30 +791,28 @@ fun CouiInlineSearchBar(
         label = "couiInlineCancelProgress",
     )
 
+    val backLabel = stringResource(Res.string.back)
     val cancelLabel = stringResource(Res.string.cancel)
     val clearLabel = stringResource(Res.string.clear_search)
     val heightPx = with(density) { height.toPx() }
     val gapPx = with(density) { gap.toPx() }
     val maxActionWidthPx = with(density) { 120.dp.toPx() }
 
-    val inputHighlight = remember(animationScope) {
-        LiquidInteractiveHighlight(animationScope = animationScope)
+    val inputHighlight = if (!isExpressive) {
+        remember(animationScope) {
+            LiquidInteractiveHighlight(animationScope = animationScope)
+        }
+    } else {
+        null
     }
-    val cancelHighlight = remember(animationScope) {
-        LiquidInteractiveHighlight(animationScope = animationScope)
+    val cancelHighlight = if (!isExpressive) {
+        remember(animationScope) {
+            LiquidInteractiveHighlight(animationScope = animationScope)
+        }
+    } else {
+        null
     }
     val cancelInteraction = remember { MutableInteractionSource() }
-    val cancelPressed by cancelInteraction.collectIsPressedAsState()
-    val cancelCorner by animateDpAsState(
-        targetValue = if (cancelPressed) 12.dp else height / 2,
-        animationSpec = ExpressiveMotion.SpatialDpSpring,
-        label = "couiInlineCancelCorner",
-    )
-    val cancelPressScale by animateFloatAsState(
-        targetValue = if (cancelPressed) 0.94f else 1f,
-        animationSpec = ExpressiveMotion.SpatialSpring,
-        label = "couiInlineCancelScale",
-    )
     val searchBg by animateColorAsState(
         targetValue = if (isExpressive && (focused || showCancel)) {
             MaterialTheme.colorScheme.surfaceContainerHighest
@@ -809,66 +833,26 @@ fun CouiInlineSearchBar(
     Layout(
         modifier = modifier.height(height),
         content = {
-            // Child 0: Detaching Cancel pill.
-            val cancelTransform: GraphicsLayerScope.() -> Unit = {
-                val f = cancelExpandProgress.fastCoerceIn(0f, 1f)
-                val s = lerp(0.55f, 1f, f)
-                if (isExpressive) {
-                    scaleX = s * cancelPressScale
-                    scaleY = s * cancelPressScale
-                    alpha = ((f - 0.08f) / 0.35f).fastCoerceIn(0f, 1f)
-                } else {
-                    val offset = cancelHighlight.offset
-                    val p = cancelHighlight.pressProgress
+            // Child 0: Detaching Cancel pill (Liquid Glass only; MD3/M3E uses leading back arrow).
+            if (isExpressive) {
+                Box(modifier = Modifier)
+            } else {
+                val cancelHighlightRef = checkNotNull(cancelHighlight)
+                val cancelTransform: GraphicsLayerScope.() -> Unit = {
+                    val f = cancelExpandProgress.fastCoerceIn(0f, 1f)
+                    val s = lerp(0.55f, 1f, f)
+                    val offset = cancelHighlightRef.offset
+                    val p = cancelHighlightRef.pressProgress
                     val maxOffset = size.minDimension.coerceAtLeast(1f)
                     translationX = maxOffset * tanh(0.08f * offset.x / maxOffset)
                     translationY = maxOffset * tanh(0.08f * offset.y / maxOffset)
                     scaleX = s * (1f + 0.03f * p)
                     scaleY = s * (1f + 0.03f * p)
                 }
-            }
-            if (isExpressive) {
-                Surface(
-                    modifier = Modifier
-                        .height(height)
-                        .graphicsLayer(cancelTransform)
-                        .then(if (!showCancel) Modifier.clearAndSetSemantics {} else Modifier),
-                    shape = RoundedCornerShape(cancelCorner),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shadowElevation = 0.dp,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .clickable(
-                                interactionSource = cancelInteraction,
-                                indication = LocalIndication.current,
-                                enabled = showCancel,
-                                role = Role.Button,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    currentOnCancel()
-                                },
-                            )
-                            .padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = cancelLabel,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.alpha(actionTextAlphaNow),
-                        )
-                    }
-                }
-            } else {
                 Box(
                     modifier = Modifier
                         .height(height)
-                        .then(if (showCancel) cancelHighlight.gestureModifier else Modifier)
+                        .then(if (showCancel) cancelHighlightRef.gestureModifier else Modifier)
                         .then(if (!useGlass) Modifier.graphicsLayer(cancelTransform) else Modifier)
                         .liquidGlassSurface(
                             backdrop = backdrop,
@@ -881,7 +865,7 @@ fun CouiInlineSearchBar(
                             layerTransform = cancelTransform,
                         )
                         .clip(CAPSULE_SHAPE)
-                        .then(cancelHighlight.modifier)
+                        .then(cancelHighlightRef.modifier)
                         .then(if (!showCancel) Modifier.clearAndSetSemantics {} else Modifier)
                         .clickable(
                             interactionSource = cancelInteraction,
@@ -917,8 +901,9 @@ fun CouiInlineSearchBar(
                     scaleY = baseScale
                     translationX = backDirection * 12.dp.toPx() * bp
                 } else {
-                    val offset = inputHighlight.offset
-                    val p = inputHighlight.pressProgress
+                    val inputHighlightRef = checkNotNull(inputHighlight)
+                    val offset = inputHighlightRef.offset
+                    val p = inputHighlightRef.pressProgress
                     val maxOffset = size.minDimension.coerceAtLeast(1f)
                     translationX = maxOffset * tanh(0.05f * offset.x / maxOffset) + backDirection * 14.dp.toPx() * bp
                     translationY = maxOffset * tanh(0.05f * offset.y / maxOffset)
@@ -932,23 +917,57 @@ fun CouiInlineSearchBar(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(start = 14.dp, end = if (query.isNotEmpty()) 6.dp else 14.dp),
+                        .padding(
+                            start = if (isExpressive) 8.dp else 14.dp,
+                            end = if (query.isNotEmpty()) 6.dp else 14.dp,
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = CantaIcons.Search,
-                        contentDescription = null,
-                        tint = if (isExpressive && focused) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.size(19.dp),
-                    )
+                    if (isExpressive) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .then(
+                                    if (showCancel) {
+                                        Modifier.clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = LocalIndication.current,
+                                            role = Role.Button,
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                currentOnCancel()
+                                            },
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (showCancel) CantaIcons.ArrowBack else CantaIcons.Search,
+                                contentDescription = if (showCancel) backLabel else null,
+                                tint = when {
+                                    showCancel -> MaterialTheme.colorScheme.onSurface
+                                    focused -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    } else {
+                        Icon(
+                            imageVector = CantaIcons.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .padding(start = 8.dp, end = 4.dp),
+                            .padding(start = if (isExpressive) 6.dp else 8.dp, end = 4.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (query.isEmpty()) {
@@ -1002,11 +1021,12 @@ fun CouiInlineSearchBar(
                     rowBody()
                 }
             } else {
+                val inputHighlightRef = checkNotNull(inputHighlight)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(height)
-                        .then(inputHighlight.gestureModifier)
+                        .then(inputHighlightRef.gestureModifier)
                         .then(if (!useGlass) Modifier.graphicsLayer(inputTransform) else Modifier)
                         .liquidGlassSurface(
                             backdrop = backdrop,
@@ -1020,7 +1040,7 @@ fun CouiInlineSearchBar(
                             layerTransform = inputTransform,
                         )
                         .clip(CAPSULE_SHAPE)
-                        .then(inputHighlight.modifier),
+                        .then(inputHighlightRef.modifier),
                 ) {
                     rowBody()
                 }
@@ -1031,37 +1051,45 @@ fun CouiInlineSearchBar(
         val layoutHeightPx = heightPx.roundToInt().coerceAtLeast(1)
         val f = cancelExpandProgress.coerceIn(0f, 1f)
 
-        val actionWidthLimit = min(
-            maxActionWidthPx.roundToInt(),
-            (maxWidthPx * 0.36f).roundToInt(),
-        ).coerceAtLeast(layoutHeightPx)
-        val cancelPlaceable = measurables[0].measure(
-            Constraints(
-                minWidth = 0,
-                maxWidth = actionWidthLimit,
-                minHeight = layoutHeightPx,
-                maxHeight = layoutHeightPx,
-            ),
-        )
-        val effectiveGap = min(gapPx, (maxWidthPx - cancelPlaceable.width - layoutHeightPx).coerceAtLeast(0).toFloat())
-        val inputWidthPx = (maxWidthPx - (cancelPlaceable.width + effectiveGap) * f).roundToInt()
-            .coerceIn(layoutHeightPx.coerceAtMost(maxWidthPx), maxWidthPx)
-        val inputPlaceable = measurables[1].measure(Constraints.fixed(inputWidthPx, layoutHeightPx))
-
-        val actionCenterLtr = lerp(
-            maxWidthPx - layoutHeightPx * 0.5f,
-            maxWidthPx - cancelPlaceable.width * 0.5f,
-            f,
-        )
-        val actionLeftLtr = actionCenterLtr - cancelPlaceable.width * 0.5f
-        val inputX = if (rtl) maxWidthPx - inputWidthPx else 0
-        val actionX = if (rtl) (maxWidthPx - actionLeftLtr - cancelPlaceable.width).roundToInt() else actionLeftLtr.roundToInt()
-
-        layout(maxWidthPx, layoutHeightPx) {
-            if (((f - 0.08f) / 0.35f) > 0.01f) {
-                cancelPlaceable.place(actionX, 0, zIndex = if (showCancel) 1f else 0f)
+        if (isExpressive) {
+            measurables[0].measure(Constraints.fixed(0, 0))
+            val inputPlaceable = measurables[1].measure(Constraints.fixed(maxWidthPx, layoutHeightPx))
+            layout(maxWidthPx, layoutHeightPx) {
+                inputPlaceable.place(0, 0, zIndex = 2f)
             }
-            inputPlaceable.place(inputX, 0, zIndex = 2f)
+        } else {
+            val actionWidthLimit = min(
+                maxActionWidthPx.roundToInt(),
+                (maxWidthPx * 0.36f).roundToInt(),
+            ).coerceAtLeast(layoutHeightPx)
+            val cancelPlaceable = measurables[0].measure(
+                Constraints(
+                    minWidth = 0,
+                    maxWidth = actionWidthLimit,
+                    minHeight = layoutHeightPx,
+                    maxHeight = layoutHeightPx,
+                ),
+            )
+            val effectiveGap = min(gapPx, (maxWidthPx - cancelPlaceable.width - layoutHeightPx).coerceAtLeast(0).toFloat())
+            val inputWidthPx = (maxWidthPx - (cancelPlaceable.width + effectiveGap) * f).roundToInt()
+                .coerceIn(layoutHeightPx.coerceAtMost(maxWidthPx), maxWidthPx)
+            val inputPlaceable = measurables[1].measure(Constraints.fixed(inputWidthPx, layoutHeightPx))
+
+            val actionCenterLtr = lerp(
+                maxWidthPx - layoutHeightPx * 0.5f,
+                maxWidthPx - cancelPlaceable.width * 0.5f,
+                f,
+            )
+            val actionLeftLtr = actionCenterLtr - cancelPlaceable.width * 0.5f
+            val inputX = if (rtl) maxWidthPx - inputWidthPx else 0
+            val actionX = if (rtl) (maxWidthPx - actionLeftLtr - cancelPlaceable.width).roundToInt() else actionLeftLtr.roundToInt()
+
+            layout(maxWidthPx, layoutHeightPx) {
+                if (((f - 0.08f) / 0.35f) > 0.01f) {
+                    cancelPlaceable.place(actionX, 0, zIndex = if (showCancel) 1f else 0f)
+                }
+                inputPlaceable.place(inputX, 0, zIndex = 2f)
+            }
         }
     }
 }

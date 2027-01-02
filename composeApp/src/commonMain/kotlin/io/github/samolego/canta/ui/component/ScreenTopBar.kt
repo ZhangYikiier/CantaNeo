@@ -1,21 +1,17 @@
 package io.github.samolego.canta.ui.component
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -24,12 +20,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -100,7 +94,7 @@ fun ScreenTopBar(
         val scrolledBg = if (restBg == Color.Transparent && !showSolidBackgroundInReducedBlur) {
             Color.Transparent
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
+            MaterialTheme.colorScheme.surfaceContainer
         }
         val animatedBg by animateColorAsState(
             targetValue = if (canScrollToTop) scrolledBg else restBg,
@@ -142,11 +136,6 @@ fun ScreenTopBar(
                     ExpressiveTopBarIconButton(
                         icon = CantaIcons.ArrowBack,
                         contentDescription = stringResource(Res.string.back),
-                        containerColor = if (isDark) {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLowest
-                        },
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         enabled = !hideSemantics,
                         onClick = { currentOnNavigateBack() },
@@ -431,17 +420,11 @@ fun ScreenTopBarIconButton(
     enabled: Boolean = true,
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val clampedAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
     if (isExpressive) {
         ExpressiveTopBarIconButton(
             icon = icon,
             contentDescription = contentDescription,
-            containerColor = if (isDark) {
-                MaterialTheme.colorScheme.surfaceContainerHighest
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLowest
-            },
             contentColor = tint,
             surfaceAlpha = clampedAlpha,
             enabled = enabled,
@@ -511,56 +494,31 @@ fun ScreenTopBarIconButton(
 private fun ExpressiveTopBarIconButton(
     icon: ImageVector,
     contentDescription: String?,
-    containerColor: Color,
     contentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     surfaceAlpha: Float = 1f,
     enabled: Boolean = true,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val corner by animateDpAsState(
-        targetValue = if (pressed) 14.dp else 24.dp,
-        animationSpec = ExpressiveMotion.SpatialDpSpring,
-        label = "expressiveTopBarBtnCorner",
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.92f else 1f,
-        animationSpec = ExpressiveMotion.SpatialSpring,
-        label = "expressiveTopBarBtnScale",
-    )
-    Surface(
+    Box(
         modifier = modifier
             .size(48.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                alpha = surfaceAlpha
-            },
-        shape = RoundedCornerShape(corner),
-        color = containerColor,
-        shadowElevation = 0.dp,
+            .graphicsLayer { alpha = surfaceAlpha }
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(corner))
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = LocalIndication.current,
-                    enabled = enabled,
-                    role = Role.Button,
-                    onClick = onClick,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = contentColor,
-                modifier = Modifier.size(22.dp),
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = contentColor,
+            modifier = Modifier.size(24.dp),
+        )
     }
 }
