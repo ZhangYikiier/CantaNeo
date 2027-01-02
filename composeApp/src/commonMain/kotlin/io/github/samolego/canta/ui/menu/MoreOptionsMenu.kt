@@ -383,7 +383,7 @@ fun MoreOptionsMenu(
             ) {
                 Box(modifier = if (!useGlass) Modifier.alpha(effectiveAlpha) else Modifier) {
                     GlassSlidingMenuList(
-                        entries = entries,
+                        entries = menuEntries,
                         dividerColor = dividerColor,
                         interactionEnabled = transition.interactionEnabled,
                     )
