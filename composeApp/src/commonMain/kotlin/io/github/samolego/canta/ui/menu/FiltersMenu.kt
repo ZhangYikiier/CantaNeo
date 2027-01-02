@@ -253,7 +253,7 @@ fun FiltersMenu(
                 }
             }
             if (isExpressive) {
-                val shadowElev = rememberUnclippedShadowElevation(8.dp, effectiveAlpha)
+                val shadowElev = rememberUnclippedShadowElevation(3.dp, effectiveAlpha)
                 Surface(
                     modifier = menuSizeModifier
                         .liquidMenuDragTransform(
@@ -265,12 +265,8 @@ fun FiltersMenu(
                             animateContainerOnBack = true,
                         )
                         .alpha(effectiveAlpha),
-                    shape = shape,
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(
-                        0.5.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.24f else 0.30f),
-                    ),
                     shadowElevation = shadowElev,
                 ) {
                     Box(

@@ -175,11 +175,7 @@ fun OpenSourceLicensesScreen(
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val pageBg = if (isExpressive) {
-        MaterialTheme.colorScheme.surfaceContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
+    val pageBg = io.github.samolego.canta.ui.component.cantaPageBackgroundColor()
     val activeBackdrop = if (isExpressive || LocalReducedBlur.current) {
         null
     } else {
@@ -370,16 +366,18 @@ fun OpenSourceLicensesScreen(
                 }
             }
 
-            ProgressiveEdgeBlur(
-                backdrop = activeBackdrop,
-                isTop = true,
-                tintColor = pageBg,
-                visible = showTopBlur,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(statusBarTop + 76.dp),
-            )
+            if (!isExpressive) {
+                ProgressiveEdgeBlur(
+                    backdrop = activeBackdrop,
+                    isTop = true,
+                    tintColor = pageBg,
+                    visible = showTopBlur,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(statusBarTop + 76.dp),
+                )
+            }
             ScreenTopBar(
                 onNavigateBack = onNavigateBack,
                 title = {

@@ -127,7 +127,7 @@ fun MoreOptionsMenu(
         run {
             val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
             val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
-            val shape = RoundedCornerShape(if (isExpressive) 24.dp else 22.dp)
+            val shape = RoundedCornerShape(if (isExpressive) 20.dp else 22.dp)
             val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
 
             val badgeInfoLabel = stringResource(Res.string.badge_info)
@@ -205,7 +205,7 @@ fun MoreOptionsMenu(
             }
 
             if (isExpressive) {
-                val shadowElev = rememberUnclippedShadowElevation(8.dp, effectiveAlpha)
+                val shadowElev = rememberUnclippedShadowElevation(3.dp, effectiveAlpha)
                 Surface(
                     modifier = Modifier
                         .width(210.dp)
@@ -221,10 +221,6 @@ fun MoreOptionsMenu(
                         .alpha(effectiveAlpha),
                     shape = shape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(
-                        0.5.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.24f else 0.30f),
-                    ),
                     shadowElevation = shadowElev,
                 ) {
                     Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {

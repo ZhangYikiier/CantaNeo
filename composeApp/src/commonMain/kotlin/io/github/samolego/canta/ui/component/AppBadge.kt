@@ -107,6 +107,7 @@ private fun AppBadgeContent(
     icon: ImageVector,
     color: Color,
 ) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val (containerColor, contentColor) = remember(color, isDark) {
         val bg = color.copy(alpha = if (isDark) 0.22f else 0.12f)
@@ -118,9 +119,9 @@ private fun AppBadgeContent(
         modifier = Modifier
             .background(
                 color = containerColor,
-                shape = BADGE_SHAPE,
+                shape = if (isExpressive) CAPSULE_SHAPE else BADGE_SHAPE,
             )
-            .padding(horizontal = 7.dp, vertical = 3.dp),
+            .padding(horizontal = if (isExpressive) 8.dp else 7.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(

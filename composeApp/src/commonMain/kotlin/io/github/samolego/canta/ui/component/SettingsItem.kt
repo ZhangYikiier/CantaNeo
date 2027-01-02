@@ -122,17 +122,28 @@ private fun SettingIconBadge(
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
 
     if (isExpressive) {
+        val isDestructive = accentColor == Color(0xFFEF4444)
+        val badgeBg = if (isDestructive) {
+            MaterialTheme.colorScheme.errorContainer
+        } else {
+            MaterialTheme.colorScheme.secondaryContainer
+        }
+        val badgeFg = if (isDestructive) {
+            MaterialTheme.colorScheme.onErrorContainer
+        } else {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        }
         Box(
             modifier = modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(accentColor.copy(alpha = if (isDark) 0.24f else 0.14f)),
+                .background(badgeBg),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = accentColor,
+                tint = badgeFg,
                 modifier = Modifier.size(21.dp),
             )
         }
@@ -204,15 +215,7 @@ private fun ExpressiveSettingCard(
     Surface(
         modifier = modifier.fillMaxWidth().clip(shape),
         shape = shape,
-        color = if (isDark) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLowest
-        },
-        border = BorderStroke(
-            0.5.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.14f else 0.18f),
-        ),
+        color = cantaExpressiveCardColor(),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {

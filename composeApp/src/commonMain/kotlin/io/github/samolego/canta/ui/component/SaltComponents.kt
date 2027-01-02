@@ -46,6 +46,29 @@ fun SaltSectionTitle(
     )
 }
 
+/** Shared page background color: pure M3E tonal canvas (`surfaceContainer` light / `surface` dark) and neutral Liquid Glass base. */
+@Composable
+fun cantaPageBackgroundColor(): Color {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return when {
+        isExpressive && isDark -> MaterialTheme.colorScheme.surface
+        isExpressive -> MaterialTheme.colorScheme.surfaceContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
+    }
+}
+
+/** Shared borderless Material 3 Expressive card surface (`surfaceContainerLowest` light / `surfaceContainer` dark). */
+@Composable
+fun cantaExpressiveCardColor(): Color {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return if (isDark) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLowest
+    }
+}
+
 /**
  * Solid container color shared by Liquid Glass settings cards and card-embedded
  * optical controls (such as `LiquidGlassSwitch`), avoiding shadow bleed-through

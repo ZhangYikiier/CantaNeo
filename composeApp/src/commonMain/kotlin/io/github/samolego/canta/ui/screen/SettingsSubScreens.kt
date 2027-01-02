@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -155,6 +156,8 @@ import io.github.samolego.canta.ui.component.SettingsItem
 import io.github.samolego.canta.ui.component.SettingsTextItem
 import io.github.samolego.canta.ui.component.SwitchSettingsItem
 import io.github.samolego.canta.ui.component.cantaDialogCardColor
+import io.github.samolego.canta.ui.component.cantaExpressiveCardColor
+import io.github.samolego.canta.ui.component.cantaPageBackgroundColor
 import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.icon.CantaIcons
@@ -167,6 +170,7 @@ import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.ui.theme.formatHexSeedColor
 import io.github.samolego.canta.ui.theme.parseHexSeedColor
+import io.github.samolego.canta.ui.theme.seedColorScheme
 import io.github.samolego.canta.ui.theme.supportsDynamicColor
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
@@ -529,74 +533,78 @@ fun SettingsAppearanceScreen(
                     )
                 }
                 SaltGroupDivider()
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            if (isExpressive) {
-                                if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLowest
-                                }
-                            } else {
-                                Color.Transparent
-                            },
-                            shape = RoundedCornerShape(
-                                topStart = if (isExpressive) 4.dp else 0.dp,
-                                topEnd = if (isExpressive) 4.dp else 0.dp,
-                                bottomStart = if (isExpressive) 24.dp else 0.dp,
-                                bottomEnd = if (isExpressive) 24.dp else 0.dp,
-                            ),
+                val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = if (isExpressive) {
+                        RoundedCornerShape(
+                            topStart = 4.dp,
+                            topEnd = 4.dp,
+                            bottomStart = 24.dp,
+                            bottomEnd = 24.dp,
                         )
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    } else {
+                        RoundedCornerShape(0.dp)
+                    },
+                    color = if (isExpressive) cantaExpressiveCardColor() else Color.Transparent,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                            Text(
-                                text = stringResource(Res.string.custom_theme_color_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = if (!isExpressive) {
-                                    stringResource(Res.string.dynamic_color_m3e_only)
-                                } else {
-                                    stringResource(Res.string.custom_theme_color_description)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = stringResource(Res.string.custom_theme_color_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = if (!isExpressive) {
+                                        stringResource(Res.string.dynamic_color_m3e_only)
+                                    } else {
+                                        stringResource(Res.string.custom_theme_color_description)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            SettingInlineActionButton(
+                                label = stringResource(Res.string.custom_theme_color_hex_button),
+                                icon = CantaIcons.Edit,
+                                compact = isTwoColumn,
+                                onClick = { showHexDialog = true },
                             )
                         }
-                        SettingInlineActionButton(
-                            label = stringResource(Res.string.custom_theme_color_hex_button),
-                            icon = CantaIcons.Edit,
-                            compact = isTwoColumn,
-                            onClick = { showHexDialog = true },
-                        )
-                    }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        EXPRESSIVE_SEED_PRESETS.forEach { preset ->
-                            val isSelected = !dynamicColorEnabled && effectiveSeed == preset.argb
-                            SeedColorSwatch(
-                                color = Color(preset.argb),
-                                contentDescription = preset.name,
-                                selected = isSelected,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    settingsViewModel.saveCustomSeedColor(preset.argb)
-                                    settingsViewModel.saveDynamicColorEnabled(false)
-                                },
-                            )
+                        // Tidy 4×2 grid of Pixel Wallpaper & Style 3-tone M3E palette swatches.
+                        EXPRESSIVE_SEED_PRESETS.chunked(4).forEach { rowPresets ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                rowPresets.forEach { preset ->
+                                    val isSelected = !dynamicColorEnabled && effectiveSeed == preset.argb
+                                    SeedColorSwatchTile(
+                                        name = preset.name,
+                                        seedArgb = preset.argb,
+                                        isDark = isDark,
+                                        selected = isSelected,
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            settingsViewModel.saveCustomSeedColor(preset.argb)
+                                            settingsViewModel.saveDynamicColorEnabled(false)
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -851,11 +859,7 @@ private fun SettingsSubPageScaffold(
     content: @Composable (isTwoColumn: Boolean) -> Unit,
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
-    val pageBg = if (isExpressive) {
-        MaterialTheme.colorScheme.surfaceContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
+    val pageBg = cantaPageBackgroundColor()
     val activeBackdrop = if (isExpressive || LocalReducedBlur.current) {
         null
     } else {
@@ -930,39 +934,90 @@ private fun SettingsSubPageScaffold(
 }
 
 @Composable
-private fun SeedColorSwatch(
-    color: Color,
-    contentDescription: String,
+private fun SeedColorSwatchTile(
+    name: String,
+    seedArgb: Int,
+    isDark: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val ringColor = MaterialTheme.colorScheme.primary
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .then(
-                if (selected) {
-                    Modifier.border(2.5.dp, ringColor, CircleShape).padding(3.dp)
-                } else {
-                    Modifier.border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), CircleShape)
-                },
-            )
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    val scheme = remember(seedArgb, isDark) { seedColorScheme(seedArgb, isDark) }
+    val tileBg = if (selected) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        Color.Transparent
+    }
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(tileBg)
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(color = color)
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .then(
+                    if (selected) {
+                        Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape).padding(3.dp)
+                    } else {
+                        Modifier
+                    },
+                )
+                .clip(CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val arcSize = Size(size.width, size.height)
+                drawArc(
+                    color = scheme.primary,
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = true,
+                    size = arcSize,
+                )
+                drawArc(
+                    color = scheme.primaryContainer,
+                    startAngle = 90f,
+                    sweepAngle = 90f,
+                    useCenter = true,
+                    size = arcSize,
+                )
+                drawArc(
+                    color = scheme.tertiaryContainer,
+                    startAngle = 0f,
+                    sweepAngle = 90f,
+                    useCenter = true,
+                    size = arcSize,
+                )
+            }
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = CantaIcons.Check,
+                        contentDescription = name,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
+            }
         }
-        if (selected) {
-            Icon(
-                imageVector = CantaIcons.Check,
-                contentDescription = contentDescription,
-                tint = if (color.luminance() > 0.55f) Color.Black else Color.White,
-                modifier = Modifier.size(16.dp),
-            )
-        }
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
     }
 }
 

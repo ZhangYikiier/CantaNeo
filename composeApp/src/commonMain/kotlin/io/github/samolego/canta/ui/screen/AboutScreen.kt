@@ -108,11 +108,7 @@ fun AboutScreen(
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isReducedBlur = LocalReducedBlur.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val pageBg = if (isExpressive) {
-        MaterialTheme.colorScheme.surfaceContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
+    val pageBg = io.github.samolego.canta.ui.component.cantaPageBackgroundColor()
     val activeBackdrop = if (isExpressive || isReducedBlur) {
         null
     } else {
@@ -308,16 +304,18 @@ fun AboutScreen(
                     }
                 }
 
-                ProgressiveEdgeBlur(
-                    backdrop = activeBackdrop,
-                    isTop = true,
-                    tintColor = pageBg,
-                    visible = showTopBlur,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(statusBarTop + 76.dp),
-                )
+                if (!isExpressive) {
+                    ProgressiveEdgeBlur(
+                        backdrop = activeBackdrop,
+                        isTop = true,
+                        tintColor = pageBg,
+                        visible = showTopBlur,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(statusBarTop + 76.dp),
+                    )
+                }
                 ScreenTopBar(
                     onNavigateBack = onNavigateBack,
                     title = {
@@ -328,6 +326,8 @@ fun AboutScreen(
                         )
                     },
                     backdrop = activeBackdrop,
+                    containerColor = Color.Transparent,
+                    showSolidBackgroundInReducedBlur = false,
                     maxContentWidth = 920.dp,
                     canScrollToTop = canScrollRight,
                     onScrollToTop = { aboutScope.launch { scrollState.animateScrollTo(0) } },
@@ -497,16 +497,18 @@ fun AboutScreen(
                     }
                 }
 
-                ProgressiveEdgeBlur(
-                    backdrop = activeBackdrop,
-                    isTop = true,
-                    tintColor = pageBg,
-                    visible = showTopBlur,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(statusBarTop + 76.dp),
-                )
+                if (!isExpressive) {
+                    ProgressiveEdgeBlur(
+                        backdrop = activeBackdrop,
+                        isTop = true,
+                        tintColor = pageBg,
+                        visible = showTopBlur,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(statusBarTop + 76.dp),
+                    )
+                }
 
                 ScreenTopBar(
                     onNavigateBack = onNavigateBack,
@@ -518,6 +520,8 @@ fun AboutScreen(
                         )
                     },
                     backdrop = activeBackdrop,
+                    containerColor = Color.Transparent,
+                    showSolidBackgroundInReducedBlur = false,
                     canScrollToTop = canScrollPortraitTop,
                     onScrollToTop = { aboutScope.launch { lazyListState.animateScrollToItem(0) } },
                     modifier = Modifier.align(Alignment.TopCenter),

@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -44,6 +43,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -62,9 +62,10 @@ import kotlin.math.tanh
 /**
  * Dual-style top app bar shared by all secondary screens:
  * - **Liquid Glass**: floating circular back button on the left, centered title,
- *   optional trailing actions on the right (solid opaque backdrop in power-save mode).
- * - **Material 3 Expressive**: tonal full-width top app bar that lifts to
- *   `surfaceContainerHigh` on scroll, with a morphing back button and bold left title.
+ *   optional trailing actions on the right (solid opaque backdrop on scroll in power-save mode
+ *   unless [showSolidBackgroundInReducedBlur] is false).
+ * - **Material 3 Expressive**: borderless tonal top app bar that lifts smoothly to
+ *   `surfaceContainerHigh` on scroll, with morphing tonal icon buttons and bold `headlineSmall` title.
  */
 @Composable
 fun ScreenTopBar(
@@ -73,6 +74,7 @@ fun ScreenTopBar(
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
     containerColor: Color = Color.Unspecified,
+    showSolidBackgroundInReducedBlur: Boolean = true,
     maxContentWidth: Dp = Dp.Unspecified,
     canScrollToTop: Boolean = false,
     onScrollToTop: (() -> Unit)? = null,
@@ -86,14 +88,18 @@ fun ScreenTopBar(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     if (isExpressive) {
-        val restBg = if (containerColor.isSpecified) containerColor else MaterialTheme.colorScheme.surfaceContainer
-        val scrolledBg = MaterialTheme.colorScheme.surfaceContainerHigh
+        val restBg = if (containerColor.isSpecified) containerColor else cantaPageBackgroundColor()
+        val scrolledBg = if (restBg == Color.Transparent && !showSolidBackgroundInReducedBlur) {
+            Color.Transparent
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        }
         val animatedBg by animateColorAsState(
             targetValue = if (canScrollToTop) scrolledBg else restBg,
             animationSpec = tween(durationMillis = 180),
             label = "expressiveScreenTopBarBg",
         )
-        Column(
+        Box(
             modifier = modifier
                 .fillMaxWidth()
                 .background(animatedBg)
@@ -104,7 +110,7 @@ fun ScreenTopBar(
                 )
                 .statusBarsPadding()
                 .horizontalSafeDrawingPadding(),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            contentAlignment = Alignment.Center,
         ) {
             Row(
                 modifier = Modifier
@@ -122,11 +128,11 @@ fun ScreenTopBar(
                     ExpressiveTopBarIconButton(
                         icon = CantaIcons.ArrowBack,
                         contentDescription = stringResource(Res.string.back),
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                         onClick = { currentOnNavigateBack() },
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(14.dp))
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -137,8 +143,8 @@ fun ScreenTopBar(
                             ),
                     ) {
                         ProvideTextStyle(
-                            MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.ExtraBold,
+                            MaterialTheme.typography.headlineSmall.copy(
+                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
                             ),
                         ) {
@@ -152,22 +158,24 @@ fun ScreenTopBar(
                     content = actions,
                 )
             }
-            if (canScrollToTop) {
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f),
-                )
-            }
         }
         return
     }
 
     val solidBg = if (containerColor.isSpecified) containerColor else MaterialTheme.colorScheme.surfaceContainerLow
+    val useSolidBg = isReducedBlur && showSolidBackgroundInReducedBlur && canScrollToTop
+    val animatedGlassBarBg by animateColorAsState(
+        targetValue = if (useSolidBg) solidBg else Color.Transparent,
+        animationSpec = tween(durationMillis = 160),
+        label = "liquidScreenTopBarBg",
+    )
+    val windowSize = LocalWindowInfo.current.containerSize
+    val isLandscape = windowSize.width > windowSize.height
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (isReducedBlur) Modifier.background(solidBg) else Modifier)
+            .then(if (isReducedBlur && showSolidBackgroundInReducedBlur) Modifier.background(animatedGlassBarBg) else Modifier)
             .doubleTapToScrollTop(
                 enabled = enableDoubleTapScroll,
                 consumeSingleTap = true,
@@ -177,50 +185,99 @@ fun ScreenTopBar(
             .horizontalSafeDrawingPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            modifier = Modifier
-                .then(if (maxContentWidth != Dp.Unspecified) Modifier.widthIn(max = maxContentWidth) else Modifier)
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .height(48.dp),
-        ) {
-            ScreenTopBarIconButton(
-                icon = CantaIcons.ArrowBack,
-                contentDescription = stringResource(Res.string.back),
-                backdrop = backdrop,
-                onClick = { currentOnNavigateBack() },
-                modifier = Modifier.align(Alignment.CenterStart),
-            )
-
+        if (isLandscape) {
+            Row(
+                modifier = Modifier
+                    .then(if (maxContentWidth != Dp.Unspecified) Modifier.widthIn(max = maxContentWidth) else Modifier)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .height(48.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ScreenTopBarIconButton(
+                        icon = CantaIcons.ArrowBack,
+                        contentDescription = stringResource(Res.string.back),
+                        backdrop = backdrop,
+                        onClick = { currentOnNavigateBack() },
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp)
+                            .doubleTapToScrollTop(
+                                enabled = enableDoubleTapScroll,
+                                consumeSingleTap = true,
+                                onScrollToTop = { currentOnScrollToTop?.invoke() },
+                            ),
+                    ) {
+                        ProvideTextStyle(
+                            MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            ),
+                        ) {
+                            title()
+                        }
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    content = actions,
+                )
+            }
+        } else {
             Box(
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 60.dp)
-                    .doubleTapToScrollTop(
-                        enabled = enableDoubleTapScroll,
-                        consumeSingleTap = true,
-                        onScrollToTop = { currentOnScrollToTop?.invoke() },
-                    ),
-                contentAlignment = Alignment.Center,
+                    .then(if (maxContentWidth != Dp.Unspecified) Modifier.widthIn(max = maxContentWidth) else Modifier)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .height(48.dp),
             ) {
-                ProvideTextStyle(
-                    MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
-                ) {
-                    title()
-                }
-            }
+                ScreenTopBarIconButton(
+                    icon = CantaIcons.ArrowBack,
+                    contentDescription = stringResource(Res.string.back),
+                    backdrop = backdrop,
+                    onClick = { currentOnNavigateBack() },
+                    modifier = Modifier.align(Alignment.CenterStart),
+                )
 
-            Row(
-                modifier = Modifier.align(Alignment.CenterEnd),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                content = actions,
-            )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 60.dp)
+                        .doubleTapToScrollTop(
+                            enabled = enableDoubleTapScroll,
+                            consumeSingleTap = true,
+                            onScrollToTop = { currentOnScrollToTop?.invoke() },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ProvideTextStyle(
+                        MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    ) {
+                        title()
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    content = actions,
+                )
+            }
         }
-        if (isReducedBlur && canScrollToTop) {
+        if (useSolidBg) {
             HorizontalDivider(
                 thickness = 0.5.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.28f else 0.38f),
@@ -232,7 +289,7 @@ fun ScreenTopBar(
 /**
  * Circular dual-style icon button matching [ScreenTopBar]:
  * - **Liquid Glass**: `48.dp` frosted circular glass button with 2D elastic press-and-drag.
- * - **Material 3 Expressive**: `44.dp` morphing tonal icon button.
+ * - **Material 3 Expressive**: `44.dp` borderless morphing tonal icon button.
  */
 @Composable
 fun ScreenTopBarIconButton(
@@ -329,7 +386,6 @@ private fun ExpressiveTopBarIconButton(
         animationSpec = ExpressiveMotion.SpatialSpring,
         label = "expressiveTopBarBtnScale",
     )
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Surface(
         modifier = modifier
             .size(44.dp)
@@ -339,10 +395,6 @@ private fun ExpressiveTopBarIconButton(
             },
         shape = RoundedCornerShape(corner),
         color = containerColor,
-        border = BorderStroke(
-            0.5.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.2f else 0.25f),
-        ),
         shadowElevation = 0.dp,
     ) {
         Box(

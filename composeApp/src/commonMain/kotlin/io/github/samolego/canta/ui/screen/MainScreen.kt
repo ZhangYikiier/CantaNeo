@@ -168,11 +168,7 @@ fun MainScreen(
 
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isReducedBlur = LocalReducedBlur.current
-    val pageBg = if (isExpressive) {
-        MaterialTheme.colorScheme.surfaceContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
+    val pageBg = io.github.samolego.canta.ui.component.cantaPageBackgroundColor()
     val activeBackdrop = if (isExpressive || isReducedBlur) {
         null
     } else {
@@ -345,13 +341,13 @@ fun MainScreen(
             }
             val topClearance = statusBarTop + when {
                 isLandscapeLayout -> 56.dp
-                isExpressive -> 68.dp
+                isExpressive -> 70.dp
                 else -> FLOATING_TOP_BAR_HEIGHT
             }
             val bottomClearance = if (isLandscapeLayout) {
                 navBarBottom + if (actionPillVisible) 66.dp else 14.dp
             } else if (isExpressive) {
-                navBarBottom + 78.dp + if (actionPillVisible) 74.dp else 0.dp
+                navBarBottom + 82.dp + if (actionPillVisible) 74.dp else 0.dp
             } else {
                 navBarBottom + FLOATING_BOTTOM_NAV_CLEARANCE + if (actionPillVisible) 64.dp else 0.dp
             }
@@ -604,7 +600,7 @@ fun MainScreen(
                         .horizontalSafeDrawingPadding()
                         .padding(
                             end = if (isExpressive && !isLandscapeLayout) 16.dp else 26.dp + inspectorClearance,
-                            bottom = if (isLandscapeLayout) 14.dp else 86.dp,
+                            bottom = if (isLandscapeLayout) 14.dp else if (isExpressive) 88.dp else 86.dp,
                         )
                         .graphicsLayer {
                             val s = lerp(0.86f, 1f, actionPillProgress)
@@ -1163,7 +1159,7 @@ private fun MainAlphabetFastScroller(
         } else {
             0.dp
         }
-        if (imeBottom > 0.dp) imeBottom + 12.dp else navBarBottom + 80.dp
+        if (imeBottom > 0.dp) imeBottom + 12.dp else navBarBottom + 82.dp
     } else {
         val imeBottom = if (portraitSearchActive) {
             WindowInsets.ime.asPaddingValues().calculateBottomPadding()

@@ -55,8 +55,9 @@ import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 
 private val APP_TILE_SHAPE = RoundedCornerShape(18.dp)
-private val EXPRESSIVE_TILE_SHAPE_REST = RoundedCornerShape(24.dp)
+private val EXPRESSIVE_TILE_SHAPE_REST = RoundedCornerShape(20.dp)
 private val APP_ICON_SHAPE = RoundedCornerShape(12.dp)
+private val EXPRESSIVE_APP_ICON_SHAPE = RoundedCornerShape(14.dp)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -83,7 +84,7 @@ fun AppTile(
         MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.08f)
     }
     val baseColor = when {
-        isExpressive && isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+        isExpressive -> cantaExpressiveCardColor()
         isDark -> MaterialTheme.colorScheme.surfaceContainer
         else -> MaterialTheme.colorScheme.surfaceContainerLowest
     }
@@ -138,14 +139,14 @@ fun AppTile(
         if (hasAnimatedState) {
             val cardCorner by animateDpAsState(
                 targetValue = when {
-                    pressed -> 19.dp
+                    pressed -> 14.dp
                     isSelected || isInspected -> 16.dp
-                    else -> 24.dp
+                    else -> 20.dp
                 },
                 animationSpec = ExpressiveMotion.SpatialDpSpring,
                 label = "appTileCorner",
             )
-            if (cardCorner == 24.dp) EXPRESSIVE_TILE_SHAPE_REST else RoundedCornerShape(cardCorner)
+            if (cardCorner == 20.dp) EXPRESSIVE_TILE_SHAPE_REST else RoundedCornerShape(cardCorner)
         } else {
             EXPRESSIVE_TILE_SHAPE_REST
         }
@@ -153,14 +154,17 @@ fun AppTile(
         APP_TILE_SHAPE
     }
 
-    val borderWidth = when {
-        showBorder -> if (isExpressive) 1.75.dp else 1.25.dp
-        isInspected -> 1.25.dp
-        isExpressive -> 0.5.dp
-        else -> 0.75.dp
-    }
-    val borderStroke = remember(borderWidth, borderColor) {
-        BorderStroke(borderWidth, borderColor)
+    val borderStroke = if (isExpressive) {
+        null
+    } else {
+        val borderWidth = when {
+            showBorder -> 1.25.dp
+            isInspected -> 1.25.dp
+            else -> 0.75.dp
+        }
+        remember(borderWidth, borderColor) {
+            BorderStroke(borderWidth, borderColor)
+        }
     }
 
     Surface(
@@ -304,6 +308,7 @@ fun AppIconImage(
     appIconImage: ImageBitmap?,
     contentDescription: String,
 ) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     if (appIconImage != null) {
         Image(
             bitmap = appIconImage,
@@ -311,7 +316,7 @@ fun AppIconImage(
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .size(APP_ICON_SIZE)
-                .clip(APP_ICON_SHAPE),
+                .clip(if (isExpressive) EXPRESSIVE_APP_ICON_SHAPE else APP_ICON_SHAPE),
         )
     } else {
         Icon(

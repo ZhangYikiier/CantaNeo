@@ -108,25 +108,26 @@ fun ExpressiveBottomNavBar(
     val tabs = AppsType.entries
     val tabsCount = tabs.size
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val navBg = if (isDark) {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLowest
+    }
     val density = LocalDensity.current
     val clampedSurfaceAlpha = surfaceAlpha.coerceIn(0f, 1f)
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer { alpha = clampedSurfaceAlpha }
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(navBg)
             .navigationBarsPadding()
             .horizontalSafeDrawingPadding(),
     ) {
-        HorizontalDivider(
-            thickness = 0.5.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.24f else 0.32f),
-        )
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(72.dp)
+                .height(76.dp)
                 .padding(horizontal = 8.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -251,13 +252,13 @@ fun ExpressiveBottomNavBar(
                                 imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
                                 contentDescription = null,
                                 tint = iconColor,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(24.dp),
                             )
                         }
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = stringResource(tab.label),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = labelColor,
                             maxLines = 1,
@@ -283,21 +284,27 @@ fun ExpressiveVerticalNavRail(
     val tabs = AppsType.entries
     val tabsCount = tabs.size
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val railBg = if (isDark) {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLowest
+    }
     val density = LocalDensity.current
-    val slotHeight = 68.dp
+    val slotHeight = 72.dp
     val railContentHeight = slotHeight * tabsCount
     val slotHeightPx = with(density) { slotHeight.toPx() }
     val indicatorHeight = 32.dp
     val indicatorWidth = 56.dp
 
-    Row(
+    Box(
         modifier = modifier
             .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .width(80.dp)
+            .background(railBg)
             .statusBarsPadding()
             .navigationBarsPadding()
             .horizontalSafeDrawingPadding(),
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
@@ -425,13 +432,13 @@ fun ExpressiveVerticalNavRail(
                                     imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
                                     contentDescription = null,
                                     tint = iconColor,
-                                    modifier = Modifier.size(22.dp),
+                                    modifier = Modifier.size(24.dp),
                                 )
                             }
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = stringResource(tab.label),
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = labelColor,
                                 maxLines = 1,
@@ -442,10 +449,6 @@ fun ExpressiveVerticalNavRail(
                 }
             }
         }
-        VerticalDivider(
-            thickness = 0.5.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.24f else 0.32f),
-        )
     }
 }
 
@@ -461,12 +464,8 @@ fun ExpressiveConnectedButtonGroup(
     itemWidth: Dp = 46.dp,
     shadowAlpha: Float = 1f,
 ) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val outerCorner = height / 2
-    val itemShadow = rememberUnclippedShadowElevation(
-        targetElevation = if (isDark) 2.dp else 3.dp,
-        alpha = shadowAlpha,
-    )
+    val restBg = cantaExpressiveCardColor()
 
     Row(
         modifier = modifier,
@@ -495,7 +494,7 @@ fun ExpressiveConnectedButtonGroup(
             val bgColor by animateColorAsState(
                 targetValue = when {
                     action.active -> MaterialTheme.colorScheme.primaryContainer
-                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    else -> restBg
                 },
                 animationSpec = tween(durationMillis = 160),
                 label = "connectedBg",
@@ -515,18 +514,11 @@ fun ExpressiveConnectedButtonGroup(
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
+                        alpha = shadowAlpha
                     },
                 shape = shape,
                 color = bgColor,
-                border = if (action.active) {
-                    null
-                } else {
-                    BorderStroke(
-                        0.5.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.28f),
-                    )
-                },
-                shadowElevation = itemShadow,
+                shadowElevation = 0.dp,
             ) {
                 Box(
                     modifier = Modifier

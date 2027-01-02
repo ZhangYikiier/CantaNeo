@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -81,6 +83,9 @@ class MainActivity : FragmentActivity() {
                     )
                     disableBarContrastEnforcement()
                 },
+                onHapticFeedbackChanged = { enabled ->
+                    setViewTreeHapticEnabled(window.decorView, enabled)
+                },
                 appViewModelStoreOwner = app,
             )
         }
@@ -125,6 +130,15 @@ class MainActivity : FragmentActivity() {
         if (Build.VERSION.SDK_INT in Build.VERSION_CODES.Q..Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             window.isStatusBarContrastEnforced = false
             window.isNavigationBarContrastEnforced = false
+        }
+    }
+
+    private fun setViewTreeHapticEnabled(view: View, enabled: Boolean) {
+        view.isHapticFeedbackEnabled = enabled
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                setViewTreeHapticEnabled(view.getChildAt(i), enabled)
+            }
         }
     }
 

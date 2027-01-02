@@ -194,11 +194,7 @@ fun SettingsScreen(
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isReducedBlur = LocalReducedBlur.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val pageBg = if (isExpressive) {
-        MaterialTheme.colorScheme.surfaceContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
+    val pageBg = io.github.samolego.canta.ui.component.cantaPageBackgroundColor()
     val activeBackdrop = if (isExpressive || isReducedBlur) {
         null
     } else {

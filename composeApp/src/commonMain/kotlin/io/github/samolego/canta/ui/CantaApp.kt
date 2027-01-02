@@ -88,8 +88,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 
-private object NoOpHapticFeedback : HapticFeedback {
-    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
+private class ToggleableHapticFeedback(
+    var delegate: HapticFeedback,
+    var enabled: Boolean,
+) : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+        if (enabled) {
+            delegate.performHapticFeedback(hapticFeedbackType)
+        }
+    }
 }
 
 /** The app's root composable, shared by the Android, desktop and web entry points. */
@@ -99,6 +106,7 @@ fun CantaApp(
     closeApp: () -> Unit,
     onRootBack: () -> Unit = closeApp,
     onDarkThemeChanged: (Boolean) -> Unit = {},
+    onHapticFeedbackChanged: (Boolean) -> Unit = {},
     appViewModelStoreOwner: ViewModelStoreOwner? = null,
 ) {
     val themeMode by deps.settings.themeModeFlow.collectAsStateWithLifecycle()
@@ -117,7 +125,15 @@ fun CantaApp(
     LaunchedEffect(darkTheme) {
         onDarkThemeChanged(darkTheme)
     }
+    LaunchedEffect(hapticFeedbackEnabled) {
+        onHapticFeedbackChanged(hapticFeedbackEnabled)
+    }
     val platformHaptic = LocalHapticFeedback.current
+    val gatedHaptic = remember {
+        ToggleableHapticFeedback(delegate = platformHaptic, enabled = hapticFeedbackEnabled)
+    }
+    gatedHaptic.delegate = platformHaptic
+    gatedHaptic.enabled = hapticFeedbackEnabled
     CantaTheme(
         darkTheme = darkTheme,
         uiStyle = uiStyle,
@@ -128,15 +144,11 @@ fun CantaApp(
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = if (uiStyle == AppUiStyle.MATERIAL_EXPRESSIVE) {
-                MaterialTheme.colorScheme.surfaceContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
+            color = io.github.samolego.canta.ui.component.cantaPageBackgroundColor(),
         ) {
             CompositionLocalProvider(
                 LocalOverscrollFactory provides null,
-                LocalHapticFeedback provides if (hapticFeedbackEnabled) platformHaptic else NoOpHapticFeedback,
+                LocalHapticFeedback provides gatedHaptic,
             ) {
                 CantaNavigation(deps, closeApp, onRootBack, uiStyle, appViewModelStoreOwner)
             }

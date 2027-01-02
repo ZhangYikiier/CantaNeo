@@ -200,7 +200,7 @@ fun CantaDialog(
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isReducedBlur = LocalReducedBlur.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val shape = RoundedCornerShape(if (isExpressive) 32.dp else 28.dp)
+    val shape = RoundedCornerShape(if (isExpressive) 28.dp else 28.dp)
     val direction = if (backEdge == 0) 1f else -1f
 
     val haptic = LocalHapticFeedback.current
@@ -524,7 +524,7 @@ fun CantaDialog(
             }
             if (isExpressive || isReducedBlur) {
                 val m3eShadow = rememberUnclippedShadowElevation(
-                    targetElevation = if (isExpressive) 10.dp else 8.dp,
+                    targetElevation = if (isExpressive) 6.dp else 8.dp,
                     alpha = cardAlpha,
                 )
                 Surface(
@@ -539,10 +539,14 @@ fun CantaDialog(
                     } else {
                         Color(0xFFFFFFFF)
                     },
-                    border = BorderStroke(
-                        if (isExpressive) 0.5.dp else 0.75.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.30f),
-                    ),
+                    border = if (isExpressive) {
+                        null
+                    } else {
+                        BorderStroke(
+                            0.75.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.30f),
+                        )
+                    },
                     shadowElevation = m3eShadow,
                 ) {
                     cardInner(Modifier)
