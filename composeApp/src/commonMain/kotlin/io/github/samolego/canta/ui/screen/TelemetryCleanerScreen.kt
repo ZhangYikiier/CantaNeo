@@ -161,6 +161,7 @@ import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import io.github.samolego.canta.util.buildPinyinSearchIndex
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -923,12 +924,23 @@ fun TelemetryCleanerScreen(
 
             }
 
+            val hasTelemetryDialog = inspectedApp != null || activeDialog != null
+            var keepActionPillBackdrop by remember { mutableStateOf(hasTelemetryDialog) }
+            LaunchedEffect(hasTelemetryDialog) {
+                if (hasTelemetryDialog) {
+                    keepActionPillBackdrop = true
+                } else {
+                    delay(360L)
+                    keepActionPillBackdrop = false
+                }
+            }
+            val recordActionPillBackdrop = hasTelemetryDialog || keepActionPillBackdrop
             // Portrait floating action pill anchored at bottom-right outside layerBackdrop.
             if (!isTwoColumn && actionPillProgress > 0.005f) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (actionPillBackdrop != null) Modifier.layerBackdrop(actionPillBackdrop) else Modifier),
+                        .then(if (actionPillBackdrop != null && recordActionPillBackdrop) Modifier.layerBackdrop(actionPillBackdrop) else Modifier),
                 ) {
                     Box(
                         modifier = Modifier
@@ -1074,7 +1086,7 @@ fun TelemetryCleanerScreen(
                 },
             )
 
-            val activeDialogBackdrop = if (!isTwoColumn && actionPillProgress > 0.005f) dialogOverlayBackdrop else activeBackdrop
+            val activeDialogBackdrop = if (!isTwoColumn && actionPillProgress > 0.005f && recordActionPillBackdrop) dialogOverlayBackdrop else activeBackdrop
             CompositionLocalProvider(LocalLiquidBackdrop provides activeDialogBackdrop) {
             inspectedApp?.let { info ->
                 AppInfoDialog(

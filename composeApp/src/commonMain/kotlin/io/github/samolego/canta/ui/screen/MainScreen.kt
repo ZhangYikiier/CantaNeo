@@ -129,6 +129,7 @@ import io.github.samolego.canta.ui.viewmodel.MainDialog
 import io.github.samolego.canta.ui.viewmodel.MainViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -353,6 +354,22 @@ fun MainScreen(
                 showMoreOptionsMenu ||
                 inspectedApp != null ||
                 mainViewModel.dialog != null
+            val showRiskDialog by settingsViewModel.showRiskDialog.collectAsStateWithLifecycle()
+            val hasMainOverlay = showFiltersMenu ||
+                showMoreOptionsMenu ||
+                (!useSplitInspector && inspectedApp != null) ||
+                mainViewModel.dialog != null ||
+                showRiskDialog
+            var keepScrollerBackdrop by remember { mutableStateOf(hasMainOverlay) }
+            LaunchedEffect(hasMainOverlay) {
+                if (hasMainOverlay) {
+                    keepScrollerBackdrop = true
+                } else {
+                    delay(360L)
+                    keepScrollerBackdrop = false
+                }
+            }
+            val recordScrollerBackdrop = hasMainOverlay || keepScrollerBackdrop
 
             // Predictive back dismisses the split inspector pane smoothly on wide landscape screens.
             PlatformPagePredictiveBackHandler(
@@ -725,7 +742,7 @@ fun MainScreen(
                 appListViewModel = appListViewModel,
                 gridState = gridStates[pagerState.currentPage],
                 activeBackdrop = if (actionPillProgress > 0.005f) actionPillCombinedBackdrop else activeBackdrop,
-                scrollerBackdrop = scrollerBackdrop,
+                scrollerBackdrop = if (recordScrollerBackdrop) scrollerBackdrop else null,
                 isLandscapeLayout = isLandscapeLayout,
                 isExpressive = isExpressive,
                 portraitSearchActive = portraitImeAware,
@@ -1067,7 +1084,7 @@ fun MainScreen(
                 val layers = buildList<Backdrop>(4) {
                     add(activeBackdrop)
                     if (actionPillBackdrop != null && hasActionPill) add(actionPillBackdrop)
-                    if (scrollerBackdrop != null && isScrollerVisible) add(scrollerBackdrop)
+                    if (scrollerBackdrop != null && recordScrollerBackdrop && isScrollerVisible) add(scrollerBackdrop)
                     if (inspectorBackdrop != null && isInspectorVisible) add(inspectorBackdrop)
                 }
                 if (layers.size == 1) activeBackdrop
@@ -1117,6 +1134,7 @@ fun MainScreen(
                     handler = handler,
                     platform = platform,
                     mainViewModel = mainViewModel,
+                    showRiskDialog = showRiskDialog,
                     settingsViewModel = settingsViewModel,
                     closeApp = closeApp,
                     onNavigateToLogs = { navigateToPage(Screen.Logs.route) },
@@ -1235,13 +1253,12 @@ private fun MainDialogs(
     handler: CantaHandler,
     platform: CantaPlatform,
     mainViewModel: MainViewModel,
+    showRiskDialog: Boolean,
     settingsViewModel: SettingsViewModel,
     closeApp: () -> Unit,
     onNavigateToLogs: () -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
-    val showRiskDialog by settingsViewModel.showRiskDialog.collectAsStateWithLifecycle()
-
     if (showRiskDialog) {
         NoWarrantyDialog(onProceed = settingsViewModel::acceptRiskDialog, onCancel = closeApp)
     }

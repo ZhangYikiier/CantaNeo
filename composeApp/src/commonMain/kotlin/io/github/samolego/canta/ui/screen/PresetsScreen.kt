@@ -190,6 +190,7 @@ import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.PresetsViewModel
 import io.github.samolego.canta.util.buildPinyinSearchIndex
 import io.github.samolego.canta.util.buildPinyinSortKey
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -433,11 +434,25 @@ fun PresetsScreen(
                 },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
+            val hasPresetOverlay = activeMenuPreset != null ||
+                overviewPresetUuid != null ||
+                diffPresetUuid != null ||
+                dialogKey != null
+            var keepFabBackdrop by remember { mutableStateOf(hasPresetOverlay) }
+            LaunchedEffect(hasPresetOverlay) {
+                if (hasPresetOverlay) {
+                    keepFabBackdrop = true
+                } else {
+                    delay(360L)
+                    keepFabBackdrop = false
+                }
+            }
+            val recordFabBackdrop = hasPresetOverlay || keepFabBackdrop
             if (presets.isNotEmpty() && trimmedQuery.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (fabBackdrop != null) Modifier.layerBackdrop(fabBackdrop) else Modifier),
+                        .then(if (fabBackdrop != null && recordFabBackdrop) Modifier.layerBackdrop(fabBackdrop) else Modifier),
                 ) {
                     Box(
                         modifier = Modifier
@@ -457,7 +472,7 @@ fun PresetsScreen(
                 }
             }
 
-            val presetOverlayBackdrop = if (presets.isNotEmpty() && trimmedQuery.isEmpty()) fabCombinedBackdrop else activeBackdrop
+            val presetOverlayBackdrop = if (presets.isNotEmpty() && trimmedQuery.isEmpty() && recordFabBackdrop) fabCombinedBackdrop else activeBackdrop
             val menuTarget = activeMenuPreset ?: lastMenuPreset
             if (menuTarget != null) {
                 LiquidGlassAnchoredMenu(
