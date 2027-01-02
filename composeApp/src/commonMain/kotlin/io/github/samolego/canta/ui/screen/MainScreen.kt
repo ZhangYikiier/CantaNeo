@@ -96,6 +96,7 @@ import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.CantaPullToRefresh
 import io.github.samolego.canta.ui.component.CantaRefreshState
 import io.github.samolego.canta.ui.component.CantaTopBar
+import io.github.samolego.canta.ui.component.ExpressiveBottomNavBar
 import io.github.samolego.canta.ui.component.ExpressiveVerticalNavRail
 import io.github.samolego.canta.ui.component.LiquidActionPill
 import io.github.samolego.canta.ui.component.LiquidVerticalNavRail

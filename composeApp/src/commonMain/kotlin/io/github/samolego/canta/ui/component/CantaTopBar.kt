@@ -727,7 +727,16 @@ private fun ExpressiveTopBarContent(
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
     }
     Box(
-        modifier = modifierSafePortrait(canScrollToTop, currentOnTitleDoubleTap),
+        modifier = Modifier
+            .fillMaxWidth()
+            .doubleTapToScrollTop(
+                enabled = canScrollToTop,
+                consumeSingleTap = true,
+                onScrollToTop = { currentOnTitleDoubleTap() },
+            )
+            .statusBarsPadding()
+            .horizontalSafeDrawingPadding()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
         Surface(
             modifier = Modifier
@@ -859,20 +868,6 @@ private fun ExpressiveTopBarContent(
         }
     }
 }
-
-private fun Modifier.modifierSafePortrait(
-    canScrollToTop: Boolean,
-    onTitleDoubleTap: () -> Unit,
-): Modifier = this
-    .fillMaxWidth()
-    .doubleTapToScrollTop(
-        enabled = canScrollToTop,
-        consumeSingleTap = true,
-        onScrollToTop = onTitleDoubleTap,
-    )
-    .statusBarsPadding()
-    .horizontalSafeDrawingPadding()
-    .padding(horizontal = 16.dp, vertical = 6.dp)
 
 @Composable
 private fun TopBarDraggableActionsPill(
