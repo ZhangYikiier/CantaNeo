@@ -36,6 +36,7 @@ class SettingsViewModel(
     val dynamicColorEnabled: StateFlow<Boolean> = settingsStore.dynamicColorEnabledFlow
     val customSeedColor: StateFlow<Int> = settingsStore.customSeedColorFlow
     val hapticFeedbackEnabled: StateFlow<Boolean> = settingsStore.hapticFeedbackEnabledFlow
+    val powerSaveGuardEnabled: StateFlow<Boolean> = settingsStore.powerSaveGuardEnabledFlow
 
     /** Set once the user accepted the disclaimer without "never show again". */
     private val riskAcceptedThisSession = MutableStateFlow(false)
@@ -68,5 +69,6 @@ class SettingsViewModel(
     fun saveDynamicColorEnabled(enabled: Boolean) = save { setDynamicColorEnabled(enabled) }
     fun saveCustomSeedColor(argb: Int) = save { setCustomSeedColor(argb) }
     fun saveHapticFeedbackEnabled(enabled: Boolean) = save { setHapticFeedbackEnabled(enabled) }
+    fun savePowerSaveGuardEnabled(enabled: Boolean) = save { setPowerSaveGuardEnabled(enabled) }
 
 }

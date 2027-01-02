@@ -67,6 +67,7 @@ class CantaSettings(storage: AppBlobStorage) {
     val dynamicColorEnabledFlow: StateFlow<Boolean> = field { !it.dynamicColorDisabled }
     val customSeedColorFlow: StateFlow<Int> = field { it.customSeedColor }
     val hapticFeedbackEnabledFlow: StateFlow<Boolean> = field { !it.hapticFeedbackDisabled }
+    val powerSaveGuardEnabledFlow: StateFlow<Boolean> = field { !it.powerSaveGuardDisabled }
 
     suspend fun setAutoUpdateBloatList(autoUpdate: Boolean) = update { it.copy(autoUpdateBloatList = autoUpdate) }
     suspend fun setDisableRiskDialog(disable: Boolean) = update { it.copy(disableRiskDialog = disable) }
@@ -102,4 +103,5 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setDynamicColorEnabled(enabled: Boolean) = update { it.copy(dynamicColorDisabled = !enabled) }
     suspend fun setCustomSeedColor(argb: Int) = update { it.copy(customSeedColor = argb) }
     suspend fun setHapticFeedbackEnabled(enabled: Boolean) = update { it.copy(hapticFeedbackDisabled = !enabled) }
+    suspend fun setPowerSaveGuardEnabled(enabled: Boolean) = update { it.copy(powerSaveGuardDisabled = !enabled) }
 }

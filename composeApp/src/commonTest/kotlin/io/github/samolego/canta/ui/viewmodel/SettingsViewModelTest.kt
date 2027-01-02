@@ -224,4 +224,23 @@ class SettingsViewModelTest {
         reopenedSettings.hapticFeedbackEnabledFlow.first { it }
         assertEquals(true, reopened.hapticFeedbackEnabled.value)
     }
+
+    @Test
+    fun powerSaveGuardEnabledDefaultsTrueAndPersists() = runTest {
+        val storage = MemoryStorage()
+        val settings = CantaSettings(storage)
+        val viewModel = SettingsViewModel(settings)
+        assertEquals(true, viewModel.powerSaveGuardEnabled.value)
+
+        viewModel.savePowerSaveGuardEnabled(false)
+        settings.powerSaveGuardEnabledFlow.first { !it }
+
+        val reopenedSettings = CantaSettings(storage)
+        val reopened = SettingsViewModel(reopenedSettings)
+        assertEquals(false, reopened.powerSaveGuardEnabled.value)
+
+        reopened.savePowerSaveGuardEnabled(true)
+        reopenedSettings.powerSaveGuardEnabledFlow.first { it }
+        assertEquals(true, reopened.powerSaveGuardEnabled.value)
+    }
 }

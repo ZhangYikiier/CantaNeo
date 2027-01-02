@@ -252,7 +252,7 @@
     <string name="settings_group_privilege">权限与通道</string>
     <string name="settings_group_appearance">外观与交互</string>
     <string name="settings_category_privilege_desc">管理 Root、Shizuku、Dhizuku 通道与设备用户</string>
-    <string name="settings_category_appearance_desc">界面风格、主题模式、动态取色、预测性返回与震动反馈</string>
+    <string name="settings_category_appearance_desc">界面风格、主题模式、动态取色、预测性返回、震动与省电守护</string>
     <string name="settings_category_advanced_title">安全与高级</string>
     <string name="settings_category_advanced_desc">身份认证、标注源更新与高级选项</string>
     <string name="settings_group_theme">外观</string>
@@ -272,6 +272,8 @@
     <string name="custom_theme_color_invalid">请输入有效的 6 位十六进制色值</string>
     <string name="haptic_feedback_title">震动反馈</string>
     <string name="haptic_feedback_description">操作交互及列表滑动到顶部/底部时触发触觉反馈，关闭后全局不再震动</string>
+    <string name="power_save_guard_title">省电守护</string>
+    <string name="power_save_guard_description">开启后在系统省电模式下自动降级模糊特效并关闭震动，关闭后保留全部特效与反馈</string>
     <string name="theme_mode_title">主题选择</string>
     <string name="theme_mode_system">跟随系统</string>
     <string name="theme_mode_light">亮色模式</string>

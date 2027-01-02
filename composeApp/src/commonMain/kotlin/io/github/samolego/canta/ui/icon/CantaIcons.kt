@@ -102,6 +102,12 @@ object CantaIcons {
         ))
     }
 
+    val BatterySaver: ImageVector by lazy {
+        vector("BatterySaver", autoMirror = false, paths = listOf(
+            "M16 4h-2V2h-4v2H8c-.55 0-1 .45-1 1v16c0 .55.45 1 1 1h8c.55 0 1-.45 1-1V5c0-.55-.45-1-1-1zM15 14h-2v2h-2v-2H9v-2h2v-2h2v2h2v2z" to 1f,
+        ))
+    }
+
     val Block: ImageVector by lazy {
         vector("Block", autoMirror = false, paths = listOf(
             "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z" to 1f,

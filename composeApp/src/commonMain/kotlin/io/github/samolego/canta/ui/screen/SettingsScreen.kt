@@ -75,6 +75,8 @@ import io.github.samolego.canta.generated.resources.dynamic_color_title
 import io.github.samolego.canta.generated.resources.haptic_feedback_description
 import io.github.samolego.canta.generated.resources.haptic_feedback_title
 import io.github.samolego.canta.generated.resources.logs
+import io.github.samolego.canta.generated.resources.power_save_guard_description
+import io.github.samolego.canta.generated.resources.power_save_guard_title
 import io.github.samolego.canta.generated.resources.predictive_back_description
 import io.github.samolego.canta.generated.resources.predictive_back_title
 import io.github.samolego.canta.generated.resources.require_auth_setting
@@ -195,6 +197,8 @@ internal fun rememberSettingsSearchEntries(
     val predictiveBackDesc = stringResource(Res.string.predictive_back_description)
     val hapticTitle = stringResource(Res.string.haptic_feedback_title)
     val hapticDesc = stringResource(Res.string.haptic_feedback_description)
+    val powerSaveGuardTitle = stringResource(Res.string.power_save_guard_title)
+    val powerSaveGuardDesc = stringResource(Res.string.power_save_guard_description)
     val authTitle = stringResource(Res.string.require_auth_setting)
     val authDesc = stringResource(Res.string.require_auth_setting_desc)
     val autoUpdateTitle = stringResource(Res.string.auto_update_bloat_list)
@@ -220,7 +224,7 @@ internal fun rememberSettingsSearchEntries(
         capabilities, primaryColor, uiStyleSummary, themeModeSummary,
         privilegeCategory, appearanceCategory, advancedCategory, aboutCategory,
         deviceUserTitle, rootTitle, shizukuTitle, dhizukuTitle,
-        uiStyleTitle, themeTitle, dynamicColorTitle, customColorTitle, predictiveBackTitle, hapticTitle,
+        uiStyleTitle, themeTitle, dynamicColorTitle, customColorTitle, predictiveBackTitle, hapticTitle, powerSaveGuardTitle, powerSaveGuardDesc,
         authTitle, autoUpdateTitle, allowUnsafeTitle, bloatUrlTitle, commitsUrlTitle,
         aboutTitle, logsTitle, disclaimerTitle, openSourceTitle, sponsorTitle,
     ) {
@@ -266,6 +270,7 @@ internal fun rememberSettingsSearchEntries(
             add(entry("custom_color", customColorTitle, customColorDesc, appearanceCategory, Screen.SettingsAppearance.route, "seed color hex palette 自定义 颜色 色板 主题色", CantaIcons.AutoAwesome, primaryColor))
             add(entry("predictive_back", predictiveBackTitle, predictiveBackDesc, appearanceCategory, Screen.SettingsAppearance.route, "back gesture animation 预测性 返回 动画 手势", CantaIcons.Undo, Color(0xFF14B8A6)))
             add(entry("haptic", hapticTitle, hapticDesc, appearanceCategory, Screen.SettingsAppearance.route, "haptic vibration 震动 振动 触觉", CantaIcons.Vibration, Color(0xFFEC4899)))
+            add(entry("power_save_guard", powerSaveGuardTitle, powerSaveGuardDesc, appearanceCategory, Screen.SettingsAppearance.route, "battery power save guard 省电 守护 模糊 特效 震动", CantaIcons.BatterySaver, Color(0xFF10B981)))
             add(entry("auth", authTitle, authDesc, advancedCategory, Screen.SettingsAdvanced.route, "biometric fingerprint lock 身份 认证 指纹 人脸", CantaIcons.Lock, Color(0xFFEF4444)))
             add(entry("auto_update", autoUpdateTitle, autoUpdateDesc, advancedCategory, Screen.SettingsAdvanced.route, "uad update list 自动 更新 标注", CantaIcons.Update, Color(0xFF3B82F6)))
             add(entry("unsafe", allowUnsafeTitle, allowUnsafeDesc, advancedCategory, Screen.SettingsAdvanced.route, "unsafe danger 危险 勿删", CantaIcons.Dangerous, Color(0xFFEF4444)))
@@ -472,7 +477,7 @@ fun SettingsScreen(
                         .padding(top = topPadding, bottom = bottomPadding),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    val coreCategorySection: @Composable () -> Unit = {
+                    val privilegeCategorySection: @Composable () -> Unit = {
                         if (searchCapabilities.hasPrivilegeSection) {
                             SaltSectionTitle(privilegeCategory, horizontalPadding = titleHPad)
                             SaltRoundedGroup(horizontalPadding = groupHPad) {
@@ -487,6 +492,8 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                    }
+                    val appearanceCategorySection: @Composable () -> Unit = {
                         SaltSectionTitle(appearanceCategory, horizontalPadding = titleHPad)
                         SaltRoundedGroup(horizontalPadding = groupHPad) {
                             SettingsItem(
@@ -494,17 +501,21 @@ fun SettingsScreen(
                                 description = "$uiStyleSummary · $themeModeSummary · ${stringResource(Res.string.settings_category_appearance_desc)}",
                                 icon = CantaIcons.Palette,
                                 iconTint = Color(0xFF8B5CF6),
-                                position = SettingRowPosition.TOP,
+                                position = SettingRowPosition.SINGLE,
                                 onClick = onNavigateToAppearance,
                                 trailing = { NavChevron() },
                             )
-                            SaltGroupDivider()
+                        }
+                    }
+                    val advancedCategorySection: @Composable () -> Unit = {
+                        SaltSectionTitle(advancedCategory, horizontalPadding = titleHPad)
+                        SaltRoundedGroup(horizontalPadding = groupHPad) {
                             SettingsItem(
                                 title = advancedCategory,
                                 description = stringResource(Res.string.settings_category_advanced_desc),
                                 icon = CantaIcons.Build,
                                 iconTint = Color(0xFF64748B),
-                                position = SettingRowPosition.BOTTOM,
+                                position = SettingRowPosition.SINGLE,
                                 onClick = onNavigateToAdvanced,
                                 trailing = { NavChevron() },
                             )
@@ -534,12 +545,29 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalAlignment = Alignment.Top,
                         ) {
-                            Column(modifier = Modifier.weight(1f)) { coreCategorySection() }
-                            Column(modifier = Modifier.weight(1f)) { aboutCategorySection() }
+                            Column(modifier = Modifier.weight(1f)) {
+                                if (searchCapabilities.hasPrivilegeSection) {
+                                    privilegeCategorySection()
+                                    appearanceCategorySection()
+                                } else {
+                                    appearanceCategorySection()
+                                    advancedCategorySection()
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                if (searchCapabilities.hasPrivilegeSection) {
+                                    advancedCategorySection()
+                                    aboutCategorySection()
+                                } else {
+                                    aboutCategorySection()
+                                }
+                            }
                         }
                     } else {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            coreCategorySection()
+                            privilegeCategorySection()
+                            appearanceCategorySection()
+                            advancedCategorySection()
                             aboutCategorySection()
                         }
                     }

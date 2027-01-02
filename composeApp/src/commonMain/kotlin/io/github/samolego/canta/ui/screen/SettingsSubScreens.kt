@@ -112,6 +112,8 @@ import io.github.samolego.canta.generated.resources.dynamic_color_m3e_only
 import io.github.samolego.canta.generated.resources.dynamic_color_title
 import io.github.samolego.canta.generated.resources.haptic_feedback_description
 import io.github.samolego.canta.generated.resources.haptic_feedback_title
+import io.github.samolego.canta.generated.resources.power_save_guard_description
+import io.github.samolego.canta.generated.resources.power_save_guard_title
 import io.github.samolego.canta.generated.resources.predictive_back_description
 import io.github.samolego.canta.generated.resources.predictive_back_title
 import io.github.samolego.canta.generated.resources.require_auth_setting
@@ -389,6 +391,7 @@ fun SettingsAppearanceScreen(
     val customSeedColor by settingsViewModel.customSeedColor.collectAsStateWithLifecycle()
     val predictiveBackEnabled by settingsViewModel.predictiveBackEnabled.collectAsStateWithLifecycle()
     val hapticFeedbackEnabled by settingsViewModel.hapticFeedbackEnabled.collectAsStateWithLifecycle()
+    val powerSaveGuardEnabled by settingsViewModel.powerSaveGuardEnabled.collectAsStateWithLifecycle()
 
     var showUiStyleMenu by remember { mutableStateOf(false) }
     var uiStyleMenuAnchor by remember { mutableStateOf(Offset.Zero) }
@@ -664,10 +667,21 @@ fun SettingsAppearanceScreen(
                     description = stringResource(Res.string.haptic_feedback_description),
                     icon = CantaIcons.Vibration,
                     iconTint = Color(0xFFEC4899),
-                    position = SettingRowPosition.BOTTOM,
+                    position = SettingRowPosition.MIDDLE,
                     modifier = registerSearchAnchor("haptic"),
                     checked = hapticFeedbackEnabled,
                     onCheckedChange = settingsViewModel::saveHapticFeedbackEnabled,
+                )
+                SaltGroupDivider()
+                SwitchSettingsItem(
+                    title = stringResource(Res.string.power_save_guard_title),
+                    description = stringResource(Res.string.power_save_guard_description),
+                    icon = CantaIcons.BatterySaver,
+                    iconTint = Color(0xFF10B981),
+                    position = SettingRowPosition.BOTTOM,
+                    modifier = registerSearchAnchor("power_save_guard"),
+                    checked = powerSaveGuardEnabled,
+                    onCheckedChange = settingsViewModel::savePowerSaveGuardEnabled,
                 )
             }
         }

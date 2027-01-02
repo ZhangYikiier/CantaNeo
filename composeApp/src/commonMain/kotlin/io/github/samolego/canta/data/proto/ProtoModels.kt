@@ -39,6 +39,7 @@ data class AppSettingsProto(
     @ProtoNumber(18) val dynamicColorDisabled: Boolean = false,
     @ProtoNumber(19) val customSeedColor: Int = 0,
     @ProtoNumber(20) val hapticFeedbackDisabled: Boolean = false,
+    @ProtoNumber(21) val powerSaveGuardDisabled: Boolean = false,
 )
 
 @Serializable
