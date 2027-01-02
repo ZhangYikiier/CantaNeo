@@ -89,6 +89,7 @@ import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
@@ -217,6 +218,12 @@ fun TelemetryCleanerScreen(
             drawRect(pageBg)
             drawContent()
         }
+    }
+    val actionPillBackdrop = if (isExpressive || LocalReducedBlur.current) null else rememberLayerBackdrop()
+    val dialogOverlayBackdrop = if (activeBackdrop != null && actionPillBackdrop != null) {
+        rememberCombinedBackdrop(activeBackdrop, actionPillBackdrop)
+    } else {
+        activeBackdrop
     }
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -920,47 +927,53 @@ fun TelemetryCleanerScreen(
             if (!isTwoColumn && actionPillProgress > 0.005f) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .navigationBarsPadding()
-                        .horizontalSafeDrawingPadding()
-                        .padding(end = 16.dp, bottom = 16.dp)
-                        .graphicsLayer {
-                            val s = lerp(0.86f, 1f, actionPillProgress)
-                            scaleX = s
-                            scaleY = s
-                            translationY = 20.dp.toPx() * (1f - actionPillProgress)
-                        },
+                        .fillMaxSize()
+                        .then(if (actionPillBackdrop != null) Modifier.layerBackdrop(actionPillBackdrop) else Modifier),
                 ) {
-                    LiquidActionPill(
-                        label = stringResource(
-                            if (showReinstallAction) Res.string.fab_reinstall_count
-                            else Res.string.fab_action_count,
-                            displayActionCount,
-                        ),
-                        icon = if (showReinstallAction) {
-                            CantaIcons.InstallMobile
-                        } else if (handler.supportsAppControlModes) {
-                            CantaIcons.Tune
-                        } else {
-                            CantaIcons.Delete
-                        },
-                        isOperating = appListViewModel.isOperating,
-                        tint = if (showReinstallAction) {
-                            MaterialTheme.colorScheme.tertiaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.errorContainer
-                        },
-                        contentColor = if (showReinstallAction) {
-                            MaterialTheme.colorScheme.onTertiaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onErrorContainer
-                        },
-                        backdrop = activeBackdrop,
-                        predictiveBackProgress = selectionBackProgress,
-                        swipeEdge = selectionBackEdge,
-                        surfaceAlpha = actionPillProgress,
-                        onClick = triggerPrimaryAction,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .navigationBarsPadding()
+                            .horizontalSafeDrawingPadding()
+                            .padding(end = 16.dp, bottom = 16.dp)
+                            .graphicsLayer {
+                                val s = lerp(0.86f, 1f, actionPillProgress)
+                                scaleX = s
+                                scaleY = s
+                                translationY = 20.dp.toPx() * (1f - actionPillProgress)
+                            },
+                    ) {
+                        LiquidActionPill(
+                            label = stringResource(
+                                if (showReinstallAction) Res.string.fab_reinstall_count
+                                else Res.string.fab_action_count,
+                                displayActionCount,
+                            ),
+                            icon = if (showReinstallAction) {
+                                CantaIcons.InstallMobile
+                            } else if (handler.supportsAppControlModes) {
+                                CantaIcons.Tune
+                            } else {
+                                CantaIcons.Delete
+                            },
+                            isOperating = appListViewModel.isOperating,
+                            tint = if (showReinstallAction) {
+                                MaterialTheme.colorScheme.tertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.errorContainer
+                            },
+                            contentColor = if (showReinstallAction) {
+                                MaterialTheme.colorScheme.onTertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onErrorContainer
+                            },
+                            backdrop = activeBackdrop,
+                            predictiveBackProgress = selectionBackProgress,
+                            swipeEdge = selectionBackEdge,
+                            surfaceAlpha = actionPillProgress,
+                            onClick = triggerPrimaryAction,
+                        )
+                    }
                 }
             }
 
@@ -1061,6 +1074,8 @@ fun TelemetryCleanerScreen(
                 },
             )
 
+            val activeDialogBackdrop = if (!isTwoColumn && actionPillProgress > 0.005f) dialogOverlayBackdrop else activeBackdrop
+            CompositionLocalProvider(LocalLiquidBackdrop provides activeDialogBackdrop) {
             inspectedApp?.let { info ->
                 AppInfoDialog(
                     appInfo = info,
@@ -1197,6 +1212,7 @@ fun TelemetryCleanerScreen(
                     )
                 }
                 null -> Unit
+            }
             }
         }
     }

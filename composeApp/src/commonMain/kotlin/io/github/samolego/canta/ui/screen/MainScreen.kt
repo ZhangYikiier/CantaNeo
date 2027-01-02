@@ -182,20 +182,10 @@ fun MainScreen(
     } else {
         activeBackdrop
     }
-    val scrollerOverlayBackdrop = if (activeBackdrop != null && scrollerBackdrop != null) {
-        rememberCombinedBackdrop(activeBackdrop, scrollerBackdrop)
-    } else {
-        activeBackdrop
-    }
     val inspectorOverlayBackdrop = if (activeBackdrop != null && inspectorBackdrop != null) {
         rememberCombinedBackdrop(activeBackdrop, inspectorBackdrop)
     } else {
         activeBackdrop
-    }
-    val fullOverlayBackdrop = if (scrollerOverlayBackdrop != null && inspectorBackdrop != null) {
-        rememberCombinedBackdrop(scrollerOverlayBackdrop, inspectorBackdrop)
-    } else {
-        inspectorOverlayBackdrop
     }
 
     var showFiltersMenu by remember { mutableStateOf(false) }
@@ -1069,12 +1059,19 @@ fun MainScreen(
                 }
             }
 
-            // Include the index rail and split inspector pane in the backdrop sampled by overlays above them.
-            val overlayBackdrop = when {
-                scrollerBackdrop != null && isScrollerVisible && isInspectorVisible -> fullOverlayBackdrop
-                scrollerBackdrop != null && isScrollerVisible -> scrollerOverlayBackdrop
-                isInspectorVisible -> inspectorOverlayBackdrop
-                else -> activeBackdrop
+            // Include the floating action pill, index rail, and split inspector pane in the backdrop sampled by overlays above them.
+            val hasActionPill = actionPillProgress > 0.005f
+            val overlayBackdrop = if (activeBackdrop == null) {
+                null
+            } else {
+                val layers = buildList<Backdrop>(4) {
+                    add(activeBackdrop)
+                    if (actionPillBackdrop != null && hasActionPill) add(actionPillBackdrop)
+                    if (scrollerBackdrop != null && isScrollerVisible) add(scrollerBackdrop)
+                    if (inspectorBackdrop != null && isInspectorVisible) add(inspectorBackdrop)
+                }
+                if (layers.size == 1) activeBackdrop
+                else rememberCombinedBackdrop(*layers.toTypedArray())
             }
 
             // In-window Liquid Glass popover menus (outside layerBackdrop to prevent recursive capture).

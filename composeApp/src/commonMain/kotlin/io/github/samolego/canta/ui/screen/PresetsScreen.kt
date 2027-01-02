@@ -289,6 +289,12 @@ fun PresetsScreen(
             drawContent()
         }
     }
+    val fabBackdrop = if (isExpressive || LocalReducedBlur.current) null else rememberLayerBackdrop()
+    val fabCombinedBackdrop = if (activeBackdrop != null && fabBackdrop != null) {
+        rememberCombinedBackdrop(activeBackdrop, fabBackdrop)
+    } else {
+        activeBackdrop
+    }
 
     val closeDialog: () -> Unit = { dialogKey = null }
 
@@ -430,28 +436,35 @@ fun PresetsScreen(
             if (presets.isNotEmpty() && trimmedQuery.isEmpty()) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .navigationBarsPadding()
-                        .horizontalSafeDrawingPadding()
-                        .padding(16.dp),
+                        .fillMaxSize()
+                        .then(if (fabBackdrop != null) Modifier.layerBackdrop(fabBackdrop) else Modifier),
                 ) {
-                    ExpandableFAB(
-                        onBottomClick = { dialogKey = "create" },
-                        bottomDescription = stringResource(Res.string.create_preset),
-                        topDescription = stringResource(Res.string.import_preset),
-                        expandDescription = stringResource(Res.string.more_options),
-                        onTopClick = { dialogKey = "import" }
-                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .navigationBarsPadding()
+                            .horizontalSafeDrawingPadding()
+                            .padding(16.dp),
+                    ) {
+                        ExpandableFAB(
+                            onBottomClick = { dialogKey = "create" },
+                            bottomDescription = stringResource(Res.string.create_preset),
+                            topDescription = stringResource(Res.string.import_preset),
+                            expandDescription = stringResource(Res.string.more_options),
+                            onTopClick = { dialogKey = "import" }
+                        )
+                    }
                 }
             }
 
+            val presetOverlayBackdrop = if (presets.isNotEmpty() && trimmedQuery.isEmpty()) fabCombinedBackdrop else activeBackdrop
             val menuTarget = activeMenuPreset ?: lastMenuPreset
             if (menuTarget != null) {
                 LiquidGlassAnchoredMenu(
                     visible = activeMenuPreset != null,
                     anchorBottomEnd = activeMenuAnchor,
                     onDismiss = { activeMenuPreset = null },
-                    backdrop = activeBackdrop,
+                    backdrop = presetOverlayBackdrop,
                     width = 156.dp,
                     entries = listOf(
                         GlassSlidingMenuEntry(
@@ -531,6 +544,7 @@ fun PresetsScreen(
                 )
             }
 
+            CompositionLocalProvider(LocalLiquidBackdrop provides presetOverlayBackdrop) {
             overviewPresetUuid?.let { uuid ->
                 presets.firstOrNull { it.uuid == uuid }?.let { livePreset ->
                     PresetOverviewDialog(
@@ -625,6 +639,7 @@ fun PresetsScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
