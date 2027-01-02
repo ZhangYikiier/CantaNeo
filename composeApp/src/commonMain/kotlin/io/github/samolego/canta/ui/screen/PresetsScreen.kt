@@ -463,7 +463,7 @@ fun PresetsScreen(
                             },
                         ) { isHovered ->
                             GlassMenuActionRow(
-                                icon = CantaIcons.Apps,
+                                icon = CantaIcons.ListAlt,
                                 label = overviewLabel,
                                 isHovered = isHovered,
                             )
@@ -521,7 +521,7 @@ fun PresetsScreen(
                             },
                         ) { isHovered ->
                             GlassMenuActionRow(
-                                icon = CantaIcons.Delete,
+                                icon = CantaIcons.DeleteSweep,
                                 label = deleteLabel,
                                 isHovered = isHovered,
                                 isDestructive = true,

@@ -221,7 +221,7 @@ internal fun rememberSettingsSearchEntries(
     val sponsorDesc = stringResource(Res.string.about_sponsor_desc)
 
     return remember(
-        capabilities, primaryColor, uiStyleSummary, themeModeSummary,
+        capabilities, primaryColor, uiStyle, themeMode, uiStyleSummary, themeModeSummary,
         privilegeCategory, appearanceCategory, advancedCategory, aboutCategory,
         deviceUserTitle, rootTitle, shizukuTitle, dhizukuTitle,
         uiStyleTitle, themeTitle, dynamicColorTitle, customColorTitle, predictiveBackTitle, hapticTitle, powerSaveGuardTitle, powerSaveGuardDesc,
@@ -262,12 +262,18 @@ internal fun rememberSettingsSearchEntries(
                 add(entry("shizuku", shizukuTitle, "ADB / Shell / Stellar", privilegeCategory, Screen.SettingsPrivilege.route, "shizuku adb shell stellar", CantaIcons.Bolt, Color(0xFF3B82F6)))
             }
             if (capabilities.supportsDhizuku) {
-                add(entry("dhizuku", dhizukuTitle, "Device Owner", privilegeCategory, Screen.SettingsPrivilege.route, "dhizuku device owner", CantaIcons.Security, Color(0xFF6366F1)))
+                add(entry("dhizuku", dhizukuTitle, "Device Owner", privilegeCategory, Screen.SettingsPrivilege.route, "dhizuku device owner", CantaIcons.Verified, Color(0xFF6366F1)))
             }
-            add(entry("ui_style", uiStyleTitle, uiStyleSummary, appearanceCategory, Screen.SettingsAppearance.route, "style liquid glass material design m3e expressive 液态玻璃", CantaIcons.Palette, Color(0xFF8B5CF6)))
-            add(entry("theme", themeTitle, themeModeSummary, appearanceCategory, Screen.SettingsAppearance.route, "theme dark light system 暗色 亮色 跟随系统", CantaIcons.BrightnessAuto, Color(0xFFF59E0B)))
+            val uiStyleIcon = if (uiStyle == AppUiStyle.LIQUID_GLASS) CantaIcons.AutoAwesome else CantaIcons.Layers
+            val themeModeIcon = when (themeMode) {
+                AppThemeMode.SYSTEM -> CantaIcons.BrightnessAuto
+                AppThemeMode.LIGHT -> CantaIcons.LightMode
+                AppThemeMode.DARK -> CantaIcons.DarkMode
+            }
+            add(entry("ui_style", uiStyleTitle, uiStyleSummary, appearanceCategory, Screen.SettingsAppearance.route, "style liquid glass material design m3e expressive 液态玻璃", uiStyleIcon, Color(0xFF8B5CF6)))
+            add(entry("theme", themeTitle, themeModeSummary, appearanceCategory, Screen.SettingsAppearance.route, "theme dark light system 暗色 亮色 跟随系统", themeModeIcon, Color(0xFFF59E0B)))
             add(entry("dynamic_color", dynamicColorTitle, dynamicColorDesc, appearanceCategory, Screen.SettingsAppearance.route, "material you dynamic wallpaper 动态取色 壁纸", CantaIcons.Wallpaper, Color(0xFF6366F1)))
-            add(entry("custom_color", customColorTitle, customColorDesc, appearanceCategory, Screen.SettingsAppearance.route, "seed color hex palette 自定义 颜色 色板 主题色", CantaIcons.AutoAwesome, primaryColor))
+            add(entry("custom_color", customColorTitle, customColorDesc, appearanceCategory, Screen.SettingsAppearance.route, "seed color hex palette 自定义 颜色 色板 主题色", CantaIcons.Colorize, primaryColor))
             add(entry("predictive_back", predictiveBackTitle, predictiveBackDesc, appearanceCategory, Screen.SettingsAppearance.route, "back gesture animation 预测性 返回 动画 手势", CantaIcons.Undo, Color(0xFF14B8A6)))
             add(entry("haptic", hapticTitle, hapticDesc, appearanceCategory, Screen.SettingsAppearance.route, "haptic vibration 震动 振动 触觉", CantaIcons.Vibration, Color(0xFFEC4899)))
             add(entry("power_save_guard", powerSaveGuardTitle, powerSaveGuardDesc, appearanceCategory, Screen.SettingsAppearance.route, "battery power save guard 省电 守护 模糊 特效 震动", CantaIcons.BatterySaver, Color(0xFF10B981)))
@@ -389,8 +395,6 @@ fun SettingsScreen(
     settingsViewModel: SettingsViewModel,
     searchCapabilities: SettingsSearchCapabilities,
 ) {
-    val uiStyle by settingsViewModel.uiStyle.collectAsStateWithLifecycle()
-    val themeMode by settingsViewModel.themeMode.collectAsStateWithLifecycle()
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val pageBg = cantaPageBackgroundColor()
     val activeBackdrop = if (isExpressive || LocalReducedBlur.current) {
@@ -423,16 +427,6 @@ fun SettingsScreen(
     val aboutTitle = stringResource(Res.string.about_title)
     val aboutDesc = stringResource(Res.string.about_subtitle, BuildInfo.VERSION_NAME)
     val primaryColor = MaterialTheme.colorScheme.primary
-
-    val uiStyleSummary = when (uiStyle) {
-        AppUiStyle.LIQUID_GLASS -> stringResource(Res.string.ui_style_liquid_glass)
-        AppUiStyle.MATERIAL_EXPRESSIVE -> stringResource(Res.string.ui_style_material_expressive)
-    }
-    val themeModeSummary = when (themeMode) {
-        AppThemeMode.SYSTEM -> stringResource(Res.string.theme_mode_system)
-        AppThemeMode.LIGHT -> stringResource(Res.string.theme_mode_light)
-        AppThemeMode.DARK -> stringResource(Res.string.theme_mode_dark)
-    }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -498,7 +492,7 @@ fun SettingsScreen(
                         SaltRoundedGroup(horizontalPadding = groupHPad) {
                             SettingsItem(
                                 title = appearanceCategory,
-                                description = "$uiStyleSummary · $themeModeSummary · ${stringResource(Res.string.settings_category_appearance_desc)}",
+                                description = stringResource(Res.string.settings_category_appearance_desc),
                                 icon = CantaIcons.Palette,
                                 iconTint = Color(0xFF8B5CF6),
                                 position = SettingRowPosition.SINGLE,

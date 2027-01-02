@@ -363,7 +363,7 @@ fun SettingsPrivilegeScreen(
                     SwitchSettingsItem(
                         title = stringResource(Res.string.dhizuku_setting_title),
                         description = dhizukuDescription,
-                        icon = CantaIcons.Security,
+                        icon = CantaIcons.Verified,
                         iconTint = Color(0xFF6366F1),
                         position = privPos("dhizuku"),
                         modifier = registerSearchAnchor("dhizuku"),
@@ -423,7 +423,7 @@ fun SettingsAppearanceScreen(
                 width = 212.dp,
                 entries = listOf(
                     AppUiStyle.LIQUID_GLASS to (CantaIcons.AutoAwesome to uiStyleGlassLabel),
-                    AppUiStyle.MATERIAL_EXPRESSIVE to (CantaIcons.Palette to uiStyleExpressiveLabel),
+                    AppUiStyle.MATERIAL_EXPRESSIVE to (CantaIcons.Layers to uiStyleExpressiveLabel),
                 ).mapIndexed { index, (style, iconAndLabel) ->
                     val isSelected = style == uiStyle
                     GlassSlidingMenuEntry(
@@ -497,7 +497,7 @@ fun SettingsAppearanceScreen(
                 var styleAnchor by remember { mutableStateOf(Offset.Zero) }
                 SettingsItem(
                     title = stringResource(Res.string.ui_style_title),
-                    icon = if (uiStyle == AppUiStyle.LIQUID_GLASS) CantaIcons.AutoAwesome else CantaIcons.Palette,
+                    icon = if (uiStyle == AppUiStyle.LIQUID_GLASS) CantaIcons.AutoAwesome else CantaIcons.Layers,
                     iconTint = Color(0xFF8B5CF6),
                     position = SettingRowPosition.TOP,
                     modifier = registerSearchAnchor("ui_style"),
@@ -592,7 +592,7 @@ fun SettingsAppearanceScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             SettingIconBadge(
-                                icon = CantaIcons.AutoAwesome,
+                                icon = CantaIcons.Colorize,
                                 accentColor = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(end = if (isExpressive) 14.dp else 12.dp),
                             )
@@ -615,7 +615,7 @@ fun SettingsAppearanceScreen(
                             }
                             SettingInlineActionButton(
                                 label = stringResource(Res.string.custom_theme_color_hex_button),
-                                icon = CantaIcons.Edit,
+                                icon = CantaIcons.Tag,
                                 compact = isTwoColumn,
                                 onClick = { showHexDialog = true },
                             )
@@ -852,7 +852,7 @@ fun SettingsAdvancedScreen(
                     headerAction = {
                         SettingInlineActionButton(
                             label = stringResource(Res.string.reset_to_default),
-                            icon = CantaIcons.Restore,
+                            icon = CantaIcons.RestartAlt,
                             compact = isTwoColumn,
                             onClick = {
                                 focusManager.clearFocus()
@@ -878,7 +878,7 @@ fun SettingsAdvancedScreen(
                     headerAction = {
                         SettingInlineActionButton(
                             label = stringResource(Res.string.reset_to_default),
-                            icon = CantaIcons.Restore,
+                            icon = CantaIcons.RestartAlt,
                             compact = isTwoColumn,
                             onClick = {
                                 focusManager.clearFocus()
