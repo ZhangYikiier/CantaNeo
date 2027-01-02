@@ -9,7 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -96,7 +95,7 @@ data class ExpressiveConnectedAction(
 /**
  * Material 3 Expressive docked tonal bottom navigation bar (modeled after M3E NavigationBar).
  * Features a full-width `surfaceContainer` dock, a `64×32.dp` sliding `secondaryContainer`
- * pill indicator behind filled/outlined icons, crisp labels, and tap-or-drag switching.
+ * pill indicator behind filled/outlined icons, crisp labels, and tap switching.
  */
 @Composable
 fun ExpressiveBottomNavBar(
@@ -137,11 +136,9 @@ fun ExpressiveBottomNavBar(
             val indicatorWidth = 64.dp
             val indicatorOffsetPx = with(density) { ((slotWidthDp - indicatorWidth) / 2f).coerceAtLeast(0.dp).toPx() }
             val haptic = LocalHapticFeedback.current
-            var dragSlot by remember { mutableFloatStateOf(-1f) }
-            val indicatorTarget = if (dragSlot >= 0f) dragSlot else selectedIndex.toFloat()
             val indicatorPosition by animateFloatAsState(
-                targetValue = indicatorTarget,
-                animationSpec = if (dragSlot >= 0f) spring(dampingRatio = 0.85f, stiffness = 900f) else ExpressiveMotion.SpatialSpring,
+                targetValue = selectedIndex.toFloat(),
+                animationSpec = ExpressiveMotion.SpatialSpring,
                 label = "expressiveBottomNavIndicator",
             )
 
@@ -160,43 +157,11 @@ fun ExpressiveBottomNavBar(
             )
 
             Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(tabsCount, slotWidthPx) {
-                        var lastHapticSlot = -1
-                        detectHorizontalDragGestures(
-                            onDragStart = { offset ->
-                                val slot = (offset.x / slotWidthPx - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
-                                dragSlot = slot
-                                lastHapticSlot = slot.fastRoundToInt()
-                            },
-                            onDragEnd = {
-                                if (dragSlot >= 0f) {
-                                    onSelect(dragSlot.fastRoundToInt().coerceIn(0, tabsCount - 1))
-                                }
-                                dragSlot = -1f
-                                lastHapticSlot = -1
-                            },
-                            onDragCancel = {
-                                dragSlot = -1f
-                                lastHapticSlot = -1
-                            },
-                        ) { change, _ ->
-                            change.consume()
-                            val slot = (change.position.x / slotWidthPx - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
-                            dragSlot = slot
-                            val rounded = slot.fastRoundToInt()
-                            if (rounded != lastHapticSlot) {
-                                lastHapticSlot = rounded
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                        }
-                    },
+                modifier = Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 tabs.forEachIndexed { index, tab ->
-                    val activeIdx = if (dragSlot >= 0f) dragSlot.fastRoundToInt() else selectedIndex
-                    val isSelected = index == activeIdx
+                    val isSelected = index == selectedIndex
                     val iconColor by animateColorAsState(
                         targetValue = if (isSelected) {
                             MaterialTheme.colorScheme.onSecondaryContainer
