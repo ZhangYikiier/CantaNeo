@@ -291,6 +291,10 @@ private fun LogEntryChip(
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    var hasAnimatedState by remember { mutableStateOf(expanded) }
+    if (pressed || expanded) {
+        hasAnimatedState = true
+    }
 
     val toneColor = when (logEntry.level) {
         LogUtils.LogLevel.INFO -> GreenOk
@@ -298,11 +302,15 @@ private fun LogEntryChip(
         LogUtils.LogLevel.ERROR -> MaterialTheme.colorScheme.error
     }
 
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed) (if (isExpressive) 0.968f else 0.985f) else 1f,
-        animationSpec = if (isExpressive) ExpressiveMotion.SpatialSpring else spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
-        label = "logCardPressScale",
-    )
+    val pressScale = if (hasAnimatedState) {
+        animateFloatAsState(
+            targetValue = if (pressed) (if (isExpressive) 0.968f else 0.985f) else 1f,
+            animationSpec = if (isExpressive) ExpressiveMotion.SpatialSpring else spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+            label = "logCardPressScale",
+        ).value
+    } else {
+        1f
+    }
     val scaleModifier = if (pressScale != 1f) {
         Modifier.graphicsLayer {
             scaleX = pressScale
@@ -313,24 +321,32 @@ private fun LogEntryChip(
     }
 
     if (isExpressive) {
-        val corner by animateDpAsState(
-            targetValue = when {
-                pressed -> 14.dp
-                expanded -> 18.dp
-                else -> 26.dp
-            },
-            animationSpec = ExpressiveMotion.SpatialDpSpring,
-            label = "logCardExpressiveCorner",
-        )
-        val containerColor by animateColorAsState(
-            targetValue = if (expanded) {
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDark) 0.52f else 0.55f)
-            } else {
-                cantaExpressiveCardColor()
-            },
-            animationSpec = tween(durationMillis = 180),
-            label = "logCardExpressiveColor",
-        )
+        val corner = if (hasAnimatedState) {
+            animateDpAsState(
+                targetValue = when {
+                    pressed -> 14.dp
+                    expanded -> 18.dp
+                    else -> 26.dp
+                },
+                animationSpec = ExpressiveMotion.SpatialDpSpring,
+                label = "logCardExpressiveCorner",
+            ).value
+        } else {
+            26.dp
+        }
+        val containerColor = if (hasAnimatedState) {
+            animateColorAsState(
+                targetValue = if (expanded) {
+                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDark) 0.52f else 0.55f)
+                } else {
+                    cantaExpressiveCardColor()
+                },
+                animationSpec = tween(durationMillis = 180),
+                label = "logCardExpressiveColor",
+            ).value
+        } else {
+            cantaExpressiveCardColor()
+        }
         val solidBadgeBg = when (logEntry.level) {
             LogUtils.LogLevel.INFO -> MaterialTheme.colorScheme.primaryContainer
             LogUtils.LogLevel.WARNING -> MaterialTheme.colorScheme.tertiaryContainer

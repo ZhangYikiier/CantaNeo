@@ -75,6 +75,7 @@ import io.github.samolego.canta.generated.resources.about_logs_desc
 import io.github.samolego.canta.generated.resources.about_open_source
 import io.github.samolego.canta.generated.resources.about_open_source_desc
 import io.github.samolego.canta.generated.resources.about_project_url
+import io.github.samolego.canta.generated.resources.about_search_hint
 import io.github.samolego.canta.generated.resources.about_sponsor
 import io.github.samolego.canta.generated.resources.about_sponsor_desc
 import io.github.samolego.canta.generated.resources.about_title
@@ -88,14 +89,16 @@ import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.SaltGroupDivider
 import io.github.samolego.canta.ui.component.SaltRoundedGroup
 import io.github.samolego.canta.ui.component.SaltSectionTitle
-import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.SearchableScreenTopBar
 import io.github.samolego.canta.ui.component.SettingRowPosition
 import io.github.samolego.canta.ui.component.SettingsItem
 import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.dialog.AboutDisclaimerDialog
+import io.github.samolego.canta.ui.navigation.Screen
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.theme.LocalReducedBlur
+import io.github.samolego.canta.util.buildPinyinSearchIndex
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -128,6 +131,127 @@ fun AboutScreen(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val aboutScope = rememberCoroutineScope()
     var showDisclaimerDialog by rememberSaveable { mutableStateOf(false) }
+    var searchActive by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val showingSearchResults = searchActive && searchQuery.isNotBlank()
+    val searchScrollState = rememberScrollState()
+    var searchOverscrollY by remember { mutableFloatStateOf(0f) }
+
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val aboutCategory = stringResource(Res.string.about_title)
+    val projectUrlTitle = stringResource(Res.string.about_project_url)
+    val logsTitle = stringResource(Res.string.logs)
+    val logsDesc = stringResource(Res.string.about_logs_desc)
+    val disclaimerTitle = stringResource(Res.string.about_disclaimer)
+    val disclaimerDesc = stringResource(Res.string.about_disclaimer_desc)
+    val openSourceTitle = stringResource(Res.string.about_open_source)
+    val openSourceDesc = stringResource(Res.string.about_open_source_desc)
+    val sponsorTitle = stringResource(Res.string.about_sponsor)
+    val sponsorDesc = stringResource(Res.string.about_sponsor_desc)
+
+    val aboutSearchEntries = if (searchActive) {
+        remember(
+            primaryColor,
+            aboutCategory,
+            projectUrlTitle,
+            logsTitle,
+            logsDesc,
+            disclaimerTitle,
+            disclaimerDesc,
+            openSourceTitle,
+            openSourceDesc,
+            sponsorTitle,
+            sponsorDesc,
+        ) {
+            fun entry(
+                key: String,
+                title: String,
+                description: String,
+                targetRoute: String,
+                keywords: String,
+                icon: androidx.compose.ui.graphics.vector.ImageVector,
+                iconTint: Color,
+            ): SettingsSearchEntry = SettingsSearchEntry(
+                key = key,
+                title = title,
+                description = description,
+                category = aboutCategory,
+                targetRoute = targetRoute,
+                keywords = keywords,
+                titlePinyin = buildPinyinSearchIndex(title),
+                categoryPinyin = buildPinyinSearchIndex(aboutCategory),
+                descriptionPinyin = buildPinyinSearchIndex(description),
+                icon = icon,
+                iconTint = iconTint,
+            )
+            listOf(
+                entry(
+                    key = "project_url",
+                    title = projectUrlTitle,
+                    description = CANTANEO_PROJECT_URL,
+                    targetRoute = Screen.About.route,
+                    keywords = "github repo source url project 项目 地址 源码 仓库",
+                    icon = CantaIcons.Code,
+                    iconTint = primaryColor,
+                ),
+                entry(
+                    key = "logs",
+                    title = logsTitle,
+                    description = logsDesc,
+                    targetRoute = Screen.Logs.route,
+                    keywords = "logs log 日志 日志记录 运行 诊断",
+                    icon = CantaIcons.Description,
+                    iconTint = Color(0xFF10B981),
+                ),
+                entry(
+                    key = "disclaimer",
+                    title = disclaimerTitle,
+                    description = disclaimerDesc,
+                    targetRoute = Screen.About.route,
+                    keywords = "disclaimer risk 免责 声明 风险 责任",
+                    icon = CantaIcons.PrivacyTip,
+                    iconTint = Color(0xFFF59E0B),
+                ),
+                entry(
+                    key = "licenses",
+                    title = openSourceTitle,
+                    description = openSourceDesc,
+                    targetRoute = Screen.OpenSourceLicenses.route,
+                    keywords = "license oss open source 开源 声明 许可 致谢",
+                    icon = CantaIcons.Gavel,
+                    iconTint = Color(0xFF0284C7),
+                ),
+                entry(
+                    key = "sponsor",
+                    title = sponsorTitle,
+                    description = sponsorDesc,
+                    targetRoute = Screen.Sponsor.route,
+                    keywords = "sponsor donate wechat alipay 支持 赞助 微信 支付宝",
+                    icon = CantaIcons.Favorite,
+                    iconTint = Color(0xFFF43F5E),
+                ),
+            )
+        }
+    } else {
+        emptyList()
+    }
+    val trimmedQueryLower = searchQuery.trim().lowercase()
+    val filteredAboutResults = remember(aboutSearchEntries, trimmedQueryLower) {
+        if (trimmedQueryLower.isEmpty()) emptyList()
+        else aboutSearchEntries.filter { it.matches(trimmedQueryLower) }
+    }
+    val onAboutSearchEntryClick: (SettingsSearchEntry) -> Unit = { entry ->
+        searchActive = false
+        searchQuery = ""
+        when (entry.key) {
+            "project_url" -> platform.openUrl(CANTANEO_PROJECT_URL)
+            "logs" -> onNavigateToLogs()
+            "disclaimer" -> showDisclaimerDialog = true
+            "licenses" -> onNavigateToLicenses()
+            "sponsor" -> onNavigateToSponsor()
+        }
+    }
+
     LaunchedEffect(openDisclaimerOnLaunch) {
         if (openDisclaimerOnLaunch) {
             showDisclaimerDialog = true
@@ -254,8 +378,13 @@ fun AboutScreen(
                 val scrollState = rememberScrollState()
                 var rightOverscrollY by remember { mutableFloatStateOf(0f) }
                 val canScrollRightContent by remember(scrollState) { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
-                val canScrollRight by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
-                val showTopBlur = canScrollRight || rightOverscrollY < -1f
+                val canScrollRight by remember(scrollState, searchScrollState, showingSearchResults) {
+                    derivedStateOf {
+                        if (showingSearchResults) searchScrollState.canScrollBackward
+                        else scrollState.canScrollBackward
+                    }
+                }
+                val showTopBlur = canScrollRight || (if (showingSearchResults) searchOverscrollY < -1f else rightOverscrollY < -1f)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -351,7 +480,7 @@ fun AboutScreen(
                                     .weight(1.12f)
                                     .fillMaxHeight()
                                     .cantaVerticalOverscroll(
-                                        enabled = canScrollRightContent,
+                                        enabled = canScrollRightContent && !showingSearchResults,
                                         onOffsetChanged = { rightOverscrollY = it },
                                     )
                                     .verticalScroll(scrollState, enabled = canScrollRightContent)
@@ -361,6 +490,21 @@ fun AboutScreen(
                                 menuGroup(0.dp)
                             }
                         }
+                    }
+
+                    if (showingSearchResults) {
+                        SettingsSearchResultsOverlay(
+                            results = filteredAboutResults,
+                            scrollState = searchScrollState,
+                            pageBg = pageBg,
+                            isTwoColumn = true,
+                            topPadding = statusBarTop + 68.dp,
+                            bottomPadding = navBottom + 40.dp,
+                            onOverscrollChanged = { searchOverscrollY = it },
+                            maxContentWidth = 920.dp,
+                            showCategoryPrefix = false,
+                            onEntryClick = onAboutSearchEntryClick,
+                        )
                     }
                 }
 
@@ -376,7 +520,7 @@ fun AboutScreen(
                             .height(statusBarTop + 76.dp),
                     )
                 }
-                ScreenTopBar(
+                SearchableScreenTopBar(
                     onNavigateBack = onNavigateBack,
                     title = {
                         Text(
@@ -385,12 +529,23 @@ fun AboutScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
+                    searchActive = searchActive,
+                    onSearchActiveChange = { searchActive = it },
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = { searchQuery = it },
+                    searchPlaceholder = stringResource(Res.string.about_search_hint),
                     backdrop = activeBackdrop,
-                    containerColor = Color.Transparent,
-                    showSolidBackgroundInReducedBlur = false,
+                    containerColor = if (showingSearchResults) pageBg else Color.Transparent,
+                    showSolidBackgroundInReducedBlur = showingSearchResults,
                     maxContentWidth = 920.dp,
                     canScrollToTop = canScrollRight,
-                    onScrollToTop = { aboutScope.launch { scrollState.animateScrollTo(0) } },
+                    onScrollToTop = {
+                        aboutScope.launch {
+                            if (showingSearchResults) searchScrollState.animateScrollTo(0)
+                            else scrollState.animateScrollTo(0)
+                        }
+                    },
+                    predictiveBackEnabled = !showDisclaimerDialog,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             } else {
@@ -422,8 +577,13 @@ fun AboutScreen(
                 val canScrollPortrait by remember(lazyListState) {
                     derivedStateOf { lazyListState.canScrollForward || lazyListState.canScrollBackward }
                 }
-                val canScrollPortraitTop by remember(lazyListState) { derivedStateOf { lazyListState.canScrollBackward } }
-                val showTopBlur = canScrollPortraitTop || heroOverscrollY < -1f
+                val canScrollPortraitTop by remember(lazyListState, searchScrollState, showingSearchResults) {
+                    derivedStateOf {
+                        if (showingSearchResults) searchScrollState.canScrollBackward
+                        else lazyListState.canScrollBackward
+                    }
+                }
+                val showTopBlur = canScrollPortraitTop || (if (showingSearchResults) searchOverscrollY < -1f else heroOverscrollY < -1f)
 
                 Box(
                     modifier = Modifier
@@ -556,7 +716,7 @@ fun AboutScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .cantaVerticalOverscroll(
-                                    enabled = canScrollPortrait,
+                                    enabled = canScrollPortrait && !showingSearchResults,
                                     onOffsetChanged = { heroOverscrollY = it },
                                 ),
                             contentPadding = PaddingValues(
@@ -616,6 +776,21 @@ fun AboutScreen(
                             content = portraitHeroContent,
                         )
                     }
+
+                    if (showingSearchResults) {
+                        SettingsSearchResultsOverlay(
+                            results = filteredAboutResults,
+                            scrollState = searchScrollState,
+                            pageBg = pageBg,
+                            isTwoColumn = false,
+                            topPadding = statusBarTop + 72.dp,
+                            bottomPadding = navBottom + 56.dp,
+                            onOverscrollChanged = { searchOverscrollY = it },
+                            maxContentWidth = 560.dp,
+                            showCategoryPrefix = false,
+                            onEntryClick = onAboutSearchEntryClick,
+                        )
+                    }
                 }
 
                 if (!isExpressive) {
@@ -631,7 +806,7 @@ fun AboutScreen(
                     )
                 }
 
-                ScreenTopBar(
+                SearchableScreenTopBar(
                     onNavigateBack = onNavigateBack,
                     title = {
                         Text(
@@ -640,12 +815,23 @@ fun AboutScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
+                    searchActive = searchActive,
+                    onSearchActiveChange = { searchActive = it },
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = { searchQuery = it },
+                    searchPlaceholder = stringResource(Res.string.about_search_hint),
                     backdrop = activeBackdrop,
-                    containerColor = Color.Transparent,
-                    showSolidBackgroundInReducedBlur = false,
+                    containerColor = if (showingSearchResults) pageBg else Color.Transparent,
+                    showSolidBackgroundInReducedBlur = showingSearchResults,
                     maxContentWidth = 560.dp,
                     canScrollToTop = canScrollPortraitTop,
-                    onScrollToTop = { aboutScope.launch { lazyListState.animateScrollToItem(0) } },
+                    onScrollToTop = {
+                        aboutScope.launch {
+                            if (showingSearchResults) searchScrollState.animateScrollTo(0)
+                            else lazyListState.animateScrollToItem(0)
+                        }
+                    },
+                    predictiveBackEnabled = !showDisclaimerDialog,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

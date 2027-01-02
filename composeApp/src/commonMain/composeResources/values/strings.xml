@@ -260,6 +260,7 @@
     <string name="settings_group_security">安全与更新</string>
     <string name="settings_search_hint">搜索设置、拼音或首字母</string>
     <string name="settings_search_empty">未找到匹配的设置项</string>
+    <string name="about_search_hint">搜索关于项、拼音或首字母</string>
     <string name="dynamic_color_title">动态取色 (Material You)</string>
     <string name="dynamic_color_description">跟随壁纸自动适配主题配色</string>
     <string name="dynamic_color_android12_required">需要 Android 12 及以上系统</string>

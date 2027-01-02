@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -183,6 +184,7 @@ import io.github.samolego.canta.ui.theme.parseHexSeedColor
 import io.github.samolego.canta.ui.theme.seedColorScheme
 import io.github.samolego.canta.ui.theme.supportsDynamicColor
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -972,17 +974,17 @@ private fun SettingsSubPageScaffold(
     val registerSearchAnchor: (String) -> Modifier = { key ->
         Modifier.bringIntoViewRequester(itemRequesters.getOrPut(key) { BringIntoViewRequester() })
     }
-    LaunchedEffect(initialFocusKey) {
-        val key = initialFocusKey ?: return@LaunchedEffect
-        withFrameNanos { }
-        withFrameNanos { }
-        itemRequesters[key]?.bringIntoView()
-        onConsumeInitialFocusKey()
-    }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scrollState = rememberScrollState()
+    LaunchedEffect(initialFocusKey) {
+        val key = initialFocusKey ?: return@LaunchedEffect
+        snapshotFlow { scrollState.maxValue != Int.MAX_VALUE }.first { it }
+        withFrameNanos { }
+        itemRequesters[key]?.bringIntoView()
+        onConsumeInitialFocusKey()
+    }
     val searchScrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     var overscrollY by remember { mutableFloatStateOf(0f) }
