@@ -190,7 +190,7 @@ fun MoreOptionsMenu(
             ) {
                 Surface(
                     modifier = Modifier
-                        .width(210.dp)
+                        .width(156.dp)
                         .expressivePopupTransform(
                             transition = transition,
                             transformOrigin = TransformOrigin(0.90f, 0f),
@@ -363,7 +363,7 @@ fun MoreOptionsMenu(
             )
             Box(
                 modifier = Modifier
-                    .width(210.dp)
+                    .width(156.dp)
                     .onSizeChanged { menuSize = it }
                     .then(if (transition.interactionEnabled) menuHighlight.gestureModifier else Modifier)
                     .then(if (!useGlass) Modifier.graphicsLayer(menuLayerTransform) else Modifier)

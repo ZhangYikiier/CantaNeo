@@ -94,6 +94,7 @@ fun ExpressiveBottomNavBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    onReselect: ((Int) -> Unit)? = null,
     surfaceAlpha: Float = 1f,
 ) {
     val tabs = AppsType.entries
@@ -190,6 +191,9 @@ fun ExpressiveBottomNavBar(
                                     if (index != selectedIndex) {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onSelect(index)
+                                    } else if (onReselect != null) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onReselect(index)
                                     }
                                 },
                             )
@@ -238,6 +242,7 @@ fun ExpressiveVerticalNavRail(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    onReselect: ((Int) -> Unit)? = null,
 ) {
     val tabs = AppsType.entries
     val tabsCount = tabs.size
@@ -338,6 +343,9 @@ fun ExpressiveVerticalNavRail(
                                         if (index != selectedIndex) {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onSelect(index)
+                                        } else if (onReselect != null) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onReselect(index)
                                         }
                                     },
                                 )

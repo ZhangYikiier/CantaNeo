@@ -659,11 +659,25 @@ fun MainScreen(
             }
 
             // Navigation chrome: vertical rail on landscape, bottom bar on portrait.
+            val reselectExpressiveTab: (Int) -> Unit = { tabIndex ->
+                val targetGrid = gridStates[tabIndex]
+                coroutineScope.launch {
+                    if (targetGrid.firstVisibleItemIndex > 12) {
+                        targetGrid.scrollToItem(12)
+                    }
+                    targetGrid.animateScrollToItem(0)
+                }
+                if (!appListViewModel.isLoading) {
+                    isPullRefreshing = true
+                    appListViewModel.loadApps()
+                }
+            }
             if (isLandscapeLayout) {
                 if (isExpressive) {
                     ExpressiveVerticalNavRail(
                         selectedIndex = pagerState.targetPage,
                         onSelect = switchToTab,
+                        onReselect = reselectExpressiveTab,
                         modifier = Modifier.align(Alignment.CenterStart),
                     )
                 } else {
@@ -685,6 +699,7 @@ fun MainScreen(
                 ExpressiveBottomNavBar(
                     selectedIndex = pagerState.targetPage,
                     onSelect = switchToTab,
+                    onReselect = reselectExpressiveTab,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             } else {

@@ -452,7 +452,7 @@ fun PresetsScreen(
                     anchorBottomEnd = activeMenuAnchor,
                     onDismiss = { activeMenuPreset = null },
                     backdrop = activeBackdrop,
-                    width = 190.dp,
+                    width = 156.dp,
                     entries = listOf(
                         GlassSlidingMenuEntry(
                             key = "overview",

@@ -208,6 +208,7 @@ fun SettingsPrivilegeScreen(
     val dhizukuModeEnabled by settingsViewModel.dhizukuModeEnabled.collectAsStateWithLifecycle()
     var showUserMenu by remember { mutableStateOf(false) }
     var userMenuAnchor by remember { mutableStateOf(Offset.Zero) }
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
 
     val privKeys = buildList {
         if (deviceUsers.size > 1) add("user")
@@ -240,12 +241,12 @@ fun SettingsPrivilegeScreen(
                     anchorBottomEnd = userMenuAnchor,
                     onDismiss = { showUserMenu = false },
                     backdrop = activeBackdrop,
-                    width = 210.dp,
+                    width = 184.dp,
                     entries = deviceUsers.mapIndexed { index, user ->
                         val isSelected = user.id == selectedUserId
                         GlassSlidingMenuEntry(
                             key = "user_${user.id}",
-                            showDividerBelow = index < deviceUsers.lastIndex,
+                            showDividerBelow = index < deviceUsers.lastIndex && !isExpressive,
                             onActivate = {
                                 showUserMenu = false
                                 if (!isSelected) onUserSelected(user.id)
@@ -416,7 +417,7 @@ fun SettingsAppearanceScreen(
                 anchorBottomEnd = uiStyleMenuAnchor,
                 onDismiss = { showUiStyleMenu = false },
                 backdrop = activeBackdrop,
-                width = 264.dp,
+                width = 212.dp,
                 entries = listOf(
                     AppUiStyle.LIQUID_GLASS to (CantaIcons.AutoAwesome to uiStyleGlassLabel),
                     AppUiStyle.MATERIAL_EXPRESSIVE to (CantaIcons.Palette to uiStyleExpressiveLabel),
@@ -424,7 +425,7 @@ fun SettingsAppearanceScreen(
                     val isSelected = style == uiStyle
                     GlassSlidingMenuEntry(
                         key = "ui_style_${style.name}",
-                        showDividerBelow = index == 0,
+                        showDividerBelow = index == 0 && !isExpressive,
                         onActivate = {
                             showUiStyleMenu = false
                             if (!isSelected) settingsViewModel.saveUiStyle(style)
@@ -447,7 +448,7 @@ fun SettingsAppearanceScreen(
                 anchorBottomEnd = themeMenuAnchor,
                 onDismiss = { showThemeMenu = false },
                 backdrop = activeBackdrop,
-                width = 196.dp,
+                width = 164.dp,
                 entries = listOf(
                     AppThemeMode.SYSTEM to (CantaIcons.BrightnessAuto to themeSystemLabel),
                     AppThemeMode.LIGHT to (CantaIcons.LightMode to themeLightLabel),
@@ -456,7 +457,7 @@ fun SettingsAppearanceScreen(
                     val isSelected = mode == themeMode
                     GlassSlidingMenuEntry(
                         key = "theme_${mode.name}",
-                        showDividerBelow = index < 2,
+                        showDividerBelow = index < 2 && !isExpressive,
                         onActivate = {
                             showThemeMenu = false
                             if (!isSelected) settingsViewModel.saveThemeMode(mode)

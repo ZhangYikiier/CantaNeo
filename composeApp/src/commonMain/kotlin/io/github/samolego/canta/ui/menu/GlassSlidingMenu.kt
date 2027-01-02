@@ -716,7 +716,7 @@ fun LiquidGlassAnchoredMenu(
     onDismiss: () -> Unit,
     entries: List<GlassSlidingMenuEntry>,
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
-    width: Dp = 196.dp,
+    width: Dp = 168.dp,
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     if (isExpressive) {

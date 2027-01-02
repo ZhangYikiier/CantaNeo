@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -99,6 +98,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.round
@@ -581,9 +581,24 @@ fun CantaPullToRefresh(
     }
 }
 
+private const val M3E_SHAPE_COUNT = 7
+private const val M3E_POLYGON_SAMPLES = 96
+private val ExpressiveMorphEasing = CubicBezierEasing(0.38f, 1.18f, 0.22f, 1.0f)
+
+/** Normalized polar radius for the 7 Material 3 Expressive morphing loading-indicator shapes. */
+private fun sampleM3eShapeRadius(shapeIndex: Int, theta: Double): Float = when (shapeIndex % M3E_SHAPE_COUNT) {
+    0 -> (0.86 + 0.14 * cos(10.0 * theta)).toFloat()          // SoftBurst (10-lobed)
+    1 -> (0.89 + 0.11 * cos(8.0 * theta)).toFloat()           // Cookie8
+    2 -> (0.88 + 0.10 * cos(5.0 * theta)).toFloat()           // SoftPentagon
+    3 -> (0.82 + 0.16 * cos(2.0 * theta)).toFloat()           // SoftOval / Pill
+    4 -> (0.88 + 0.12 * cos(12.0 * theta)).toFloat()          // Sunny (12-lobed)
+    5 -> (0.86 + 0.13 * cos(4.0 * theta)).toFloat()           // Cookie4
+    else -> (0.91 + 0.08 * cos(4.0 * (theta + PI / 4.0))).toFloat() // SoftSquircle
+}
+
 /**
- * Native Material 3 floating circular pull-to-refresh indicator used exclusively
- * in Material 3 Expressive mode (no MiuiX capsule, no text labels, zero content shift).
+ * Material 3 Expressive contained morphing-polygon pull-to-refresh indicator
+ * (`primaryContainer` floating circle + `onPrimaryContainer` morphing 7-shape polygon).
  */
 @Composable
 private fun ExpressivePullToRefreshIndicator(
@@ -591,11 +606,11 @@ private fun ExpressivePullToRefreshIndicator(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val indicatorTint = MaterialTheme.colorScheme.onPrimaryContainer
+    val containerColor = MaterialTheme.colorScheme.primaryContainer
     val density = LocalDensity.current
     val maxDropPx = with(density) { 64.dp.toPx() }
-    val restDropPx = with(density) { 12.dp.toPx() }
+    val restDropPx = with(density) { 14.dp.toPx() }
 
     LaunchedEffect(state.refreshState) {
         if (state.refreshState == CantaRefreshState.ThresholdReached) {
@@ -610,27 +625,44 @@ private fun ExpressivePullToRefreshIndicator(
     }
     val indicatorScale = when (state.refreshState) {
         CantaRefreshState.Idle -> 0f
-        CantaRefreshState.Pulling -> state.visualProgress.coerceIn(0.35f, 1f)
-        CantaRefreshState.ThresholdReached, CantaRefreshState.Refreshing -> 1f
+        CantaRefreshState.Pulling -> state.visualProgress.coerceIn(0.30f, 1f)
+        CantaRefreshState.ThresholdReached -> 1f
+        CantaRefreshState.Refreshing -> state.visualProgress.coerceIn(0.35f, 1f)
         CantaRefreshState.RefreshComplete -> (1f - state.refreshCompleteAnimProgress).coerceIn(0f, 1f)
     }
     val indicatorAlpha = when (state.refreshState) {
         CantaRefreshState.Idle -> 0f
-        CantaRefreshState.Pulling -> ((state.visualProgress - 0.12f) / 0.88f).coerceIn(0f, 1f)
-        CantaRefreshState.ThresholdReached, CantaRefreshState.Refreshing -> 1f
+        CantaRefreshState.Pulling -> ((state.visualProgress - 0.10f) / 0.90f).coerceIn(0f, 1f)
+        CantaRefreshState.ThresholdReached -> 1f
+        CantaRefreshState.Refreshing -> ((state.visualProgress - 0.08f) / 0.92f).coerceIn(0f, 1f)
         CantaRefreshState.RefreshComplete -> (1f - state.refreshCompleteAnimProgress).coerceIn(0f, 1f)
     }
     val dropY = when (state.refreshState) {
         CantaRefreshState.Idle -> 0f
-        CantaRefreshState.Refreshing -> (state.dragOffset * 0.45f).coerceIn(restDropPx, maxDropPx)
+        CantaRefreshState.Refreshing -> (state.dragOffset * 0.45f).coerceIn(restDropPx * state.visualProgress, maxDropPx)
         CantaRefreshState.RefreshComplete -> restDropPx * (1f - state.refreshCompleteAnimProgress)
         else -> (state.dragOffset * 0.65f).coerceIn(0f, maxDropPx)
     }
 
-    val arrowPath = remember { Path() }
+    val morphPhaseState: State<Float>? = if (state.refreshState == CantaRefreshState.Refreshing) {
+        val infiniteTransition = rememberInfiniteTransition(label = "m3ePullRefreshMorph")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = M3E_SHAPE_COUNT.toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 4550, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "m3ePullRefreshPhase",
+        )
+    } else {
+        null
+    }
+
+    val polygonPath = remember { Path() }
     Surface(
         modifier = modifier
-            .size(40.dp)
+            .size(48.dp)
             .graphicsLayer {
                 translationY = dropY
                 scaleX = indicatorScale
@@ -642,55 +674,52 @@ private fun ExpressivePullToRefreshIndicator(
         shadowElevation = rememberUnclippedShadowElevation(3.dp, indicatorAlpha),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            if (state.refreshState == CantaRefreshState.Refreshing) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.5.dp,
-                    color = primaryColor,
-                )
-            } else {
-                Canvas(modifier = Modifier.size(22.dp)) {
-                    val strokePx = 2.5.dp.toPx()
-                    val clamped = pullFraction.coerceIn(0f, 1f)
-                    val sweep = (clamped * 280f).coerceIn(20f, 280f)
-                    val rotation = -90f + pullFraction * 180f
-                    val arcAlpha = clamped.coerceIn(0.35f, 1f)
-                    val radius = (size.minDimension - strokePx) / 2f
-                    val topLeft = Offset((size.width - radius * 2f) / 2f, (size.height - radius * 2f) / 2f)
-                    val arcSize = Size(radius * 2f, radius * 2f)
-                    val color = primaryColor.copy(alpha = arcAlpha)
+            Canvas(modifier = Modifier.size(32.dp)) {
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val maxRadius = (size.minDimension / 2f) * 0.90f
+                val step = (2.0 * PI) / M3E_POLYGON_SAMPLES
+                val isRefreshingNow = state.refreshState == CantaRefreshState.Refreshing && morphPhaseState != null
 
-                    rotate(degrees = rotation) {
-                        drawArc(
-                            color = color,
-                            startAngle = 0f,
-                            sweepAngle = sweep,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                        )
-                        val tipRad = sweep * PI / 180.0
-                        val cx = size.width / 2f + (radius * cos(tipRad)).toFloat()
-                        val cy = size.height / 2f + (radius * sin(tipRad)).toFloat()
-                        val headLen = 5.dp.toPx() * (0.5f + 0.5f * clamped)
-                        val tx = (-sin(tipRad)).toFloat()
-                        val ty = cos(tipRad).toFloat()
-                        val nx = cos(tipRad).toFloat()
-                        val ny = sin(tipRad).toFloat()
-                        arrowPath.reset()
-                        arrowPath.moveTo(cx + tx * headLen * 0.55f, cy + ty * headLen * 0.55f)
-                        arrowPath.lineTo(
-                            cx - tx * headLen * 0.45f + nx * headLen * 0.65f,
-                            cy - ty * headLen * 0.45f + ny * headLen * 0.65f,
-                        )
-                        arrowPath.lineTo(
-                            cx - tx * headLen * 0.45f - nx * headLen * 0.65f,
-                            cy - ty * headLen * 0.45f - ny * headLen * 0.65f,
-                        )
-                        arrowPath.close()
-                        drawPath(arrowPath, color = color)
+                val rotationDeg: Float
+                polygonPath.reset()
+                if (isRefreshingNow) {
+                    val phase = morphPhaseState.value
+                    val idx = floor(phase).toInt().coerceAtLeast(0) % M3E_SHAPE_COUNT
+                    val nextIdx = (idx + 1) % M3E_SHAPE_COUNT
+                    val rawFrac = (phase - floor(phase)).coerceIn(0f, 1f)
+                    val t = ExpressiveMorphEasing.transform(rawFrac)
+                    rotationDeg = phase * (360f / M3E_SHAPE_COUNT) + t * 42f
+                    for (i in 0 until M3E_POLYGON_SAMPLES) {
+                        val theta = i * step
+                        val r0 = sampleM3eShapeRadius(idx, theta)
+                        val r1 = sampleM3eShapeRadius(nextIdx, theta)
+                        val r = maxRadius * (r0 + (r1 - r0) * t)
+                        val x = cx + (r * cos(theta)).toFloat()
+                        val y = cy + (r * sin(theta)).toFloat()
+                        if (i == 0) polygonPath.moveTo(x, y) else polygonPath.lineTo(x, y)
                     }
+                } else {
+                    val p = pullFraction.coerceIn(0f, 1f)
+                    val amp = if (state.refreshState == CantaRefreshState.RefreshComplete) {
+                        0.15f
+                    } else {
+                        0.04f + 0.11f * p
+                    }
+                    val base = 1f - amp
+                    rotationDeg = pullFraction * 110f
+                    for (i in 0 until M3E_POLYGON_SAMPLES) {
+                        val theta = i * step
+                        val r = maxRadius * (base + amp * cos(10.0 * theta).toFloat())
+                        val x = cx + (r * cos(theta)).toFloat()
+                        val y = cy + (r * sin(theta)).toFloat()
+                        if (i == 0) polygonPath.moveTo(x, y) else polygonPath.lineTo(x, y)
+                    }
+                }
+                polygonPath.close()
+
+                rotate(degrees = rotationDeg, pivot = Offset(cx, cy)) {
+                    drawPath(path = polygonPath, color = indicatorTint)
                 }
             }
         }

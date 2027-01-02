@@ -208,7 +208,7 @@ fun FiltersMenu(
             ) {
                 Surface(
                     modifier = Modifier
-                        .width(216.dp)
+                        .width(180.dp)
                         .then(if (isLandscape) Modifier.heightIn(max = maxMenuHeight) else Modifier)
                         .expressivePopupTransform(
                             transition = transition,
@@ -324,7 +324,7 @@ fun FiltersMenu(
             }
 
             val menuSizeModifier = Modifier
-                .width(216.dp)
+                .width(180.dp)
                 .then(if (isLandscape) Modifier.heightIn(max = maxMenuHeight) else Modifier)
                 .onSizeChanged { menuSize = it }
             val menuBody: @Composable () -> Unit = {
