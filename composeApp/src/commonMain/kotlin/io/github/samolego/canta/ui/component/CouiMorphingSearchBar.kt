@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp as lerpDp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
@@ -520,9 +521,9 @@ fun CouiMorphingSearchPair(
                             modifier = Modifier.fillMaxSize(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            val iconSizeDp = lerp(collapsedIconSize, expandedIconSize, fNow.fastCoerceIn(0f, 1f))
+                            val iconSizeDp = lerpDp(collapsedIconSize, expandedIconSize, fNow.fastCoerceIn(0f, 1f))
                             val restingIconOffset = ((collapsedWidth - collapsedIconSize) / 2f).coerceAtLeast(0.dp)
-                            val iconStartDp = lerp(restingIconOffset, 14.dp, fNow.fastCoerceIn(0f, 1f))
+                            val iconStartDp = lerpDp(restingIconOffset, 14.dp, fNow.fastCoerceIn(0f, 1f))
                             Box(
                                 modifier = Modifier
                                     .padding(start = iconStartDp)
@@ -1115,7 +1116,7 @@ fun CouiInlineSearchBar(
                 maxHeight = layoutHeightPx,
             ),
         )
-        val effectiveGap = min(gapPx, (maxWidthPx - cancelPlaceable.width - layoutHeightPx).coerceAtLeast(0f))
+        val effectiveGap = min(gapPx, (maxWidthPx - cancelPlaceable.width - layoutHeightPx).coerceAtLeast(0).toFloat())
         val inputWidthPx = (maxWidthPx - (cancelPlaceable.width + effectiveGap) * f).roundToInt()
             .coerceIn(layoutHeightPx.coerceAtMost(maxWidthPx), maxWidthPx)
         val inputPlaceable = measurables[1].measure(Constraints.fixed(inputWidthPx, layoutHeightPx))
