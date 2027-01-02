@@ -4,7 +4,7 @@
 
 <a href="https://github.com/ZhangYikiier/CantaNeo/releases"><img src="https://raw.githubusercontent.com/ZhangYikiier/CantaNeo/master/composeApp/src/commonMain/composeResources/drawable/app_icon.png" alt="CantaNeo Icon" width="128" /></a>
 
-**免 Root / Root 卸载、隐藏、停用、暂停任意\ Android 应用**  
+**免 Root / Root 卸载、隐藏、停用、暂停任意 Android 应用**  
 独立演化自 [samolego/Canta](https://github.com/samolego/Canta) 的 **Root / Shizuku / Dhizuku 三通道**、**Liquid Glass & Material Design 双风格重构**与**全简体中文**版本
 
 [![Latest Release](https://img.shields.io/github/v/release/ZhangYikiier/CantaNeo?include_prereleases&style=for-the-badge&logo=github&label=Release&color=blue)](https://github.com/ZhangYikiier/CantaNeo/releases/latest)
