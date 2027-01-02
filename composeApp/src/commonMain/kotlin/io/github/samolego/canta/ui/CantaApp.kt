@@ -117,6 +117,7 @@ fun CantaApp(
     val dynamicColorEnabled by deps.settings.dynamicColorEnabledFlow.collectAsStateWithLifecycle()
     val customSeedColor by deps.settings.customSeedColorFlow.collectAsStateWithLifecycle()
     val hapticFeedbackEnabled by deps.settings.hapticFeedbackEnabledFlow.collectAsStateWithLifecycle()
+    val effectiveHapticEnabled = hapticFeedbackEnabled && !isPowerSaveMode
     val systemDark = isSystemInDarkTheme()
     val darkTheme = when (themeMode) {
         AppThemeMode.SYSTEM -> systemDark
@@ -126,15 +127,15 @@ fun CantaApp(
     LaunchedEffect(darkTheme) {
         onDarkThemeChanged(darkTheme)
     }
-    LaunchedEffect(hapticFeedbackEnabled) {
-        onHapticFeedbackChanged(hapticFeedbackEnabled)
+    LaunchedEffect(effectiveHapticEnabled) {
+        onHapticFeedbackChanged(effectiveHapticEnabled)
     }
     val platformHaptic = LocalHapticFeedback.current
     val gatedHaptic = remember {
-        ToggleableHapticFeedback(delegate = platformHaptic, enabled = hapticFeedbackEnabled)
+        ToggleableHapticFeedback(delegate = platformHaptic, enabled = effectiveHapticEnabled)
     }
     gatedHaptic.delegate = platformHaptic
-    gatedHaptic.enabled = hapticFeedbackEnabled
+    gatedHaptic.enabled = effectiveHapticEnabled
     CantaTheme(
         darkTheme = darkTheme,
         uiStyle = uiStyle,

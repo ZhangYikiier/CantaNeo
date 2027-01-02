@@ -112,9 +112,6 @@ fun CantaTopBar(
 ) {
     val currentOnTitleDoubleTap by rememberUpdatedState(onTitleDoubleTap)
     var inlineSearchFocused by remember { mutableStateOf(false) }
-    val searchBackProgress = remember { Animatable(0f) }
-    var searchBackJob by remember { mutableStateOf<Job?>(null) }
-    var searchBackEdge by remember { mutableIntStateOf(0) }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val haptic = LocalHapticFeedback.current
@@ -162,39 +159,23 @@ fun CantaTopBar(
     }
 
     if (isLandscape) {
+        val inlineSearchController = rememberCouiInlineSearchController(
+            active = isInlineSearchActive,
+            isExpressive = false,
+        )
         PlatformPredictiveBackHandler(
             enabled = isInlineSearchActive,
-            onProgress = { progress, edge ->
-                searchBackJob?.cancel()
-                val clamped = progress.coerceIn(0f, 1f)
-                searchBackJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    searchBackProgress.snapTo(clamped)
-                }
-                searchBackEdge = edge
+            onProgress = { progress, _ ->
+                inlineSearchController.onPredictiveBackProgress(progress)
             },
             onCancel = {
-                searchBackJob?.cancel()
-                searchBackJob = animationScope.launch {
-                    searchBackProgress.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium))
-                }
+                inlineSearchController.onPredictiveBackCancel()
             },
             onBack = {
+                inlineSearchController.preparePredictiveBackCommit()
                 exitInlineSearch()
-                searchBackJob?.cancel()
-                searchBackJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    searchBackProgress.snapTo(0f)
-                }
             },
         )
-
-        LaunchedEffect(isInlineSearchActive) {
-            if (!isInlineSearchActive && searchBackProgress.value > 0f) {
-                searchBackJob?.cancel()
-                searchBackJob = animationScope.launch {
-                    searchBackProgress.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium))
-                }
-            }
-        }
 
         val titleHighlight = remember(animationScope) {
             LiquidInteractiveHighlight(animationScope = animationScope)
@@ -289,8 +270,7 @@ fun CantaTopBar(
                     height = 44.dp,
                     gap = 8.dp,
                     showCancel = isInlineSearchActive,
-                    predictiveBackProgress = searchBackProgress.value,
-                    predictiveBackEdge = searchBackEdge,
+                    controller = inlineSearchController,
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 420.dp),

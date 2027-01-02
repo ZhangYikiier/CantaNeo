@@ -735,6 +735,103 @@ fun CouiMorphingSearchPair(
 }
 
 /**
+ * Shared spring motion controller for [CouiInlineSearchBar] so predictive-back
+ * commits atomically snap `cancelAnim` to the pulled visual frame before clearing
+ * `backProgress`, eliminating any 1-frame rebound.
+ */
+@Stable
+class CouiInlineSearchController internal constructor(
+    initialActive: Boolean,
+    private val scope: CoroutineScope,
+) {
+    internal val cancelAnim = Animatable(if (initialActive) 1f else 0f)
+    internal val backProgress = Animatable(0f)
+
+    private var activeFlag by mutableStateOf(initialActive)
+    private var motionJob: Job? = null
+    private var backJob: Job? = null
+
+    val effectiveCancel: Float
+        get() = (cancelAnim.value * (1f - 0.55f * backProgress.value.fastCoerceIn(0f, 1f))).fastCoerceIn(0f, 1f)
+
+    internal fun updateTarget(active: Boolean, isExpressive: Boolean) {
+        if (activeFlag == active) return
+        activeFlag = active
+        motionJob?.cancel()
+        backJob?.cancel()
+        motionJob = scope.launch {
+            launch {
+                backProgress.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f, visibilityThreshold = 0.002f),
+                )
+            }
+            launch {
+                cancelAnim.animateTo(
+                    targetValue = if (active) 1f else 0f,
+                    animationSpec = if (active) {
+                        spring(
+                            dampingRatio = if (isExpressive) 0.78f else 0.80f,
+                            stiffness = if (isExpressive) 260f else 240f,
+                            visibilityThreshold = 0.001f,
+                        )
+                    } else {
+                        spring(
+                            dampingRatio = 0.84f,
+                            stiffness = 300f,
+                            visibilityThreshold = 0.001f,
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    internal fun onPredictiveBackProgress(progress: Float) {
+        backJob?.cancel()
+        val clamped = progress.coerceIn(0f, 1f)
+        backJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            backProgress.snapTo(clamped)
+        }
+    }
+
+    internal fun onPredictiveBackCancel() {
+        backJob?.cancel()
+        backJob = scope.launch {
+            backProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
+            )
+        }
+    }
+
+    /** Atomically commits the pulled visual frame so collapsing never rebounds. */
+    internal fun preparePredictiveBackCommit() {
+        val committed = effectiveCancel
+        motionJob?.cancel()
+        backJob?.cancel()
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            cancelAnim.snapTo(committed)
+            backProgress.snapTo(0f)
+        }
+    }
+}
+
+/** Remembers and drives a [CouiInlineSearchController] synchronized with [active]. */
+@Composable
+fun rememberCouiInlineSearchController(
+    active: Boolean,
+    isExpressive: Boolean = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE,
+): CouiInlineSearchController {
+    val scope = rememberCoroutineScope()
+    val controller = remember(scope) { CouiInlineSearchController(initialActive = active, scope = scope) }
+    LaunchedEffect(active, isExpressive) {
+        controller.updateTarget(active = active, isExpressive = isExpressive)
+    }
+    return controller
+}
+
+/**
  * Always-visible inline search bar with COUI-style detaching cancel capsule pill.
  * Used by the home top bar (landscape Liquid Glass & portrait/landscape Material 3 Expressive).
  */
@@ -753,6 +850,7 @@ fun CouiInlineSearchBar(
     showCancel: Boolean = focused || query.isNotEmpty(),
     predictiveBackProgress: Float = 0f,
     predictiveBackEdge: Int = 0,
+    controller: CouiInlineSearchController? = null,
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isReducedBlur = LocalReducedBlur.current
@@ -769,36 +867,43 @@ fun CouiInlineSearchBar(
     val currentOnQueryChange by rememberUpdatedState(onQueryChange)
     val currentOnCancel by rememberUpdatedState(onCancel)
 
-    val cancelAnim = remember { Animatable(if (showCancel) 1f else 0f) }
-    val lastEffectiveCancelRef = remember { floatArrayOf(if (showCancel) 1f else 0f) }
-    LaunchedEffect(showCancel, isExpressive) {
-        if (showCancel) {
-            cancelAnim.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = if (isExpressive) 0.78f else 0.80f,
-                    stiffness = if (isExpressive) 260f else 240f,
-                    visibilityThreshold = 0.001f,
-                ),
-            )
-        } else {
-            val committed = minOf(cancelAnim.value, lastEffectiveCancelRef[0])
-            if (committed != cancelAnim.value) {
-                cancelAnim.snapTo(committed)
+    val fallbackCancelAnim = remember { Animatable(if (showCancel) 1f else 0f) }
+    val fallbackLastCancelRef = remember { floatArrayOf(if (showCancel) 1f else 0f) }
+    if (controller == null) {
+        LaunchedEffect(showCancel, isExpressive) {
+            if (showCancel) {
+                fallbackCancelAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(
+                        dampingRatio = if (isExpressive) 0.78f else 0.80f,
+                        stiffness = if (isExpressive) 260f else 240f,
+                        visibilityThreshold = 0.001f,
+                    ),
+                )
+            } else {
+                val committed = minOf(fallbackCancelAnim.value, fallbackLastCancelRef[0])
+                if (committed != fallbackCancelAnim.value) {
+                    fallbackCancelAnim.snapTo(committed)
+                }
+                fallbackCancelAnim.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(
+                        dampingRatio = 0.84f,
+                        stiffness = 300f,
+                        visibilityThreshold = 0.001f,
+                    ),
+                )
             }
-            cancelAnim.animateTo(
-                targetValue = 0f,
-                animationSpec = spring(
-                    dampingRatio = 0.84f,
-                    stiffness = 300f,
-                    visibilityThreshold = 0.001f,
-                ),
-            )
         }
     }
-    val cancelExpandProgress = (cancelAnim.value * (1f - 0.55f * predictiveBackProgress.fastCoerceIn(0f, 1f)))
-        .fastCoerceIn(0f, 1f)
-    lastEffectiveCancelRef[0] = cancelExpandProgress
+    val cancelExpandProgress = if (controller != null) {
+        controller.effectiveCancel
+    } else {
+        val v = (fallbackCancelAnim.value * (1f - 0.55f * predictiveBackProgress.fastCoerceIn(0f, 1f)))
+            .fastCoerceIn(0f, 1f)
+        fallbackLastCancelRef[0] = v
+        v
+    }
 
     val backLabel = stringResource(Res.string.back)
     val cancelLabel = stringResource(Res.string.cancel)
