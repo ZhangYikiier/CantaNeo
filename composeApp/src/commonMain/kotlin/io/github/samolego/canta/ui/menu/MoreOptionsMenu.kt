@@ -160,6 +160,20 @@ fun MoreOptionsMenu(
                     )
                 },
                 GlassSlidingMenuEntry(
+                    key = "telemetry_cleaner",
+                    showDividerBelow = true,
+                    onActivate = {
+                        navigateToPage(Screen.TelemetryCleaner.route)
+                        onDismiss()
+                    },
+                ) { isHovered ->
+                    GlassMenuItemContent(
+                        icon = CantaIcons.CleaningServices,
+                        label = telemetryLabel,
+                        isHovered = isHovered,
+                    )
+                },
+                GlassSlidingMenuEntry(
                     key = "logs",
                     showDividerBelow = true,
                     onActivate = {
@@ -170,20 +184,6 @@ fun MoreOptionsMenu(
                     GlassMenuItemContent(
                         icon = CantaIcons.Description,
                         label = logsLabel,
-                        isHovered = isHovered,
-                    )
-                },
-                GlassSlidingMenuEntry(
-                    key = "settings",
-                    showDividerBelow = true,
-                    onActivate = {
-                        navigateToPage(Screen.Settings.route)
-                        onDismiss()
-                    },
-                ) { isHovered ->
-                    GlassMenuItemContent(
-                        icon = CantaIcons.Settings,
-                        label = settingsLabel,
                         isHovered = isHovered,
                     )
                 },
@@ -202,16 +202,16 @@ fun MoreOptionsMenu(
                     )
                 },
                 GlassSlidingMenuEntry(
-                    key = "telemetry_cleaner",
+                    key = "settings",
                     showDividerBelow = false,
                     onActivate = {
-                        navigateToPage(Screen.TelemetryCleaner.route)
+                        navigateToPage(Screen.Settings.route)
                         onDismiss()
                     },
                 ) { isHovered ->
                     GlassMenuItemContent(
-                        icon = CantaIcons.CleaningServices,
-                        label = telemetryLabel,
+                        icon = CantaIcons.Settings,
+                        label = settingsLabel,
                         isHovered = isHovered,
                     )
                 },

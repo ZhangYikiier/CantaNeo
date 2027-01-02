@@ -290,6 +290,7 @@ internal fun SettingsSearchResultsOverlay(
     onOverscrollChanged: (Float) -> Unit,
     onEntryClick: (SettingsSearchEntry) -> Unit,
     modifier: Modifier = Modifier,
+    showCategoryPrefix: Boolean = true,
 ) {
     val canScrollResults by remember(scrollState) {
         derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE }
@@ -338,7 +339,11 @@ internal fun SettingsSearchResultsOverlay(
                         }
                         SettingsItem(
                             title = entry.title,
-                            description = "${entry.category} · ${entry.description}",
+                            description = if (showCategoryPrefix) {
+                                "${entry.category} · ${entry.description}"
+                            } else {
+                                entry.description
+                            },
                             icon = entry.icon,
                             iconTint = entry.iconTint,
                             position = position,

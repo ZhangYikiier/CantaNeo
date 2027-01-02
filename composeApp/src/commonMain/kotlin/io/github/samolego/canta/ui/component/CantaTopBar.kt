@@ -581,7 +581,8 @@ private fun ExpressiveTopBarContent(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.CenterStart,
         ) {
-            val actionsAlpha = (1f - portraitActionsHideProgress).fastCoerceIn(0f, 1f)
+            val clampedHide = portraitActionsHideProgress.fastCoerceIn(0f, 1f)
+            val actionsAlpha = (1f - clampedHide).fastCoerceIn(0f, 1f)
             if (actionsAlpha > 0.01f) {
                 ExpressiveConnectedButtonGroup(
                     height = 52.dp,
@@ -591,7 +592,7 @@ private fun ExpressiveTopBarContent(
                         .align(Alignment.CenterEnd)
                         .then(if (actionsAlpha < 0.08f) Modifier.clearAndSetSemantics {} else Modifier)
                         .graphicsLayer {
-                            val s = lerp(1f, 0.86f, portraitActionsHideProgress)
+                            val s = lerp(1f, 0.86f, clampedHide)
                             scaleX = s
                             scaleY = s
                         },
@@ -625,7 +626,7 @@ private fun ExpressiveTopBarContent(
                 predictiveBackProgress = searchBackProgress.value,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(end = 98.dp * (1f - portraitActionsHideProgress)),
+                    .padding(end = (98.dp * (1f - clampedHide)).coerceAtLeast(0.dp)),
             )
         }
     }

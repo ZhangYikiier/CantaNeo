@@ -523,7 +523,7 @@ fun CouiMorphingSearchPair(
                         ) {
                             val iconSizeDp = lerpDp(collapsedIconSize, expandedIconSize, fNow.fastCoerceIn(0f, 1f))
                             val restingIconOffset = ((collapsedWidth - collapsedIconSize) / 2f).coerceAtLeast(0.dp)
-                            val iconStartDp = lerpDp(restingIconOffset, 14.dp, fNow.fastCoerceIn(0f, 1f))
+                            val iconStartDp = lerpDp(restingIconOffset, 14.dp, fNow.fastCoerceIn(0f, 1f)).coerceAtLeast(0.dp)
                             Box(
                                 modifier = Modifier
                                     .padding(start = iconStartDp)
@@ -859,7 +859,7 @@ fun CouiInlineSearchBar(
         content = {
             // Child 0: Detaching Cancel pill.
             val cancelTransform: GraphicsLayerScope.() -> Unit = {
-                val f = cancelExpandProgress
+                val f = cancelExpandProgress.fastCoerceIn(0f, 1f)
                 val s = lerp(0.55f, 1f, f)
                 if (isExpressive) {
                     scaleX = s * cancelPressScale
@@ -958,16 +958,17 @@ fun CouiInlineSearchBar(
 
             // Child 1: Search input pill.
             val inputTransform: GraphicsLayerScope.() -> Unit = {
-                val baseScale = 1f - 0.04f * predictiveBackProgress
+                val bp = predictiveBackProgress.fastCoerceIn(0f, 1f)
+                val baseScale = 1f - 0.04f * bp
                 if (isExpressive) {
                     scaleX = baseScale
                     scaleY = baseScale
-                    translationX = backDirection * 12.dp.toPx() * predictiveBackProgress
+                    translationX = backDirection * 12.dp.toPx() * bp
                 } else {
                     val offset = inputHighlight.offset
                     val p = inputHighlight.pressProgress
                     val maxOffset = size.minDimension.coerceAtLeast(1f)
-                    translationX = maxOffset * tanh(0.05f * offset.x / maxOffset) + backDirection * 14.dp.toPx() * predictiveBackProgress
+                    translationX = maxOffset * tanh(0.05f * offset.x / maxOffset) + backDirection * 14.dp.toPx() * bp
                     translationY = maxOffset * tanh(0.05f * offset.y / maxOffset)
                     val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
                     val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))

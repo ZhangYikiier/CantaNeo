@@ -889,6 +889,7 @@ private fun SettingsSubPageScaffold(
     settingsViewModel: SettingsViewModel,
     searchCapabilities: SettingsSearchCapabilities,
     onNavigateToRoute: (String) -> Unit,
+    allowedSearchRoutes: Set<String> = setOf(currentRoute),
     maxContentWidth: Dp = 960.dp,
     hasModalOverlay: Boolean = false,
     overlays: @Composable (activeBackdrop: com.kyant.backdrop.backdrops.LayerBackdrop?) -> Unit = {},
@@ -907,11 +908,14 @@ private fun SettingsSubPageScaffold(
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val showingSearchResults = searchActive && searchQuery.isNotBlank()
-    val searchIndex = rememberSettingsSearchEntries(settingsViewModel, searchCapabilities)
+    val fullSearchIndex = rememberSettingsSearchEntries(settingsViewModel, searchCapabilities)
+    val scopedSearchIndex = remember(fullSearchIndex, allowedSearchRoutes) {
+        fullSearchIndex.filter { it.targetRoute in allowedSearchRoutes }
+    }
     val trimmedQueryLower = searchQuery.trim().lowercase()
-    val filteredResults = remember(searchIndex, trimmedQueryLower) {
+    val filteredResults = remember(scopedSearchIndex, trimmedQueryLower) {
         if (trimmedQueryLower.isEmpty()) emptyList()
-        else searchIndex.filter { it.matches(trimmedQueryLower) }
+        else scopedSearchIndex.filter { it.matches(trimmedQueryLower) }
     }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -967,6 +971,7 @@ private fun SettingsSubPageScaffold(
                         topPadding = topPadding,
                         bottomPadding = bottomPadding,
                         onOverscrollChanged = { searchOverscrollY = it },
+                        showCategoryPrefix = allowedSearchRoutes.size > 1,
                         onEntryClick = { entry ->
                             searchActive = false
                             searchQuery = ""
