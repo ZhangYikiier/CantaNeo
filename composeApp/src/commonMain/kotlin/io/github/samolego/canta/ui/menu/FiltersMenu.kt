@@ -130,17 +130,24 @@ fun FiltersMenu(
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val maxMenuHeight = (maxHeight - statusBarTop - navBottom - if (isLandscape) 68.dp else 80.dp).coerceAtLeast(140.dp)
 
+        val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .horizontalSafeDrawingPadding()
-                .padding(top = if (isLandscape) 56.dp else 64.dp, end = 16.dp),
+                .padding(
+                    top = if (isLandscape) {
+                        if (isExpressive) 64.dp else 56.dp
+                    } else {
+                        if (isExpressive) 70.dp else 64.dp
+                    },
+                    end = 16.dp,
+                ),
             contentAlignment = Alignment.TopEnd,
         ) {
         run {
             val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-            val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
             val shape = RoundedCornerShape(if (isExpressive) 24.dp else 22.dp)
 
             val onlySystemLabel = stringResource(Res.string.only_system)

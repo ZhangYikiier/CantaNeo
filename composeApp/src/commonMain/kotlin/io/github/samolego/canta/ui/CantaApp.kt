@@ -75,6 +75,7 @@ import io.github.samolego.canta.ui.screen.SettingsAdvancedScreen
 import io.github.samolego.canta.ui.screen.SettingsAppearanceScreen
 import io.github.samolego.canta.ui.screen.SettingsPrivilegeScreen
 import io.github.samolego.canta.ui.screen.SettingsScreen
+import io.github.samolego.canta.ui.screen.SettingsSearchCapabilities
 import io.github.samolego.canta.ui.screen.SponsorScreen
 import io.github.samolego.canta.ui.screen.TelemetryCleanerScreen
 import io.github.samolego.canta.ui.theme.CantaTheme
@@ -219,6 +220,30 @@ private fun CantaNavigation(
         listOf(installedGridState, restrictedGridState, uninstalledGridState)
     }
     val isMainRoute = backStack.currentRoute == Screen.Main.route
+    var hasDeviceUsers by remember { mutableStateOf(false) }
+    LaunchedEffect(handler.isAuthorized, privilegeSnapshot) {
+        if (handler.isAuthorized) {
+            hasDeviceUsers = handler.availableUsers().size > 1
+        } else {
+            hasDeviceUsers = false
+        }
+    }
+    val settingsSearchCapabilities = remember(
+        hasDeviceUsers,
+        handler.supportsRoot,
+        handler.supportsShizuku,
+        handler.supportsDhizuku,
+    ) {
+        SettingsSearchCapabilities(
+            hasDeviceUsers = hasDeviceUsers,
+            supportsRoot = handler.supportsRoot,
+            supportsShizuku = handler.supportsShizuku,
+            supportsDhizuku = handler.supportsDhizuku,
+        )
+    }
+    val navigateSingleTop: (String) -> Unit = { targetRoute ->
+        backStack.navigate(targetRoute, launchSingleTop = true)
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(platform) {
@@ -296,12 +321,6 @@ private fun CantaNavigation(
                     )
                 }
                 Screen.Settings.route -> {
-                    var hasDeviceUsers by remember { mutableStateOf(false) }
-                    LaunchedEffect(Unit) {
-                        if (handler.isAuthorized) {
-                            hasDeviceUsers = handler.availableUsers().size > 1
-                        }
-                    }
                     SettingsScreen(
                         onNavigateBack = { backStack.navigateUp() },
                         onNavigateToPrivilege = {
@@ -313,24 +332,12 @@ private fun CantaNavigation(
                         onNavigateToAdvanced = {
                             backStack.navigate(Screen.SettingsAdvanced.route, launchSingleTop = true)
                         },
-                        onNavigateToTelemetryCleaner = {
-                            backStack.navigate(Screen.TelemetryCleaner.route, launchSingleTop = true)
-                        },
                         onNavigateToAbout = {
                             backStack.navigate(Screen.About.route, launchSingleTop = true)
                         },
-                        onNavigateToLicenses = {
-                            backStack.navigate(Screen.OpenSourceLicenses.route, launchSingleTop = true)
-                        },
-                        onNavigateToSponsor = {
-                            backStack.navigate(Screen.Sponsor.route, launchSingleTop = true)
-                        },
+                        onNavigateToRoute = navigateSingleTop,
                         settingsViewModel = settingsViewModel,
-                        hasPrivilegeSection = handler.supportsRoot || handler.supportsShizuku || handler.supportsDhizuku || hasDeviceUsers,
-                        hasDeviceUsers = hasDeviceUsers,
-                        supportsRoot = handler.supportsRoot,
-                        supportsShizuku = handler.supportsShizuku,
-                        supportsDhizuku = handler.supportsDhizuku,
+                        searchCapabilities = settingsSearchCapabilities,
                     )
                 }
                 Screen.SettingsPrivilege.route -> {
@@ -345,6 +352,8 @@ private fun CantaNavigation(
                     SettingsPrivilegeScreen(
                         onNavigateBack = { backStack.navigateUp() },
                         settingsViewModel = settingsViewModel,
+                        searchCapabilities = settingsSearchCapabilities,
+                        onNavigateToRoute = navigateSingleTop,
                         deviceUsers = deviceUsers,
                         selectedUserId = selectedUserId,
                         supportsRoot = handler.supportsRoot,
@@ -484,6 +493,8 @@ private fun CantaNavigation(
                     SettingsAppearanceScreen(
                         onNavigateBack = { backStack.navigateUp() },
                         settingsViewModel = settingsViewModel,
+                        searchCapabilities = settingsSearchCapabilities,
+                        onNavigateToRoute = navigateSingleTop,
                     )
                 }
                 Screen.SettingsAdvanced.route -> {
@@ -491,6 +502,8 @@ private fun CantaNavigation(
                         platform = platform,
                         onNavigateBack = { backStack.navigateUp() },
                         settingsViewModel = settingsViewModel,
+                        searchCapabilities = settingsSearchCapabilities,
+                        onNavigateToRoute = navigateSingleTop,
                     )
                 }
                 Screen.About.route -> {
@@ -528,7 +541,7 @@ private fun CantaNavigation(
                         rootAuthorized = privilegeSnapshot.isRootActive,
                         onNavigateBack = { backStack.navigateUp() },
                         onOpenSettings = {
-                            backStack.popBackStack(Screen.Settings.route, inclusive = false)
+                            backStack.navigate(Screen.Settings.route, launchSingleTop = true)
                         },
                         onNavigateToLogs = {
                             backStack.navigate(Screen.Logs.route, launchSingleTop = true)

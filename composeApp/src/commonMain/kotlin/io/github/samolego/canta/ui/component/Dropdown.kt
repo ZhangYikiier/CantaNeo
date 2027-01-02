@@ -45,21 +45,16 @@ fun Dropdown(
     val resolvedBgColor = if (backgroundColor != Color.Unspecified) {
         backgroundColor
     } else if (isExpressive) {
-        if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+        cantaExpressiveCardColor()
     } else {
         liquidGlassCardContainerColor()
     }
     val shape = if (isExpressive) EXPRESSIVE_DROPDOWN_SHAPE else DROPDOWN_SHAPE
     val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
-        alpha = when {
-            isExpressive && isDark -> 0.16f
-            isExpressive -> 0.22f
-            isDark -> 0.28f
-            else -> 0.42f
-        },
+        alpha = if (isDark) 0.28f else 0.42f,
     )
-    val border = remember(isExpressive, borderColor) {
-        BorderStroke(if (isExpressive) 0.5.dp else 0.75.dp, borderColor)
+    val border = if (isExpressive) null else remember(borderColor) {
+        BorderStroke(0.75.dp, borderColor)
     }
 
     Column(modifier = modifier) {

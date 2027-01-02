@@ -113,7 +113,7 @@ import kotlin.math.tanh
  * - **Liquid Glass**: `32.dp` iOS-style glossy rounded square with subtle vertical sheen.
  */
 @Composable
-private fun SettingIconBadge(
+internal fun SettingIconBadge(
     icon: ImageVector,
     accentColor: Color,
     modifier: Modifier = Modifier,

@@ -127,6 +127,7 @@ import io.github.samolego.canta.generated.resources.settings_group_interaction
 import io.github.samolego.canta.generated.resources.settings_group_privilege
 import io.github.samolego.canta.generated.resources.settings_group_security
 import io.github.samolego.canta.generated.resources.settings_group_theme
+import io.github.samolego.canta.generated.resources.settings_search_hint
 import io.github.samolego.canta.generated.resources.shizuku_mode_title
 import io.github.samolego.canta.generated.resources.shizuku_status_active
 import io.github.samolego.canta.generated.resources.shizuku_status_disabled
@@ -149,7 +150,8 @@ import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.SaltGroupDivider
 import io.github.samolego.canta.ui.component.SaltRoundedGroup
 import io.github.samolego.canta.ui.component.SaltSectionTitle
-import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.SearchableScreenTopBar
+import io.github.samolego.canta.ui.component.SettingIconBadge
 import io.github.samolego.canta.ui.component.SettingInlineActionButton
 import io.github.samolego.canta.ui.component.SettingRowPosition
 import io.github.samolego.canta.ui.component.SettingsItem
@@ -164,6 +166,7 @@ import io.github.samolego.canta.ui.icon.CantaIcons
 import io.github.samolego.canta.ui.menu.GlassMenuActionRow
 import io.github.samolego.canta.ui.menu.GlassSlidingMenuEntry
 import io.github.samolego.canta.ui.menu.LiquidGlassAnchoredMenu
+import io.github.samolego.canta.ui.navigation.Screen
 import io.github.samolego.canta.ui.theme.DEFAULT_EXPRESSIVE_SEED_ARGB
 import io.github.samolego.canta.ui.theme.EXPRESSIVE_SEED_PRESETS
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
@@ -181,6 +184,8 @@ import org.jetbrains.compose.resources.stringResource
 fun SettingsPrivilegeScreen(
     onNavigateBack: () -> Unit,
     settingsViewModel: SettingsViewModel,
+    searchCapabilities: SettingsSearchCapabilities,
+    onNavigateToRoute: (String) -> Unit,
     deviceUsers: List<DeviceUser>,
     selectedUserId: Int?,
     onUserSelected: (Int) -> Unit,
@@ -218,6 +223,12 @@ fun SettingsPrivilegeScreen(
     SettingsSubPageScaffold(
         title = stringResource(Res.string.settings_group_privilege),
         onNavigateBack = onNavigateBack,
+        currentRoute = Screen.SettingsPrivilege.route,
+        settingsViewModel = settingsViewModel,
+        searchCapabilities = searchCapabilities,
+        onNavigateToRoute = onNavigateToRoute,
+        maxContentWidth = 720.dp,
+        hasModalOverlay = showUserMenu,
         overlays = { activeBackdrop ->
             if (deviceUsers.size > 1) {
                 LiquidGlassAnchoredMenu(
@@ -360,6 +371,8 @@ fun SettingsPrivilegeScreen(
 fun SettingsAppearanceScreen(
     onNavigateBack: () -> Unit,
     settingsViewModel: SettingsViewModel,
+    searchCapabilities: SettingsSearchCapabilities,
+    onNavigateToRoute: (String) -> Unit,
 ) {
     val uiStyle by settingsViewModel.uiStyle.collectAsStateWithLifecycle()
     val themeMode by settingsViewModel.themeMode.collectAsStateWithLifecycle()
@@ -382,6 +395,11 @@ fun SettingsAppearanceScreen(
     SettingsSubPageScaffold(
         title = stringResource(Res.string.settings_group_appearance),
         onNavigateBack = onNavigateBack,
+        currentRoute = Screen.SettingsAppearance.route,
+        settingsViewModel = settingsViewModel,
+        searchCapabilities = searchCapabilities,
+        onNavigateToRoute = onNavigateToRoute,
+        hasModalOverlay = showUiStyleMenu || showThemeMenu || showHexDialog,
         overlays = { activeBackdrop ->
             val uiStyleGlassLabel = stringResource(Res.string.ui_style_liquid_glass)
             val uiStyleExpressiveLabel = stringResource(Res.string.ui_style_material_expressive)
@@ -559,6 +577,11 @@ fun SettingsAppearanceScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            SettingIconBadge(
+                                icon = CantaIcons.AutoAwesome,
+                                accentColor = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(end = if (isExpressive) 14.dp else 12.dp),
+                            )
                             Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                                 Text(
                                     text = stringResource(Res.string.custom_theme_color_title),
@@ -663,6 +686,8 @@ fun SettingsAdvancedScreen(
     platform: CantaPlatform,
     onNavigateBack: () -> Unit,
     settingsViewModel: SettingsViewModel,
+    searchCapabilities: SettingsSearchCapabilities,
+    onNavigateToRoute: (String) -> Unit,
 ) {
     val authEnabled by settingsViewModel.authEnabled.collectAsStateWithLifecycle()
     val autoUpdateBloatList by settingsViewModel.autoUpdateBloatList.collectAsStateWithLifecycle()
@@ -681,6 +706,11 @@ fun SettingsAdvancedScreen(
     SettingsSubPageScaffold(
         title = stringResource(Res.string.settings_category_advanced_title),
         onNavigateBack = onNavigateBack,
+        currentRoute = Screen.SettingsAdvanced.route,
+        settingsViewModel = settingsViewModel,
+        searchCapabilities = searchCapabilities,
+        onNavigateToRoute = onNavigateToRoute,
+        hasModalOverlay = pendingResetUrlTarget != null,
         overlays = {
             pendingResetUrlTarget?.let { target ->
                 val isBloatList = target == "bloat"
@@ -855,6 +885,12 @@ fun SettingsAdvancedScreen(
 private fun SettingsSubPageScaffold(
     title: String,
     onNavigateBack: () -> Unit,
+    currentRoute: String,
+    settingsViewModel: SettingsViewModel,
+    searchCapabilities: SettingsSearchCapabilities,
+    onNavigateToRoute: (String) -> Unit,
+    maxContentWidth: Dp = 960.dp,
+    hasModalOverlay: Boolean = false,
     overlays: @Composable (activeBackdrop: com.kyant.backdrop.backdrops.LayerBackdrop?) -> Unit = {},
     content: @Composable (isTwoColumn: Boolean) -> Unit,
 ) {
@@ -868,20 +904,39 @@ private fun SettingsSubPageScaffold(
             drawContent()
         }
     }
+    var searchActive by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val showingSearchResults = searchActive && searchQuery.isNotBlank()
+    val searchIndex = rememberSettingsSearchEntries(settingsViewModel, searchCapabilities)
+    val trimmedQueryLower = searchQuery.trim().lowercase()
+    val filteredResults = remember(searchIndex, trimmedQueryLower) {
+        if (trimmedQueryLower.isEmpty()) emptyList()
+        else searchIndex.filter { it.matches(trimmedQueryLower) }
+    }
+
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scrollState = rememberScrollState()
+    val searchScrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     var overscrollY by remember { mutableFloatStateOf(0f) }
+    var searchOverscrollY by remember { mutableFloatStateOf(0f) }
     val canScrollContent by remember(scrollState) {
         derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE }
     }
-    val canScrollTop by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
-    val showTopBlur = canScrollTop || overscrollY < -1f
+    val canScrollTop by remember(scrollState, searchScrollState, showingSearchResults) {
+        derivedStateOf {
+            if (showingSearchResults) searchScrollState.canScrollBackward
+            else scrollState.canScrollBackward
+        }
+    }
+    val showTopBlur = canScrollTop || (if (showingSearchResults) searchOverscrollY < -1f else overscrollY < -1f)
 
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageBg)) {
             val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
+            val topPadding = statusBarTop + if (isTwoColumn) 68.dp else 72.dp
+            val bottomPadding = navBottom + if (isTwoColumn) 40.dp else 56.dp
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -892,18 +947,34 @@ private fun SettingsSubPageScaffold(
                         .fillMaxSize()
                         .imePadding()
                         .cantaVerticalOverscroll(
-                            enabled = canScrollContent,
+                            enabled = canScrollContent && !showingSearchResults,
                             onOffsetChanged = { overscrollY = it },
                         )
                         .verticalScroll(scrollState)
                         .horizontalSafeDrawingPadding()
-                        .padding(
-                            top = statusBarTop + if (isTwoColumn) 68.dp else 72.dp,
-                            bottom = navBottom + if (isTwoColumn) 40.dp else 56.dp,
-                        ),
+                        .padding(top = topPadding, bottom = bottomPadding),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     content(isTwoColumn)
+                }
+
+                if (showingSearchResults) {
+                    SettingsSearchResultsOverlay(
+                        results = filteredResults,
+                        scrollState = searchScrollState,
+                        pageBg = pageBg,
+                        isTwoColumn = isTwoColumn,
+                        topPadding = topPadding,
+                        bottomPadding = bottomPadding,
+                        onOverscrollChanged = { searchOverscrollY = it },
+                        onEntryClick = { entry ->
+                            searchActive = false
+                            searchQuery = ""
+                            if (entry.targetRoute != currentRoute) {
+                                onNavigateToRoute(entry.targetRoute)
+                            }
+                        },
+                    )
                 }
             }
             if (!isExpressive) {
@@ -918,14 +989,25 @@ private fun SettingsSubPageScaffold(
                         .height(statusBarTop + 78.dp),
                 )
             }
-            ScreenTopBar(
+            SearchableScreenTopBar(
                 onNavigateBack = onNavigateBack,
                 title = { Text(title) },
+                searchActive = searchActive,
+                onSearchActiveChange = { searchActive = it },
+                searchQuery = searchQuery,
+                onSearchQueryChange = { searchQuery = it },
+                searchPlaceholder = stringResource(Res.string.settings_search_hint),
                 backdrop = activeBackdrop,
                 containerColor = pageBg,
-                maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
+                maxContentWidth = if (isTwoColumn) maxContentWidth else Dp.Unspecified,
                 canScrollToTop = canScrollTop,
-                onScrollToTop = { scope.launch { scrollState.animateScrollTo(0) } },
+                onScrollToTop = {
+                    scope.launch {
+                        if (showingSearchResults) searchScrollState.animateScrollTo(0)
+                        else scrollState.animateScrollTo(0)
+                    }
+                },
+                predictiveBackEnabled = !hasModalOverlay,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
             overlays(activeBackdrop)

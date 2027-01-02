@@ -7,6 +7,8 @@
     <string name="copy_package_name_to_clipboard">将包名复制到剪贴板</string>
     <string name="package_name_copied">包名已复制到剪贴板</string>
     <string name="no_logs">暂无日志</string>
+    <string name="logs_search_hint">搜索日志内容、标签或级别</string>
+    <string name="logs_search_empty">未找到匹配的日志</string>
     <string name="no_description_available">无可用描述</string>
     <string name="app_settings">应用信息</string>
     <string name="app_icon">%1$s 图标</string>
@@ -185,6 +187,8 @@
     <string name="preset_copied">预设已复制到剪贴板</string>
     <string name="import_failed">导入失败</string>
     <string name="no_presets">没有预设</string>
+    <string name="presets_search_hint">搜索预设名称或包含的应用</string>
+    <string name="presets_search_empty">未找到匹配的预设</string>
     <string name="presets_description">创建或导入预设以跨设备管理应用程序卸载列表</string>
     <string name="more_options">更多选项</string>
     <string name="edit">编辑</string>
@@ -254,7 +258,7 @@
     <string name="settings_group_theme">外观</string>
     <string name="settings_group_interaction">交互</string>
     <string name="settings_group_security">安全与更新</string>
-    <string name="settings_search_hint">搜索设置项</string>
+    <string name="settings_search_hint">搜索设置、拼音或首字母</string>
     <string name="settings_search_empty">未找到匹配的设置项</string>
     <string name="dynamic_color_title">动态取色 (Material You)</string>
     <string name="dynamic_color_description">跟随系统壁纸自动生成 Material You 配色</string>
@@ -303,7 +307,6 @@
     <string name="action_need_shizuku_or_root">需先授权 Shizuku 或 Root</string>
     <string name="action_need_any_channel">需先授权 Root、Shizuku 或 Dhizuku</string>
     <string name="settings_group_advanced">高级设置</string>
-    <string name="settings_group_telemetry">遥测组件</string>
     <string name="fab_action_count">操作 · %1$d</string>
     <string name="fab_unfreeze_count">解冻 · %1$d</string>
     <string name="fab_reinstall_count">重装 · %1$d</string>
@@ -325,6 +328,8 @@
     <string name="open_source_project_license_title">CantaNeo 开源许可</string>
     <string name="open_source_project_license_body">CantaNeo 基于 GNU Lesser General Public License v3.0 (LGPL-3.0) 协议开源，欢迎查阅源码、反馈问题或提交贡献。</string>
     <string name="open_source_third_party_section">第三方开源项目与致谢</string>
+    <string name="open_source_search_hint">搜索开源组件、作者或协议</string>
+    <string name="open_source_search_empty">未找到匹配的开源组件</string>
     <string name="sponsor_title">支持赞助</string>
     <string name="sponsor_headline">CantaNeo永久免费</string>
     <string name="sponsor_subtitle">如果该软件帮到了你，可以扫码支持该项目</string>
@@ -338,7 +343,8 @@
     <string name="sponsor_qr_save_failed">保存二维码失败</string>
     <string name="sponsor_qr_content_desc">%1$s收款二维码，长按保存图片</string>
     <string name="telemetry_cleaner_title">遥测组件</string>
-    <string name="telemetry_cleaner_desc">检测并清理各厂商预装的运营商注册与遥测组件</string>
+    <string name="telemetry_search_hint">搜索遥测组件、包名或厂商</string>
+    <string name="telemetry_search_empty">未找到匹配的遥测组件</string>
     <string name="telemetry_carrier_unicom">中国联通</string>
     <string name="telemetry_carrier_telecom">中国电信</string>
     <string name="telemetry_carrier_mobile">中国移动</string>

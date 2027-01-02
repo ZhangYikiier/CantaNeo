@@ -49,6 +49,7 @@ import io.github.samolego.canta.generated.resources.badge_info
 import io.github.samolego.canta.generated.resources.logs
 import io.github.samolego.canta.generated.resources.presets
 import io.github.samolego.canta.generated.resources.settings
+import io.github.samolego.canta.generated.resources.telemetry_cleaner_title
 import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
@@ -116,17 +117,24 @@ fun MoreOptionsMenu(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isLandscape = maxWidth > maxHeight && maxWidth >= 600.dp
+        val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .horizontalSafeDrawingPadding()
-                .padding(top = if (isLandscape) 56.dp else 64.dp, end = 16.dp),
+                .padding(
+                    top = if (isLandscape) {
+                        if (isExpressive) 64.dp else 56.dp
+                    } else {
+                        if (isExpressive) 70.dp else 64.dp
+                    },
+                    end = 16.dp,
+                ),
             contentAlignment = Alignment.TopEnd,
         ) {
         run {
             val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-            val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
             val shape = RoundedCornerShape(if (isExpressive) 20.dp else 22.dp)
             val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
 
@@ -134,6 +142,7 @@ fun MoreOptionsMenu(
             val logsLabel = stringResource(Res.string.logs)
             val settingsLabel = stringResource(Res.string.settings)
             val presetsLabel = stringResource(Res.string.presets)
+            val telemetryLabel = stringResource(Res.string.telemetry_cleaner_title)
 
             val menuEntries = listOf(
                 GlassSlidingMenuEntry(
@@ -180,7 +189,7 @@ fun MoreOptionsMenu(
                 },
                 GlassSlidingMenuEntry(
                     key = "presets",
-                    showDividerBelow = false,
+                    showDividerBelow = true,
                     onActivate = {
                         navigateToPage(Screen.Presets.route)
                         onDismiss()
@@ -189,6 +198,20 @@ fun MoreOptionsMenu(
                     GlassMenuItemContent(
                         icon = CantaIcons.FactCheck,
                         label = presetsLabel,
+                        isHovered = isHovered,
+                    )
+                },
+                GlassSlidingMenuEntry(
+                    key = "telemetry_cleaner",
+                    showDividerBelow = false,
+                    onActivate = {
+                        navigateToPage(Screen.TelemetryCleaner.route)
+                        onDismiss()
+                    },
+                ) { isHovered ->
+                    GlassMenuItemContent(
+                        icon = CantaIcons.CleaningServices,
+                        label = telemetryLabel,
                         isHovered = isHovered,
                     )
                 },

@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -55,6 +56,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
@@ -81,13 +83,16 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.copy_logs
 import io.github.samolego.canta.generated.resources.log_copied
 import io.github.samolego.canta.generated.resources.logs
+import io.github.samolego.canta.generated.resources.logs_search_empty
+import io.github.samolego.canta.generated.resources.logs_search_hint
 import io.github.samolego.canta.generated.resources.no_logs
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.ExpressiveMotion
 import io.github.samolego.canta.ui.component.LiquidGlassFab
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
-import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.SearchableScreenTopBar
+import io.github.samolego.canta.ui.component.cantaExpressiveCardColor
 import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
@@ -105,6 +110,19 @@ fun LogsScreen(
 ) {
     val logSnapshot by LogUtils.snapshotFlow.collectAsStateWithLifecycle()
     val logs = logSnapshot.entries
+    var searchActive by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val trimmedQuery = if (searchActive) searchQuery.trim() else ""
+    val displayedLogs = remember(logs, trimmedQuery) {
+        if (trimmedQuery.isEmpty()) logs
+        else logs.filter { entry ->
+            entry.message.contains(trimmedQuery, ignoreCase = true) ||
+                entry.tag.contains(trimmedQuery, ignoreCase = true) ||
+                entry.level.label.contains(trimmedQuery, ignoreCase = true) ||
+                entry.level.name.contains(trimmedQuery, ignoreCase = true) ||
+                entry.getFormattedTime().contains(trimmedQuery, ignoreCase = true)
+        }
+    }
     val expandedLogIds = rememberSaveable(
         saver = listSaver<SnapshotStateSet<Long>, Long>(
             save = { it.toList() },
@@ -150,15 +168,19 @@ fun LogsScreen(
                     .fillMaxSize()
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
-                if (logs.isEmpty()) {
+                if (displayedLogs.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .imePadding()
                             .horizontalSafeDrawingPadding(),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = stringResource(Res.string.no_logs),
+                            text = stringResource(
+                                if (trimmedQuery.isNotEmpty()) Res.string.logs_search_empty
+                                else Res.string.no_logs,
+                            ),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -169,6 +191,7 @@ fun LogsScreen(
                         columns = GridCells.Adaptive(minSize = 340.dp),
                         modifier = Modifier
                             .fillMaxSize()
+                            .imePadding()
                             .cantaVerticalOverscroll(
                                 enabled = canScrollLogs,
                                 onOffsetChanged = { logsOverscrollY = it },
@@ -182,7 +205,7 @@ fun LogsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(logs, key = { it.id }) { logEntry ->
+                        items(displayedLogs, key = { it.id }) { logEntry ->
                             val isExpanded = logEntry.id in expandedLogIds
                             LogEntryChip(
                                 logEntry = logEntry,
@@ -211,12 +234,17 @@ fun LogsScreen(
                         .height(statusBarTop + 76.dp),
                 )
             }
-            ScreenTopBar(
+            SearchableScreenTopBar(
                 onNavigateBack = onNavigateBack,
                 title = { Text(stringResource(Res.string.logs)) },
+                searchActive = searchActive,
+                onSearchActiveChange = { searchActive = it },
+                searchQuery = searchQuery,
+                onSearchQueryChange = { searchQuery = it },
+                searchPlaceholder = stringResource(Res.string.logs_search_hint),
                 backdrop = activeBackdrop,
-                canScrollToTop = logs.isNotEmpty() && canScrollTop,
-                onScrollToTop = if (logs.isNotEmpty()) {
+                canScrollToTop = displayedLogs.isNotEmpty() && canScrollTop,
+                onScrollToTop = if (displayedLogs.isNotEmpty()) {
                     {
                         logsScope.launch {
                             if (listState.firstVisibleItemIndex > 12) {
@@ -230,13 +258,13 @@ fun LogsScreen(
                 },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
-            if (logs.isNotEmpty()) {
+            if (displayedLogs.isNotEmpty()) {
                 LiquidGlassFab(
                     icon = CantaIcons.ContentCopy,
                     contentDescription = stringResource(Res.string.copy_logs),
                     backdrop = activeBackdrop,
                     onClick = {
-                        platform.copyToClipboard(logs.joinToString("\n") { it.format() })
+                        platform.copyToClipboard(displayedLogs.joinToString("\n") { it.format() })
                         platform.showMessage(logsCopiedText)
                     },
                     modifier = Modifier
@@ -296,10 +324,8 @@ private fun LogEntryChip(
         val containerColor by animateColorAsState(
             targetValue = if (expanded) {
                 MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDark) 0.52f else 0.55f)
-            } else if (isDark) {
-                MaterialTheme.colorScheme.surfaceContainerHigh
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLowest
+                cantaExpressiveCardColor()
             },
             animationSpec = tween(durationMillis = 180),
             label = "logCardExpressiveColor",
@@ -320,10 +346,6 @@ private fun LogEntryChip(
                 .fillMaxWidth()
                 .then(scaleModifier),
             color = containerColor,
-            border = BorderStroke(
-                width = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.16f else 0.22f),
-            ),
             shape = cardShape,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
@@ -341,7 +363,7 @@ private fun LogEntryChip(
                             platform.showMessage(logCopiedText)
                         },
                     )
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

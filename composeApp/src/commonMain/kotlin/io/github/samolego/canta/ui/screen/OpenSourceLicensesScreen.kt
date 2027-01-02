@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -30,9 +31,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -40,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -50,6 +54,8 @@ import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.open_source_project_license_body
 import io.github.samolego.canta.generated.resources.open_source_project_license_title
+import io.github.samolego.canta.generated.resources.open_source_search_empty
+import io.github.samolego.canta.generated.resources.open_source_search_hint
 import io.github.samolego.canta.generated.resources.open_source_third_party_section
 import io.github.samolego.canta.generated.resources.open_source_title
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
@@ -59,8 +65,9 @@ import io.github.samolego.canta.ui.component.SaltGroupDivider
 import io.github.samolego.canta.ui.component.SaltRoundedGroup
 import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.SaltSectionTitle
-import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.SearchableScreenTopBar
 import io.github.samolego.canta.ui.component.SettingRowPosition
+import io.github.samolego.canta.ui.component.cantaExpressiveCardColor
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
@@ -184,6 +191,19 @@ fun OpenSourceLicensesScreen(
             drawContent()
         }
     }
+    var searchActive by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val trimmedQuery = if (searchActive) searchQuery.trim() else ""
+    val filteredLibraries = remember(trimmedQuery) {
+        if (trimmedQuery.isEmpty()) OPEN_SOURCE_LIBRARIES
+        else OPEN_SOURCE_LIBRARIES.filter { lib ->
+            lib.name.contains(trimmedQuery, ignoreCase = true) ||
+                lib.author.contains(trimmedQuery, ignoreCase = true) ||
+                lib.license.contains(trimmedQuery, ignoreCase = true) ||
+                lib.url.contains(trimmedQuery, ignoreCase = true)
+        }
+    }
+    val showingFiltered = trimmedQuery.isNotEmpty()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scrollState = rememberScrollState()
@@ -215,7 +235,7 @@ fun OpenSourceLicensesScreen(
                 val projectLicenseCard: @Composable (Dp) -> Unit = { horizontalPadding ->
                     val projectCardShape = RoundedCornerShape(if (isExpressive) 28.dp else 24.dp)
                     val projectCardColor = if (isExpressive) {
-                        if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+                        cantaExpressiveCardColor()
                     } else {
                         liquidGlassCardContainerColor()
                     }
@@ -225,10 +245,10 @@ fun OpenSourceLicensesScreen(
                             .padding(horizontal = horizontalPadding),
                         shape = projectCardShape,
                         color = projectCardColor,
-                        border = BorderStroke(
-                            width = if (isExpressive) 0.5.dp else 0.75.dp,
+                        border = if (isExpressive) null else BorderStroke(
+                            width = 0.75.dp,
                             color = MaterialTheme.colorScheme.outlineVariant.copy(
-                                alpha = if (isExpressive) 0.18f else if (isDark) 0.30f else 0.45f,
+                                alpha = if (isDark) 0.30f else 0.45f,
                             ),
                         ),
                         tonalElevation = 0.dp,
@@ -266,29 +286,45 @@ fun OpenSourceLicensesScreen(
                         text = stringResource(Res.string.open_source_third_party_section),
                         horizontalPadding = titleHorizontalPadding,
                     )
-                    SaltRoundedGroup(horizontalPadding = groupHorizontalPadding) {
-                        OPEN_SOURCE_LIBRARIES.forEachIndexed { index, lib ->
-                            val position = when {
-                                OPEN_SOURCE_LIBRARIES.size == 1 -> SettingRowPosition.SINGLE
-                                index == 0 -> SettingRowPosition.TOP
-                                index == OPEN_SOURCE_LIBRARIES.lastIndex -> SettingRowPosition.BOTTOM
-                                else -> SettingRowPosition.MIDDLE
-                            }
-                            LicenseRow(
-                                library = lib,
-                                position = position,
-                                isExpressive = isExpressive,
-                                isDark = isDark,
-                                onClick = { platform.openUrl(lib.url) },
+                    if (filteredLibraries.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 48.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.open_source_search_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
                             )
-                            if (index < OPEN_SOURCE_LIBRARIES.lastIndex) {
-                                SaltGroupDivider()
+                        }
+                    } else {
+                        SaltRoundedGroup(horizontalPadding = groupHorizontalPadding) {
+                            filteredLibraries.forEachIndexed { index, lib ->
+                                val position = when {
+                                    filteredLibraries.size == 1 -> SettingRowPosition.SINGLE
+                                    index == 0 -> SettingRowPosition.TOP
+                                    index == filteredLibraries.lastIndex -> SettingRowPosition.BOTTOM
+                                    else -> SettingRowPosition.MIDDLE
+                                }
+                                LicenseRow(
+                                    library = lib,
+                                    position = position,
+                                    isExpressive = isExpressive,
+                                    isDark = isDark,
+                                    onClick = { platform.openUrl(lib.url) },
+                                )
+                                if (index < filteredLibraries.lastIndex) {
+                                    SaltGroupDivider()
+                                }
                             }
                         }
                     }
                 }
 
-                if (isTwoColumn) {
+                if (isTwoColumn && !showingFiltered) {
                     Row(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -309,7 +345,7 @@ fun OpenSourceLicensesScreen(
                                 )
                                 .verticalScroll(leftScrollState)
                                 .padding(
-                                    top = statusBarTop + 60.dp,
+                                    top = statusBarTop + 68.dp,
                                     bottom = navBottom + 24.dp,
                                 ),
                         ) {
@@ -330,7 +366,7 @@ fun OpenSourceLicensesScreen(
                                 )
                                 .verticalScroll(scrollState)
                                 .padding(
-                                    top = statusBarTop + 60.dp,
+                                    top = statusBarTop + 68.dp,
                                     bottom = navBottom + 24.dp,
                                 ),
                         ) {
@@ -341,6 +377,7 @@ fun OpenSourceLicensesScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .imePadding()
                             .cantaVerticalOverscroll(
                                 enabled = canScrollRightContent,
                                 onOffsetChanged = { portraitOverscrollY = it },
@@ -348,7 +385,7 @@ fun OpenSourceLicensesScreen(
                             .verticalScroll(scrollState)
                             .horizontalSafeDrawingPadding()
                             .padding(
-                                top = statusBarTop + 72.dp,
+                                top = statusBarTop + if (isTwoColumn) 68.dp else 72.dp,
                                 bottom = navBottom + 48.dp,
                             ),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -358,7 +395,9 @@ fun OpenSourceLicensesScreen(
                                 .fillMaxWidth()
                                 .widthIn(max = 720.dp),
                         ) {
-                            projectLicenseCard(16.dp)
+                            if (!showingFiltered) {
+                                projectLicenseCard(16.dp)
+                            }
                             thirdPartyList(16.dp, 24.dp)
                             Spacer(modifier = Modifier.height(8.dp))
                         }
@@ -378,7 +417,7 @@ fun OpenSourceLicensesScreen(
                         .height(statusBarTop + 76.dp),
                 )
             }
-            ScreenTopBar(
+            SearchableScreenTopBar(
                 onNavigateBack = onNavigateBack,
                 title = {
                     Text(
@@ -387,12 +426,17 @@ fun OpenSourceLicensesScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
+                searchActive = searchActive,
+                onSearchActiveChange = { searchActive = it },
+                searchQuery = searchQuery,
+                onSearchQueryChange = { searchQuery = it },
+                searchPlaceholder = stringResource(Res.string.open_source_search_hint),
                 backdrop = activeBackdrop,
-                maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
+                maxContentWidth = if (isTwoColumn && !showingFiltered) 960.dp else 720.dp,
                 canScrollToTop = canScrollTop,
                 onScrollToTop = {
                     licensesScope.launch { scrollState.animateScrollTo(0) }
-                    if (isTwoColumn) licensesScope.launch { leftScrollState.animateScrollTo(0) }
+                    if (isTwoColumn && !showingFiltered) licensesScope.launch { leftScrollState.animateScrollTo(0) }
                 },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
@@ -451,11 +495,7 @@ private fun LicenseRow(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = shape,
-            color = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest,
-            border = BorderStroke(
-                0.5.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.14f else 0.18f),
-            ),
+            color = cantaExpressiveCardColor(),
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
         ) {

@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -80,6 +81,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -112,6 +114,8 @@ import io.github.samolego.canta.generated.resources.telemetry_filter_all
 import io.github.samolego.canta.generated.resources.telemetry_filter_matched
 import io.github.samolego.canta.generated.resources.telemetry_rescan
 import io.github.samolego.canta.generated.resources.telemetry_rom_protected
+import io.github.samolego.canta.generated.resources.telemetry_search_empty
+import io.github.samolego.canta.generated.resources.telemetry_search_hint
 import io.github.samolego.canta.generated.resources.telemetry_select_active
 import io.github.samolego.canta.generated.resources.telemetry_source_hint
 import io.github.samolego.canta.generated.resources.telemetry_status_active
@@ -138,9 +142,10 @@ import io.github.samolego.canta.ui.component.SaltGroupDivider
 import io.github.samolego.canta.ui.component.SaltRoundedGroup
 import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.SaltSectionTitle
-import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.SearchableScreenTopBar
 import io.github.samolego.canta.ui.component.SegmentedPillSwitcher
 import io.github.samolego.canta.ui.component.SettingRowPosition
+import io.github.samolego.canta.ui.component.cantaExpressiveCardColor
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
 import io.github.samolego.canta.ui.dialog.AppActionDialog
@@ -155,6 +160,7 @@ import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
+import io.github.samolego.canta.util.buildPinyinSearchIndex
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -251,11 +257,40 @@ fun TelemetryCleanerScreen(
         )
     }
     var showAllVendors by rememberSaveable { mutableStateOf(detectedFamily == null) }
+    var searchActive by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     val selectedPackages = rememberSaveable(saver = stringSetSaver) { mutableStateSetOf() }
     val expandedPackages = rememberSaveable(saver = stringSetSaver) { mutableStateSetOf() }
     var inspectedPackageName by rememberSaveable { mutableStateOf<String?>(null) }
     var activeDialog by remember { mutableStateOf<TelemetryDialog?>(null) }
     var afterConnect by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
+
+    val trimmedQuery = if (searchActive) searchQuery.trim() else ""
+    val showingSearchResults = trimmedQuery.isNotEmpty()
+    val familyLabels = buildMap {
+        TelemetryVendorFamily.entries.forEach { put(it, stringResource(it.labelRes)) }
+    }
+    val purposeLabels = buildMap {
+        TelemetryCatalog.all.forEach { put(it.packageName, stringResource(it.purposeRes)) }
+    }
+    val searchMatches = remember(trimmedQuery, familyLabels, purposeLabels) {
+        if (trimmedQuery.isEmpty()) {
+            emptyList()
+        } else {
+            val queryLower = trimmedQuery.lowercase()
+            TelemetryCatalog.all.filter { component ->
+                val familyText = familyLabels[component.family].orEmpty()
+                val purposeText = purposeLabels[component.packageName].orEmpty()
+                component.displayName.contains(trimmedQuery, ignoreCase = true) ||
+                    component.packageName.contains(trimmedQuery, ignoreCase = true) ||
+                    familyText.contains(trimmedQuery, ignoreCase = true) ||
+                    purposeText.contains(trimmedQuery, ignoreCase = true) ||
+                    buildPinyinSearchIndex(component.displayName).matches(queryLower) ||
+                    buildPinyinSearchIndex(familyText).matches(queryLower) ||
+                    buildPinyinSearchIndex(purposeText).matches(queryLower)
+            }
+        }
+    }
 
     val appsByPackage by remember(appListViewModel) {
         derivedStateOf {
@@ -481,7 +516,7 @@ fun TelemetryCleanerScreen(
                 val overviewCard: @Composable (Dp) -> Unit = { horizontalPadding ->
                     val cardShape = RoundedCornerShape(if (isExpressive) 28.dp else 24.dp)
                     val cardColor = if (isExpressive) {
-                        if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+                        cantaExpressiveCardColor()
                     } else {
                         liquidGlassCardContainerColor()
                     }
@@ -491,10 +526,10 @@ fun TelemetryCleanerScreen(
                             .padding(horizontal = horizontalPadding),
                         shape = cardShape,
                         color = cardColor,
-                        border = BorderStroke(
-                            width = if (isExpressive) 0.5.dp else 0.75.dp,
+                        border = if (isExpressive) null else BorderStroke(
+                            width = 0.75.dp,
                             color = MaterialTheme.colorScheme.outlineVariant.copy(
-                                alpha = if (isExpressive) 0.18f else if (isDark) 0.30f else 0.45f,
+                                alpha = if (isDark) 0.30f else 0.45f,
                             ),
                         ),
                         tonalElevation = 0.dp,
@@ -681,7 +716,89 @@ fun TelemetryCleanerScreen(
                     }
                 }
 
-                if (isTwoColumn) {
+                if (showingSearchResults) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .imePadding()
+                            .cantaVerticalOverscroll(
+                                enabled = canScrollRightContent,
+                                onOffsetChanged = { portraitOverscrollY = it },
+                            )
+                            .verticalScroll(scrollState)
+                            .horizontalSafeDrawingPadding()
+                            .padding(
+                                top = statusBarTop + if (isTwoColumn) 68.dp else 72.dp,
+                                bottom = navBottom + if (selectedPackages.isNotEmpty()) 96.dp else 48.dp,
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 720.dp),
+                        ) {
+                            if (searchMatches.isEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp, vertical = 72.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.telemetry_search_empty),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            } else {
+                                SaltRoundedGroup(horizontalPadding = 16.dp) {
+                                    searchMatches.forEachIndexed { index, component ->
+                                        val status = statusOf(component.packageName)
+                                        val isPresent = status.isPresent
+                                        val isSelected = component.packageName in selectedPackages
+                                        val isExpanded = component.packageName in expandedPackages
+                                        val position = when {
+                                            searchMatches.size == 1 -> SettingRowPosition.SINGLE
+                                            index == 0 -> SettingRowPosition.TOP
+                                            index == searchMatches.lastIndex -> SettingRowPosition.BOTTOM
+                                            else -> SettingRowPosition.MIDDLE
+                                        }
+                                        TelemetryComponentRow(
+                                            component = component,
+                                            status = status,
+                                            isSelected = isSelected,
+                                            isExpanded = isExpanded,
+                                            position = position,
+                                            isExpressive = isExpressive,
+                                            isDark = isDark,
+                                            onToggleExpand = {
+                                                if (isExpanded) expandedPackages.remove(component.packageName)
+                                                else expandedPackages.add(component.packageName)
+                                            },
+                                            onToggleSelect = { checked ->
+                                                if (isPresent) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    if (checked) selectedPackages.add(component.packageName)
+                                                    else selectedPackages.remove(component.packageName)
+                                                }
+                                            },
+                                            onOpenDetails = {
+                                                appsByPackage[component.packageName]?.let {
+                                                    inspectedPackageName = it.packageName
+                                                }
+                                            },
+                                        )
+                                        if (index < searchMatches.lastIndex) {
+                                            SaltGroupDivider()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (isTwoColumn) {
                     Row(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -702,7 +819,7 @@ fun TelemetryCleanerScreen(
                                 )
                                 .verticalScroll(leftScrollState)
                                 .padding(
-                                    top = statusBarTop + 60.dp,
+                                    top = statusBarTop + 68.dp,
                                     bottom = navBottom + 24.dp,
                                 ),
                         ) {
@@ -723,7 +840,7 @@ fun TelemetryCleanerScreen(
                                 )
                                 .verticalScroll(scrollState)
                                 .padding(
-                                    top = statusBarTop + 60.dp,
+                                    top = statusBarTop + 68.dp,
                                     bottom = navBottom + 24.dp,
                                 ),
                         ) {
@@ -834,7 +951,7 @@ fun TelemetryCleanerScreen(
                         .height(statusBarTop + 76.dp),
                 )
             }
-            ScreenTopBar(
+            SearchableScreenTopBar(
                 onNavigateBack = onNavigateBack,
                 title = {
                     Text(
@@ -843,15 +960,21 @@ fun TelemetryCleanerScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
+                searchActive = searchActive,
+                onSearchActiveChange = { searchActive = it },
+                searchQuery = searchQuery,
+                onSearchQueryChange = { searchQuery = it },
+                searchPlaceholder = stringResource(Res.string.telemetry_search_hint),
                 backdrop = activeBackdrop,
-                maxContentWidth = if (isTwoColumn) 960.dp else Dp.Unspecified,
+                maxContentWidth = if (isTwoColumn && !showingSearchResults) 960.dp else 720.dp,
                 canScrollToTop = canScrollTop,
+                predictiveBackEnabled = activeDialog == null && inspectedApp == null,
                 onScrollToTop = {
                     scope.launch { scrollState.animateScrollTo(0) }
-                    if (isTwoColumn) scope.launch { leftScrollState.animateScrollTo(0) }
+                    if (isTwoColumn && !showingSearchResults) scope.launch { leftScrollState.animateScrollTo(0) }
                 },
                 modifier = Modifier.align(Alignment.TopCenter),
-                actions = {
+                extraActions = {
                     if (isTwoColumn) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1216,19 +1339,14 @@ private fun TelemetryComponentRow(
             shape = shape,
             color = if (isSelected) {
                 MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
-            } else if (isDark) {
-                MaterialTheme.colorScheme.surfaceContainerHigh
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLowest
+                cantaExpressiveCardColor()
             },
-            border = BorderStroke(
-                width = if (isSelected) 1.25.dp else 0.5.dp,
-                color = if (isSelected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.14f else 0.18f)
-                },
-            ),
+            border = if (isSelected) {
+                BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary)
+            } else {
+                null
+            },
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
         ) {
@@ -1323,12 +1441,8 @@ private fun TelemetryLandscapeRefreshButton(
                     scaleY = scale
                 },
             shape = RoundedCornerShape(corner),
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            border = BorderStroke(
-                0.5.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.2f else 0.25f),
-            ),
-            shadowElevation = if (isDark) 2.dp else 3.dp,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            shadowElevation = 0.dp,
         ) {
             Box(
                 modifier = Modifier
@@ -1344,7 +1458,7 @@ private fun TelemetryLandscapeRefreshButton(
                 Icon(
                     imageVector = CantaIcons.Refresh,
                     contentDescription = contentDesc,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .size(22.dp)
                         .graphicsLayer { rotationZ = rotation.value },

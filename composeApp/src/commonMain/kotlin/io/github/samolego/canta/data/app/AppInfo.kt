@@ -7,7 +7,9 @@ import io.github.samolego.canta.data.preset.PresetAppAction
 import io.github.samolego.canta.packages.PackageDetails
 import io.github.samolego.canta.packages.displayName
 import io.github.samolego.canta.util.AppSortKey
+import io.github.samolego.canta.util.PinyinSearchIndex
 import io.github.samolego.canta.util.buildPinyinSortKey
+import io.github.samolego.canta.util.toSearchIndex
 
 /**
  * An app as shown in Canta: what the device reports about the package
@@ -32,6 +34,9 @@ data class AppInfo(
 
     /** Precomputed Pinyin + English alphabetical sort key and index section. */
     val sortKey: AppSortKey by lazy(LazyThreadSafetyMode.NONE) { buildPinyinSortKey(name) }
+
+    /** Precomputed compact pinyin and initials index for search matching. */
+    val pinyinSearch: PinyinSearchIndex by lazy(LazyThreadSafetyMode.NONE) { sortKey.toSearchIndex() }
 
     /** Precomputed lowercase package name for zero-allocation search. */
     val packageNameLower: String by lazy(LazyThreadSafetyMode.NONE) { packageName.lowercase() }

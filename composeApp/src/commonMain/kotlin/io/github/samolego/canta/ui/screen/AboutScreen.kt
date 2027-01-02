@@ -231,7 +231,7 @@ fun AboutScreen(
                                 modifier = Modifier
                                     .weight(0.88f)
                                     .fillMaxHeight()
-                                    .padding(top = statusBarTop + 56.dp, bottom = navBottom + 24.dp),
+                                    .padding(top = statusBarTop + 68.dp, bottom = navBottom + 24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
                             ) {
@@ -295,7 +295,7 @@ fun AboutScreen(
                                         onOffsetChanged = { rightOverscrollY = it },
                                     )
                                     .verticalScroll(scrollState)
-                                    .padding(top = statusBarTop + 56.dp, bottom = navBottom + 24.dp),
+                                    .padding(top = statusBarTop + 68.dp, bottom = navBottom + 24.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 menuGroup(0.dp)
@@ -522,6 +522,7 @@ fun AboutScreen(
                     backdrop = activeBackdrop,
                     containerColor = Color.Transparent,
                     showSolidBackgroundInReducedBlur = false,
+                    maxContentWidth = 560.dp,
                     canScrollToTop = canScrollPortraitTop,
                     onScrollToTop = { aboutScope.launch { lazyListState.animateScrollToItem(0) } },
                     modifier = Modifier.align(Alignment.TopCenter),

@@ -5,16 +5,13 @@ import io.github.samolego.canta.ui.icon.CantaIcons
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -30,13 +27,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,12 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.graphics.luminance
@@ -73,8 +61,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -96,7 +82,6 @@ import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.APP_NAME
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.clear_search
 import io.github.samolego.canta.generated.resources.filter
 import io.github.samolego.canta.generated.resources.more_options
 import io.github.samolego.canta.generated.resources.search_apps
@@ -132,7 +117,6 @@ fun CantaTopBar(
     val searchBackProgress = remember { Animatable(0f) }
     var searchBackJob by remember { mutableStateOf<Job?>(null) }
     var searchBackEdge by remember { mutableIntStateOf(0) }
-    val searchFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val haptic = LocalHapticFeedback.current
@@ -211,9 +195,6 @@ fun CantaTopBar(
         }
 
         val titleHighlight = remember(animationScope) {
-            LiquidInteractiveHighlight(animationScope = animationScope)
-        }
-        val searchHighlight = remember(animationScope) {
             LiquidInteractiveHighlight(animationScope = animationScope)
         }
         val landscapeItems = listOf(
@@ -295,99 +276,26 @@ fun CantaTopBar(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.Center,
             ) {
-                val direction = if (searchBackEdge == 0) 1f else -1f
-                val sbp = searchBackProgress.value
-                val landscapeSearchTransform: GraphicsLayerScope.() -> Unit = {
-                    val offset = searchHighlight.offset
-                    val p = searchHighlight.pressProgress
-                    val maxOffset = size.minDimension.coerceAtLeast(1f)
-                    val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
-                    val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                    val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-                    val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-                    val currentSbp = searchBackProgress.value
-                    val baseScale = 1f - 0.05f * currentSbp
-
-                    translationX = dragX + direction * 14.dp.toPx() * currentSbp
-                    translationY = dragY
-                    scaleX = baseScale * (1f + 0.02f * p + 0.016f * normX - 0.005f * normY)
-                    scaleY = baseScale * (1f + 0.025f * p + 0.016f * normY - 0.005f * normX)
-                }
-                Row(
+                CouiInlineSearchBar(
+                    query = appListViewModel.searchQuery,
+                    onQueryChange = { appListViewModel.searchQuery = it },
+                    placeholder = stringResource(Res.string.search_apps),
+                    focused = inlineSearchFocused,
+                    onFocusedChange = { inlineSearchFocused = it },
+                    onCancel = {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        appListViewModel.searchQuery = ""
+                    },
+                    backdrop = backdrop,
+                    height = 44.dp,
+                    gap = 8.dp,
+                    predictiveBackProgress = searchBackProgress.value,
+                    predictiveBackEdge = searchBackEdge,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 380.dp)
-                        .height(44.dp)
-                        .then(searchHighlight.gestureModifier)
-                        .then(if (!useGlass) Modifier.graphicsLayer(landscapeSearchTransform) else Modifier)
-                        .liquidGlassSurface(
-                            backdrop = backdrop,
-                            shape = capsuleShape,
-                            blurRadius = SaltGlassDefaults.RegularBlurRadius,
-                            refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
-                            refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
-                            chromaticAberration = false,
-                            surfaceAlpha = 1f,
-                            shadowAlphaScale = (1f - sbp).fastCoerceIn(0f, 1f),
-                            layerTransform = landscapeSearchTransform,
-                        )
-                        .clip(capsuleShape)
-                        .then(searchHighlight.modifier)
-                        .padding(start = 14.dp, end = if (appListViewModel.searchQuery.isNotEmpty()) 4.dp else 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = CantaIcons.Search,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    val searchFieldState = rememberSyncedTextFieldState(appListViewModel.searchQuery) {
-                        appListViewModel.searchQuery = it
-                    }
-                    BasicTextField(
-                        state = searchFieldState,
-                        modifier = Modifier
-                            .weight(1f)
-                            .focusRequester(searchFocusRequester)
-                            .onFocusChanged { inlineSearchFocused = it.isFocused },
-                        lineLimits = TextFieldLineLimits.SingleLine,
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            color = MaterialTheme.colorScheme.onSurface,
-                        ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        onKeyboardAction = {
-                            focusManager.clearFocus()
-                            keyboardController?.hide()
-                        },
-                        decorator = { innerTextField ->
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.CenterStart,
-                            ) {
-                                if (appListViewModel.searchQuery.isEmpty()) {
-                                    Text(
-                                        text = stringResource(Res.string.search_apps),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                innerTextField()
-                            }
-                        },
-                    )
-                    if (appListViewModel.searchQuery.isNotEmpty()) {
-                        IconClickButton(
-                            onClick = { appListViewModel.searchQuery = "" },
-                            icon = CantaIcons.Clear,
-                            contentDescription = stringResource(Res.string.clear_search),
-                        )
-                    }
-                }
+                        .widthIn(max = 420.dp),
+                )
             }
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -521,10 +429,8 @@ private fun ExpressiveTopBarContent(
     onTitleDoubleTap: () -> Unit,
 ) {
     val currentOnTitleDoubleTap by rememberUpdatedState(onTitleDoubleTap)
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val searchFocusRequester = remember { FocusRequester() }
     val haptic = LocalHapticFeedback.current
     val searchBackProgress = remember { Animatable(0f) }
     val animationScope = rememberCoroutineScope()
@@ -556,37 +462,20 @@ private fun ExpressiveTopBarContent(
         },
     )
 
-    val titleInteraction = remember { MutableInteractionSource() }
-    val titlePressed by titleInteraction.collectIsPressedAsState()
-    val titleCorner by animateDpAsState(
-        targetValue = if (titlePressed) 14.dp else 24.dp,
-        animationSpec = ExpressiveMotion.SpatialDpSpring,
-        label = "expressiveTitleCorner",
-    )
-    val titleShape = RoundedCornerShape(titleCorner)
     val barRestBg = cantaPageBackgroundColor()
     val barBg by animateColorAsState(
         targetValue = if (canScrollToTop) MaterialTheme.colorScheme.surfaceContainerHigh else barRestBg,
         animationSpec = tween(durationMillis = 180),
         label = "expressiveMainTopBarBg",
     )
-    val searchFocusedBorder = if (inlineSearchFocused) {
-        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-    } else {
-        null
+    val showInlineCancel = inlineSearchFocused || appListViewModel.searchQuery.isNotEmpty()
+    val cancelSearch: () -> Unit = {
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        appListViewModel.searchQuery = ""
     }
-    val searchBg by animateColorAsState(
-        targetValue = if (inlineSearchFocused) {
-            MaterialTheme.colorScheme.surfaceContainerHighest
-        } else {
-            cantaExpressiveCardColor()
-        },
-        animationSpec = tween(durationMillis = 160),
-        label = "expressiveMainSearchBg",
-    )
 
     if (isLandscape) {
-        val searchShape = CAPSULE_SHAPE
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -617,84 +506,29 @@ private fun ExpressiveTopBarContent(
                             },
                         )
                     }
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(vertical = 6.dp),
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(14.dp))
             Box(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.Center,
             ) {
-                Surface(
+                CouiInlineSearchBar(
+                    query = appListViewModel.searchQuery,
+                    onQueryChange = { appListViewModel.searchQuery = it },
+                    placeholder = "搜索 $APP_NAME",
+                    focused = inlineSearchFocused,
+                    onFocusedChange = onInlineSearchFocusedChange,
+                    onCancel = cancelSearch,
+                    backdrop = null,
+                    height = 48.dp,
+                    gap = 10.dp,
+                    showCancel = showInlineCancel,
+                    predictiveBackProgress = searchBackProgress.value,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 420.dp)
-                        .height(48.dp)
-                        .graphicsLayer {
-                            val s = 1f - 0.03f * searchBackProgress.value
-                            scaleX = s
-                            scaleY = s
-                        },
-                    shape = searchShape,
-                    color = searchBg,
-                    border = searchFocusedBorder,
-                    shadowElevation = 0.dp,
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(start = 14.dp, end = if (appListViewModel.searchQuery.isNotEmpty()) 4.dp else 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = CantaIcons.Search,
-                            contentDescription = null,
-                            tint = if (inlineSearchFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        val expressiveSearchFieldState = rememberSyncedTextFieldState(appListViewModel.searchQuery) {
-                            appListViewModel.searchQuery = it
-                        }
-                        BasicTextField(
-                            state = expressiveSearchFieldState,
-                            modifier = Modifier
-                                .weight(1f)
-                                .focusRequester(searchFocusRequester)
-                                .onFocusChanged { onInlineSearchFocusedChange(it.isFocused) },
-                            lineLimits = TextFieldLineLimits.SingleLine,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
-                            ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            onKeyboardAction = {
-                                focusManager.clearFocus()
-                                keyboardController?.hide()
-                            },
-                            decorator = { innerTextField ->
-                                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                                    if (appListViewModel.searchQuery.isEmpty()) {
-                                        Text(
-                                            text = "搜索 $APP_NAME",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                    innerTextField()
-                                }
-                            },
-                        )
-                        if (appListViewModel.searchQuery.isNotEmpty()) {
-                            IconClickButton(
-                                onClick = { appListViewModel.searchQuery = "" },
-                                icon = CantaIcons.Clear,
-                                contentDescription = stringResource(Res.string.clear_search),
-                            )
-                        }
-                    }
-                }
+                        .widthIn(max = 420.dp),
+                )
             }
             Spacer(modifier = Modifier.width(12.dp))
             ExpressiveConnectedButtonGroup(
@@ -719,7 +553,17 @@ private fun ExpressiveTopBarContent(
         return
     }
 
-    // Portrait M3E: solid tonal header containing a borderless pill Search Bar and connected [Filter | More] group.
+    // Portrait M3E: solid tonal header with COUI inline search bar that smoothly hides
+    // [Filter | More] and detaches a tonal Cancel pill while active.
+    val portraitActionsHideProgress by animateFloatAsState(
+        targetValue = if (showInlineCancel) 1f else 0f,
+        animationSpec = if (showInlineCancel) {
+            spring(dampingRatio = 0.80f, stiffness = 280f, visibilityThreshold = 0.001f)
+        } else {
+            spring(dampingRatio = 0.84f, stiffness = 260f, visibilityThreshold = 0.001f)
+        },
+        label = "expressivePortraitActionsHide",
+    )
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -733,116 +577,55 @@ private fun ExpressiveTopBarContent(
             .horizontalSafeDrawingPadding()
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
     ) {
-        Row(
+        Box(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            contentAlignment = Alignment.CenterStart,
         ) {
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(52.dp)
-                    .graphicsLayer {
-                        val s = 1f - 0.03f * searchBackProgress.value
-                        scaleX = s
-                        scaleY = s
-                    },
-                shape = CAPSULE_SHAPE,
-                color = searchBg,
-                border = searchFocusedBorder,
-                shadowElevation = 0.dp,
-            ) {
-                Row(
+            val actionsAlpha = (1f - portraitActionsHideProgress).fastCoerceIn(0f, 1f)
+            if (actionsAlpha > 0.01f) {
+                ExpressiveConnectedButtonGroup(
+                    height = 52.dp,
+                    itemWidth = 44.dp,
+                    shadowAlpha = actionsAlpha,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = 6.dp, end = if (appListViewModel.searchQuery.isNotEmpty()) 4.dp else 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val showBack = inlineSearchFocused || appListViewModel.searchQuery.isNotEmpty()
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CAPSULE_SHAPE)
-                            .clickable {
-                                if (showBack) {
-                                    focusManager.clearFocus()
-                                    keyboardController?.hide()
-                                    appListViewModel.searchQuery = ""
-                                } else {
-                                    runCatching { searchFocusRequester.requestFocus() }
-                                    keyboardController?.show()
-                                }
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (showBack) CantaIcons.ArrowBack else CantaIcons.Search,
-                            contentDescription = if (showBack) stringResource(Res.string.clear_search) else stringResource(Res.string.search_apps),
-                            tint = if (inlineSearchFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(21.dp),
-                        )
-                    }
-                    val expressiveSearchFieldState = rememberSyncedTextFieldState(appListViewModel.searchQuery) {
-                        appListViewModel.searchQuery = it
-                    }
-                    BasicTextField(
-                        state = expressiveSearchFieldState,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 4.dp)
-                            .focusRequester(searchFocusRequester)
-                            .onFocusChanged { onInlineSearchFocusedChange(it.isFocused) },
-                        lineLimits = TextFieldLineLimits.SingleLine,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                            color = MaterialTheme.colorScheme.onSurface,
+                        .align(Alignment.CenterEnd)
+                        .then(if (actionsAlpha < 0.08f) Modifier.clearAndSetSemantics {} else Modifier)
+                        .graphicsLayer {
+                            val s = lerp(1f, 0.86f, portraitActionsHideProgress)
+                            scaleX = s
+                            scaleY = s
+                        },
+                    items = listOf(
+                        ExpressiveConnectedAction(
+                            icon = CantaIcons.FilterAlt,
+                            contentDescription = filterLabel,
+                            active = activeMenuIndex == 1,
+                            onClick = onFilterClick,
                         ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        onKeyboardAction = {
-                            focusManager.clearFocus()
-                            keyboardController?.hide()
-                        },
-                        decorator = { innerTextField ->
-                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                                if (appListViewModel.searchQuery.isEmpty()) {
-                                    Text(
-                                        text = "搜索 $APP_NAME",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                innerTextField()
-                            }
-                        },
-                    )
-                    if (appListViewModel.searchQuery.isNotEmpty()) {
-                        IconClickButton(
-                            onClick = { appListViewModel.searchQuery = "" },
-                            icon = CantaIcons.Clear,
-                            contentDescription = stringResource(Res.string.clear_search),
-                        )
-                    }
-                }
+                        ExpressiveConnectedAction(
+                            icon = CantaIcons.MoreVert,
+                            contentDescription = moreLabel,
+                            active = activeMenuIndex == 2,
+                            onClick = onMoreClick,
+                        ),
+                    ),
+                )
             }
-            ExpressiveConnectedButtonGroup(
+            CouiInlineSearchBar(
+                query = appListViewModel.searchQuery,
+                onQueryChange = { appListViewModel.searchQuery = it },
+                placeholder = "搜索 $APP_NAME",
+                focused = inlineSearchFocused,
+                onFocusedChange = onInlineSearchFocusedChange,
+                onCancel = cancelSearch,
+                backdrop = null,
                 height = 52.dp,
-                itemWidth = 44.dp,
-                items = listOf(
-                    ExpressiveConnectedAction(
-                        icon = CantaIcons.FilterAlt,
-                        contentDescription = filterLabel,
-                        active = activeMenuIndex == 1,
-                        onClick = onFilterClick,
-                    ),
-                    ExpressiveConnectedAction(
-                        icon = CantaIcons.MoreVert,
-                        contentDescription = moreLabel,
-                        active = activeMenuIndex == 2,
-                        onClick = onMoreClick,
-                    ),
-                ),
+                gap = 10.dp,
+                showCancel = showInlineCancel,
+                predictiveBackProgress = searchBackProgress.value,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 98.dp * (1f - portraitActionsHideProgress)),
             )
         }
     }

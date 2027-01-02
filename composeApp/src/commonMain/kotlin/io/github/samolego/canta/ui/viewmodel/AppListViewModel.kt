@@ -95,10 +95,15 @@ class AppListViewModel(
         if (query.isEmpty() && !filterSystem) {
             sortedList
         } else {
-            val queryLower = query.lowercase()
+            val queryLower = query.trim().lowercase()
             sortedList.filter { app ->
                 (!filterSystem || app.isSystemApp) &&
-                    (queryLower.isEmpty() || app.nameLower.contains(queryLower) || app.packageNameLower.contains(queryLower))
+                    (
+                        queryLower.isEmpty() ||
+                            app.nameLower.contains(queryLower) ||
+                            app.packageNameLower.contains(queryLower) ||
+                            app.pinyinSearch.matches(queryLower)
+                        )
             }
         }
     }

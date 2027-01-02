@@ -462,12 +462,12 @@ fun SelectAllOption(
             ),
         shape = cardShape,
         color = when {
-            isExpressive && isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+            isExpressive -> cantaExpressiveCardColor()
             isDark -> MaterialTheme.colorScheme.surfaceContainer
             else -> MaterialTheme.colorScheme.surfaceContainerLowest
         },
-        border = BorderStroke(
-            if (isExpressive) 0.5.dp else 0.75.dp,
+        border = if (isExpressive) null else BorderStroke(
+            0.75.dp,
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.24f else 0.35f),
         ),
     ) {

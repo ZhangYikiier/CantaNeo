@@ -313,7 +313,7 @@ fun MainScreen(
             val isLandscapeLayout = maxWidth > maxHeight && maxWidth >= 600.dp
             val useSplitInspector = isLandscapeLayout && maxWidth >= 720.dp
             val inspectorWidth = (maxWidth * 0.38f).coerceIn(296.dp, 368.dp)
-            val railStartClearance = if (isLandscapeLayout) (if (isExpressive) 84.dp else 98.dp) else 0.dp
+            val railStartClearance = if (isLandscapeLayout) (if (isExpressive) 80.dp else 98.dp) else 0.dp
             val animatedInspectorClearance by animateDpAsState(
                 targetValue = if (useSplitInspector && inspectedApp != null) inspectorWidth + 16.dp else 0.dp,
                 animationSpec = spring(
@@ -340,6 +340,7 @@ fun MainScreen(
                 }
             }
             val topClearance = statusBarTop + when {
+                isLandscapeLayout && isExpressive -> 64.dp
                 isLandscapeLayout -> 56.dp
                 isExpressive -> 70.dp
                 else -> FLOATING_TOP_BAR_HEIGHT
@@ -599,8 +600,8 @@ fun MainScreen(
                         )
                         .horizontalSafeDrawingPadding()
                         .padding(
-                            end = if (isExpressive && !isLandscapeLayout) 16.dp else 26.dp + inspectorClearance,
-                            bottom = if (isLandscapeLayout) 14.dp else if (isExpressive) 88.dp else 86.dp,
+                            end = 26.dp + inspectorClearance,
+                            bottom = if (isLandscapeLayout) 14.dp else if (isExpressive) 92.dp else 86.dp,
                         )
                         .graphicsLayer {
                             val s = lerp(0.86f, 1f, actionPillProgress)
@@ -780,7 +781,7 @@ fun MainScreen(
                             .statusBarsPadding()
                             .navigationBarsPadding()
                             .horizontalSafeDrawingPadding()
-                            .padding(top = 56.dp, bottom = 14.dp, end = 16.dp)
+                            .padding(top = if (isExpressive) 64.dp else 56.dp, bottom = 14.dp, end = 16.dp)
                             .width(inspectorWidth)
                             .fillMaxHeight(),
                     )

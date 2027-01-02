@@ -299,11 +299,12 @@ fun ExpressiveVerticalNavRail(
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .width(80.dp)
             .background(railBg)
+            .horizontalSafeDrawingPadding()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .horizontalSafeDrawingPadding(),
+            .padding(top = 64.dp)
+            .width(80.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(

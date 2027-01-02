@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -45,9 +46,11 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastCoerceIn
 import com.kyant.backdrop.Backdrop
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
@@ -78,11 +81,15 @@ fun ScreenTopBar(
     maxContentWidth: Dp = Dp.Unspecified,
     canScrollToTop: Boolean = false,
     onScrollToTop: (() -> Unit)? = null,
+    contentAlpha: Float = 1f,
+    contentScale: Float = 1f,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val currentOnNavigateBack by rememberUpdatedState(onNavigateBack)
     val currentOnScrollToTop by rememberUpdatedState(onScrollToTop)
-    val enableDoubleTapScroll = onScrollToTop != null && canScrollToTop
+    val clampedContentAlpha = contentAlpha.fastCoerceIn(0f, 1f)
+    val hideSemantics = clampedContentAlpha < 0.05f
+    val enableDoubleTapScroll = onScrollToTop != null && canScrollToTop && !hideSemantics
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isReducedBlur = LocalReducedBlur.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -117,7 +124,13 @@ fun ScreenTopBar(
                     .then(if (maxContentWidth != Dp.Unspecified) Modifier.widthIn(max = maxContentWidth) else Modifier)
                     .fillMaxWidth()
                     .height(64.dp)
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 16.dp)
+                    .then(if (hideSemantics) Modifier.clearAndSetSemantics {} else Modifier)
+                    .graphicsLayer {
+                        scaleX = contentScale
+                        scaleY = contentScale
+                        alpha = clampedContentAlpha
+                    },
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -130,6 +143,7 @@ fun ScreenTopBar(
                         contentDescription = stringResource(Res.string.back),
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         contentColor = MaterialTheme.colorScheme.onSurface,
+                        enabled = !hideSemantics,
                         onClick = { currentOnNavigateBack() },
                     )
                     Spacer(modifier = Modifier.width(14.dp))
@@ -171,6 +185,13 @@ fun ScreenTopBar(
     )
     val windowSize = LocalWindowInfo.current.containerSize
     val isLandscape = windowSize.width > windowSize.height
+    val contentTransformMod = Modifier
+        .then(if (hideSemantics) Modifier.clearAndSetSemantics {} else Modifier)
+        .graphicsLayer {
+            scaleX = contentScale
+            scaleY = contentScale
+            alpha = clampedContentAlpha
+        }
 
     Column(
         modifier = modifier
@@ -204,12 +225,19 @@ fun ScreenTopBar(
                         icon = CantaIcons.ArrowBack,
                         contentDescription = stringResource(Res.string.back),
                         backdrop = backdrop,
+                        surfaceAlpha = clampedContentAlpha,
+                        enabled = !hideSemantics,
                         onClick = { currentOnNavigateBack() },
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = contentScale
+                            scaleY = contentScale
+                        }.then(if (hideSemantics) Modifier.clearAndSetSemantics {} else Modifier),
                     )
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .padding(end = 12.dp)
+                            .then(contentTransformMod)
                             .doubleTapToScrollTop(
                                 enabled = enableDoubleTapScroll,
                                 consumeSingleTap = true,
@@ -227,6 +255,7 @@ fun ScreenTopBar(
                     }
                 }
                 Row(
+                    modifier = contentTransformMod,
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     content = actions,
@@ -244,14 +273,23 @@ fun ScreenTopBar(
                     icon = CantaIcons.ArrowBack,
                     contentDescription = stringResource(Res.string.back),
                     backdrop = backdrop,
+                    surfaceAlpha = clampedContentAlpha,
+                    enabled = !hideSemantics,
                     onClick = { currentOnNavigateBack() },
-                    modifier = Modifier.align(Alignment.CenterStart),
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .graphicsLayer {
+                            scaleX = contentScale
+                            scaleY = contentScale
+                        }
+                        .then(if (hideSemantics) Modifier.clearAndSetSemantics {} else Modifier),
                 )
 
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .padding(horizontal = 60.dp)
+                        .then(contentTransformMod)
                         .doubleTapToScrollTop(
                             enabled = enableDoubleTapScroll,
                             consumeSingleTap = true,
@@ -270,7 +308,9 @@ fun ScreenTopBar(
                 }
 
                 Row(
-                    modifier = Modifier.align(Alignment.CenterEnd),
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .then(contentTransformMod),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     content = actions,
@@ -282,6 +322,89 @@ fun ScreenTopBar(
                 thickness = 0.5.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.28f else 0.38f),
             )
+        }
+    }
+}
+
+/**
+ * [ScreenTopBar] paired with a pixel-aligned COUI morphing search capsule overlay.
+ * Reserves the exact trailing button slot inside [ScreenTopBar] while morphing continuously
+ * across the entire bar width without shifting or altering underlying content until input.
+ */
+@Composable
+fun SearchableScreenTopBar(
+    onNavigateBack: () -> Unit,
+    title: @Composable () -> Unit,
+    searchActive: Boolean,
+    onSearchActiveChange: (Boolean) -> Unit,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    searchPlaceholder: String,
+    modifier: Modifier = Modifier,
+    backdrop: Backdrop? = LocalLiquidBackdrop.current,
+    containerColor: Color = Color.Unspecified,
+    showSolidBackgroundInReducedBlur: Boolean = true,
+    maxContentWidth: Dp = Dp.Unspecified,
+    canScrollToTop: Boolean = false,
+    onScrollToTop: (() -> Unit)? = null,
+    predictiveBackEnabled: Boolean = true,
+    extraActions: @Composable RowScope.() -> Unit = {},
+) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val buttonSize = if (isExpressive) 44.dp else 48.dp
+    val controller = rememberCouiMorphSearchController(active = searchActive, isExpressive = isExpressive)
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        ScreenTopBar(
+            onNavigateBack = onNavigateBack,
+            title = title,
+            backdrop = backdrop,
+            containerColor = containerColor,
+            showSolidBackgroundInReducedBlur = showSolidBackgroundInReducedBlur,
+            maxContentWidth = maxContentWidth,
+            canScrollToTop = canScrollToTop && !searchActive,
+            onScrollToTop = onScrollToTop,
+            contentAlpha = controller.toolbarVisualAlpha,
+            contentScale = controller.toolbarScale,
+            actions = {
+                extraActions()
+                Spacer(modifier = Modifier.size(buttonSize))
+            },
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .horizontalSafeDrawingPadding(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .then(if (maxContentWidth != Dp.Unspecified) Modifier.widthIn(max = maxContentWidth) else Modifier)
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                CouiMorphingSearchPair(
+                    query = searchQuery,
+                    onQueryChange = onSearchQueryChange,
+                    active = searchActive,
+                    onActiveChange = onSearchActiveChange,
+                    controller = controller,
+                    placeholder = searchPlaceholder,
+                    backdrop = backdrop,
+                    collapsedWidth = buttonSize,
+                    collapsedHeight = buttonSize,
+                    expandedHeight = buttonSize,
+                    gap = 10.dp,
+                    collapsedIconSize = 22.dp,
+                    expandedIconSize = 19.dp,
+                    predictiveBackEnabled = predictiveBackEnabled,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
@@ -299,14 +422,19 @@ fun ScreenTopBarIconButton(
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
     tint: Color = MaterialTheme.colorScheme.onSurface,
+    surfaceAlpha: Float = 1f,
+    enabled: Boolean = true,
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val clampedAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
     if (isExpressive) {
         ExpressiveTopBarIconButton(
             icon = icon,
             contentDescription = contentDescription,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             contentColor = tint,
+            surfaceAlpha = clampedAlpha,
+            enabled = enabled,
             onClick = onClick,
             modifier = modifier,
         )
@@ -335,7 +463,7 @@ fun ScreenTopBarIconButton(
     Box(
         modifier = modifier
             .size(48.dp)
-            .then(highlight.gestureModifier)
+            .then(if (enabled) highlight.gestureModifier else Modifier)
             .then(if (!useGlass) Modifier.graphicsLayer(btnTransform) else Modifier)
             .liquidGlassSurface(
                 backdrop = backdrop,
@@ -344,6 +472,7 @@ fun ScreenTopBarIconButton(
                 refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
                 refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                 chromaticAberration = false,
+                surfaceAlpha = clampedAlpha,
                 layerTransform = btnTransform,
             )
             .clip(CircleShape)
@@ -351,6 +480,7 @@ fun ScreenTopBarIconButton(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,
             ),
@@ -360,7 +490,9 @@ fun ScreenTopBarIconButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = tint,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier
+                .size(22.dp)
+                .then(if (!useGlass) Modifier.alpha(clampedAlpha) else Modifier),
         )
     }
 }
@@ -373,6 +505,8 @@ private fun ExpressiveTopBarIconButton(
     contentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    surfaceAlpha: Float = 1f,
+    enabled: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -392,6 +526,7 @@ private fun ExpressiveTopBarIconButton(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+                alpha = surfaceAlpha
             },
         shape = RoundedCornerShape(corner),
         color = containerColor,
@@ -403,6 +538,7 @@ private fun ExpressiveTopBarIconButton(
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
+                    enabled = enabled,
                     role = Role.Button,
                     onClick = onClick,
                 ),

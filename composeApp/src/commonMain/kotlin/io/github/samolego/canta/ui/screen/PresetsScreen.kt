@@ -2,7 +2,6 @@ package io.github.samolego.canta.ui.screen
 
 import io.github.samolego.canta.ui.icon.CantaIcons
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -28,7 +27,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -42,12 +41,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,35 +61,26 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateSet
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -114,7 +100,6 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.add_apps
 import io.github.samolego.canta.generated.resources.apply_preset
 import io.github.samolego.canta.generated.resources.cancel
-import io.github.samolego.canta.generated.resources.clear_search
 import io.github.samolego.canta.generated.resources.close
 import io.github.samolego.canta.generated.resources.create_preset
 import io.github.samolego.canta.generated.resources.delete
@@ -158,31 +143,31 @@ import io.github.samolego.canta.generated.resources.preset_state_uninstalled
 import io.github.samolego.canta.generated.resources.preset_tap_mode_hint
 import io.github.samolego.canta.generated.resources.presets
 import io.github.samolego.canta.generated.resources.presets_description
-import io.github.samolego.canta.generated.resources.search
+import io.github.samolego.canta.generated.resources.presets_search_empty
+import io.github.samolego.canta.generated.resources.presets_search_hint
 import io.github.samolego.canta.generated.resources.selected_apps
 import io.github.samolego.canta.generated.resources.share
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.CouiMorphingSearchPair
 import io.github.samolego.canta.ui.component.LiquidActionPill
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.LiquidGlassFab
-import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
-import io.github.samolego.canta.ui.component.SaltGlassDefaults
-import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.SearchableScreenTopBar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.component.cantaDialogCardColor
+import io.github.samolego.canta.ui.component.cantaExpressiveCardColor
 import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.doubleTapToScrollTop
 import io.github.samolego.canta.ui.component.fab.ExpandableFAB
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
-import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.progressiveScrollEdgeFade
-import io.github.samolego.canta.ui.component.rememberSyncedTextFieldState
+import io.github.samolego.canta.ui.component.rememberCouiMorphSearchController
 import io.github.samolego.canta.ui.dialog.AppInfoDialog
 import io.github.samolego.canta.ui.dialog.preset.ImportPresetDialog
 import io.github.samolego.canta.ui.dialog.preset.PresetCreateDialog
@@ -196,14 +181,11 @@ import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.ui.theme.modeStyle
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.PresetsViewModel
+import io.github.samolego.canta.util.buildPinyinSearchIndex
 import io.github.samolego.canta.util.buildPinyinSortKey
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
-import kotlin.math.tanh
 
 @Composable
 private fun PresetAppAction.label(): String = stringResource(
@@ -244,8 +226,33 @@ fun PresetsScreen(
     var lastMenuPreset by remember { mutableStateOf<CantaPresetData?>(null) }
     var overviewPresetUuid by rememberSaveable { mutableStateOf<String?>(null) }
     var diffPresetUuid by rememberSaveable { mutableStateOf<String?>(null) }
+    var searchActive by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
 
     val presets by presetViewModel.presets.collectAsStateWithLifecycle()
+    val appsByPackage = remember(appListViewModel.apps) {
+        appListViewModel.apps.associateBy { it.packageName }
+    }
+    val trimmedQuery = if (searchActive) searchQuery.trim() else ""
+    val displayedPresets = remember(presets, appsByPackage, trimmedQuery) {
+        if (trimmedQuery.isEmpty()) {
+            presets
+        } else {
+            val queryLower = trimmedQuery.lowercase()
+            presets.filter { preset ->
+                preset.name.contains(trimmedQuery, ignoreCase = true) ||
+                    preset.description.contains(trimmedQuery, ignoreCase = true) ||
+                    buildPinyinSearchIndex(preset.name).matches(queryLower) ||
+                    buildPinyinSearchIndex(preset.description).matches(queryLower) ||
+                    preset.apps.any { pkg ->
+                        pkg.contains(trimmedQuery, ignoreCase = true) ||
+                            appsByPackage[pkg]?.let { app ->
+                                app.nameLower.contains(queryLower) || app.pinyinSearch.matches(queryLower)
+                            } == true
+                    }
+            }
+        }
+    }
     val activeDiffReport = remember(diffPresetUuid, presets, appListViewModel.apps) {
         diffPresetUuid?.let { uuid ->
             presets.firstOrNull { it.uuid == uuid }?.let { preset ->
@@ -300,17 +307,28 @@ fun PresetsScreen(
                     .fillMaxSize()
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
-                if (presets.isEmpty()) {
+                if (displayedPresets.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .imePadding()
                             .horizontalSafeDrawingPadding()
                             .padding(top = statusBarTop + 68.dp, bottom = navBottom + 44.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        EmptyPresetsState(
-                            onCreateClick = { dialogKey = "create" },
-                            onImportClick = { dialogKey = "import" }
-                        )
+                        if (trimmedQuery.isNotEmpty()) {
+                            Text(
+                                text = stringResource(Res.string.presets_search_empty),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        } else {
+                            EmptyPresetsState(
+                                onCreateClick = { dialogKey = "create" },
+                                onImportClick = { dialogKey = "import" }
+                            )
+                        }
                     }
                 } else {
                     LazyVerticalGrid(
@@ -318,6 +336,7 @@ fun PresetsScreen(
                         columns = GridCells.Adaptive(minSize = 320.dp),
                         modifier = Modifier
                             .fillMaxSize()
+                            .imePadding()
                             .cantaVerticalOverscroll(
                                 enabled = canScrollPresets,
                                 onOffsetChanged = { presetsOverscrollY = it },
@@ -331,7 +350,7 @@ fun PresetsScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(presets, key = { it.uuid }) { preset ->
+                        items(displayedPresets, key = { it.uuid }) { preset ->
                             PresetCard(
                                 preset = preset,
                                 formatDate = ::formatPresetDate,
@@ -361,12 +380,21 @@ fun PresetsScreen(
                         .height(statusBarTop + 76.dp),
                 )
             }
-            ScreenTopBar(
+            SearchableScreenTopBar(
                 onNavigateBack = { onNavigateBack(null) },
                 title = { Text(stringResource(Res.string.presets)) },
+                searchActive = searchActive,
+                onSearchActiveChange = { searchActive = it },
+                searchQuery = searchQuery,
+                onSearchQueryChange = { searchQuery = it },
+                searchPlaceholder = stringResource(Res.string.presets_search_hint),
                 backdrop = activeBackdrop,
-                canScrollToTop = presets.isNotEmpty() && canScrollPresetsTop,
-                onScrollToTop = if (presets.isNotEmpty()) {
+                canScrollToTop = displayedPresets.isNotEmpty() && canScrollPresetsTop,
+                predictiveBackEnabled = dialogKey == null &&
+                    activeMenuPreset == null &&
+                    overviewPresetUuid == null &&
+                    diffPresetUuid == null,
+                onScrollToTop = if (displayedPresets.isNotEmpty()) {
                     {
                         presetsScope.launch {
                             if (presetsListState.firstVisibleItemIndex > 12) {
@@ -380,7 +408,7 @@ fun PresetsScreen(
                 },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
-            if (presets.isNotEmpty()) {
+            if (presets.isNotEmpty() && trimmedQuery.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
@@ -1077,9 +1105,6 @@ private fun PresetOverviewDialog(
     }
 
     var searchActive by rememberSaveable(preset.uuid) { mutableStateOf(false) }
-    val searchBackProgress = remember { Animatable(0f) }
-    var searchBackJob by remember { mutableStateOf<Job?>(null) }
-    var searchBackEdge by remember { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable(preset.uuid) { mutableStateOf("") }
     val selectedForRemoval = rememberSaveable(
         preset.uuid,
@@ -1095,23 +1120,11 @@ private fun PresetOverviewDialog(
     var removalBackProgress by remember { mutableFloatStateOf(0f) }
     var removalBackEdge by remember { mutableIntStateOf(0) }
 
-    val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val animationScope = rememberCoroutineScope()
-
-    val isImeVisible = if (searchActive) WindowInsets.ime.getBottom(LocalDensity.current) > 0 else false
-    var hadImeVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(searchActive, isImeVisible) {
-        if (!searchActive) {
-            hadImeVisible = false
-        } else if (isImeVisible) {
-            hadImeVisible = true
-        } else if (hadImeVisible) {
-            hadImeVisible = false
-            focusManager.clearFocus()
-        }
-    }
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val searchController = rememberCouiMorphSearchController(active = searchActive, isExpressive = isExpressive)
 
     val modeUninstallLabel = stringResource(Res.string.preset_mode_uninstall)
     val modeHideLabel = stringResource(Res.string.preset_mode_hide)
@@ -1149,64 +1162,23 @@ private fun PresetOverviewDialog(
         },
     )
 
-    PlatformPredictiveBackHandler(
-        enabled = searchActive && !showRemoveConfirm && inspectedApp == null,
-        onProgress = { progress, edge ->
-            searchBackJob?.cancel()
-            val clamped = progress.coerceIn(0f, 1f)
-            searchBackJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                searchBackProgress.snapTo(clamped)
-            }
-            searchBackEdge = edge
-        },
-        onCancel = {
-            searchBackJob?.cancel()
-            searchBackJob = animationScope.launch {
-                searchBackProgress.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium))
-            }
-        },
-        onBack = {
-            focusManager.clearFocus()
-            keyboardController?.hide()
-            searchActive = false
-            searchQuery = ""
-        },
-    )
-
-    val searchProgress by animateFloatAsState(
-        targetValue = if (searchActive) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
-        label = "presetOverviewSearchProgress",
-    )
-
-    LaunchedEffect(searchActive) {
-        if (searchActive) {
-            searchBackJob?.cancel()
-            searchBackProgress.snapTo(0f)
-        }
-    }
-    LaunchedEffect(searchActive, searchProgress <= 0.005f) {
-        if (!searchActive && searchProgress <= 0.005f) {
-            searchBackJob?.cancel()
-            searchBackProgress.snapTo(0f)
-        }
-    }
-
-    val trimmedQuery = searchQuery.trim()
+    val trimmedQuery = if (searchActive) searchQuery.trim() else ""
     val filteredPackages = remember(sortedPackages, appsByPackage, preset.appActions, modeLabels, trimmedQuery) {
         if (trimmedQuery.isEmpty()) {
             sortedPackages
         } else {
+            val queryLower = trimmedQuery.lowercase()
             sortedPackages.filter { pkg ->
                 val modeText = modeLabels[preset.actionFor(pkg)].orEmpty()
+                val app = appsByPackage[pkg]
                 pkg.contains(trimmedQuery, ignoreCase = true) ||
-                    appsByPackage[pkg]?.name?.contains(trimmedQuery, ignoreCase = true) == true ||
+                    app?.name?.contains(trimmedQuery, ignoreCase = true) == true ||
+                    app?.pinyinSearch?.matches(queryLower) == true ||
                     modeText.contains(trimmedQuery, ignoreCase = true)
             }
         }
     }
 
-    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isReducedBlur = LocalReducedBlur.current
     val edgeTint = if (isExpressive) {
         MaterialTheme.colorScheme.surfaceContainerHigh
@@ -1514,50 +1486,34 @@ private fun PresetOverviewDialog(
                     )
                     .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
             ) {
-                val headerSbp = searchBackProgress.value
-                val headerAlpha = (1f - searchProgress * (1f - 0.35f * headerSbp)).fastCoerceIn(0f, 1f)
+                val headerAlpha = searchController.toolbarVisualAlpha
                 if (headerAlpha > 0.005f) {
                     Column(
                         modifier = Modifier.graphicsLayer {
-                            val currentSbp = searchBackProgress.value
-                            val s = lerp(1f, 0.96f, searchProgress * (1f - 0.5f * currentSbp))
+                            val s = searchController.toolbarScale
                             scaleX = s
                             scaleY = s
+                            alpha = headerAlpha
                         },
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(end = 54.dp),
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 12.dp)
-                                    .alpha(headerAlpha),
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.preset_overview_title),
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = "${preset.name} · ${pluralStringResource(Res.plurals.num_selected_apps, preset.apps.size, preset.apps.size)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            LiquidGlassFab(
-                                icon = CantaIcons.Search,
-                                contentDescription = stringResource(Res.string.search),
-                                backdrop = overviewOverlayBackdrop,
-                                size = 42.dp,
-                                surfaceAlpha = headerAlpha,
-                                onClick = { if (!searchActive) searchActive = true },
+                            Text(
+                                text = stringResource(Res.string.preset_overview_title),
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "${preset.name} · ${pluralStringResource(Res.plurals.num_selected_apps, preset.apps.size, preset.apps.size)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         Text(
@@ -1566,155 +1522,28 @@ private fun PresetOverviewDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.alpha(headerAlpha),
                         )
                     }
                 }
-                if (searchProgress > 0.005f) {
-                    LaunchedEffect(searchActive) {
-                        if (searchActive) {
-                            withFrameNanos { }
-                            runCatching { focusRequester.requestFocus() }
-                            keyboardController?.show()
-                        } else {
-                            keyboardController?.hide()
-                        }
-                    }
-                    val pillShape = CAPSULE_SHAPE
-                    val direction = if (searchBackEdge == 0) 1f else -1f
-                    val sbp = searchBackProgress.value
-                    val searchAlpha = (searchProgress * (1f - 0.35f * sbp)).fastCoerceIn(0f, 1f)
-                    val searchHighlight = remember(animationScope) {
-                        LiquidInteractiveHighlight(animationScope = animationScope)
-                    }
-                    val overviewSearchTransform: GraphicsLayerScope.() -> Unit = {
-                        val currentSbp = searchBackProgress.value
-                        val baseScale = lerp(0.95f, 1f, searchProgress) * (1f - 0.06f * currentSbp)
-                        if (isExpressive) {
-                            translationX = direction * 18.dp.toPx() * currentSbp
-                            translationY = 0f
-                            scaleX = baseScale
-                            scaleY = baseScale
-                        } else {
-                            val offset = searchHighlight.offset
-                            val p = searchHighlight.pressProgress
-                            val maxOffset = size.minDimension.coerceAtLeast(1f)
-                            val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
-                            val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                            val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-                            val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-
-                            translationX = dragX + direction * 18.dp.toPx() * currentSbp
-                            translationY = dragY
-                            scaleX = baseScale * (1f + 0.025f * p + 0.020f * normX - 0.006f * normY)
-                            scaleY = baseScale * (1f + 0.03f * p + 0.020f * normY - 0.006f * normX)
-                        }
-                    }
-                    val useSearchGlass = !isExpressive && overviewOverlayBackdrop != null && !isReducedBlur
-                    val searchChildAlpha = if (!useSearchGlass) {
-                        Modifier.alpha(searchAlpha)
-                    } else {
-                        Modifier
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(46.dp)
-                            .then(if (isExpressive) Modifier else searchHighlight.gestureModifier)
-                            .then(if (!useSearchGlass) Modifier.graphicsLayer(overviewSearchTransform) else Modifier)
-                            .then(
-                                if (isExpressive) {
-                                    Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest, pillShape)
-                                } else {
-                                    Modifier.liquidGlassSurface(
-                                        backdrop = overviewOverlayBackdrop,
-                                        shape = pillShape,
-                                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
-                                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
-                                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
-                                        chromaticAberration = false,
-                                        surfaceAlpha = searchProgress,
-                                        shadowAlphaScale = (1f - sbp).fastCoerceIn(0f, 1f),
-                                        layerTransform = overviewSearchTransform,
-                                    )
-                                },
-                            )
-                            .clip(pillShape)
-                            .then(if (isExpressive) Modifier else searchHighlight.modifier)
-                            .padding(horizontal = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        IconButton(
-                            onClick = {
-                                searchBackJob?.cancel()
-                                animationScope.launch { searchBackProgress.snapTo(0f) }
-                                focusManager.clearFocus()
-                                keyboardController?.hide()
-                                searchActive = false
-                                searchQuery = ""
-                            },
-                            modifier = Modifier
-                                .size(36.dp)
-                                .then(searchChildAlpha),
-                        ) {
-                            Icon(
-                                imageVector = CantaIcons.ArrowBack,
-                                contentDescription = stringResource(Res.string.close),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .then(searchChildAlpha),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            if (searchQuery.isEmpty()) {
-                                Text(
-                                    text = stringResource(Res.string.preset_overview_search_hint),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            val searchFieldState = rememberSyncedTextFieldState(searchQuery) { searchQuery = it }
-                            BasicTextField(
-                                state = searchFieldState,
-                                lineLimits = TextFieldLineLimits.SingleLine,
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                ),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                onKeyboardAction = {
-                                    focusManager.clearFocus()
-                                    keyboardController?.hide()
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(focusRequester),
-                            )
-                        }
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(
-                                onClick = { searchQuery = "" },
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .then(searchChildAlpha),
-                            ) {
-                                Icon(
-                                    imageVector = CantaIcons.Clear,
-                                    contentDescription = stringResource(Res.string.clear_search),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                    }
-                }
+                CouiMorphingSearchPair(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    active = searchActive,
+                    onActiveChange = { searchActive = it },
+                    controller = searchController,
+                    placeholder = stringResource(Res.string.preset_overview_search_hint),
+                    backdrop = overviewOverlayBackdrop,
+                    collapsedWidth = 44.dp,
+                    collapsedHeight = 44.dp,
+                    expandedHeight = 44.dp,
+                    gap = 8.dp,
+                    collapsedIconSize = 20.dp,
+                    expandedIconSize = 18.dp,
+                    predictiveBackEnabled = !showRemoveConfirm && inspectedApp == null,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .fillMaxWidth(),
+                )
             }
 
             val deleteProgress by animateFloatAsState(
@@ -2013,15 +1842,13 @@ private fun PresetCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(if (isExpressive) 26.dp else 20.dp),
         color = if (isExpressive) {
-            if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+            cantaExpressiveCardColor()
         } else {
             liquidGlassCardContainerColor()
         },
-        border = BorderStroke(
-            if (isExpressive) 0.5.dp else 0.75.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(
-                alpha = if (isExpressive) (if (isDark) 0.14f else 0.18f) else (if (isDark) 0.28f else 0.42f),
-            ),
+        border = if (isExpressive) null else BorderStroke(
+            0.75.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.28f else 0.42f),
         ),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,

@@ -90,6 +90,7 @@ import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.cantaVerticalOverscroll
 import io.github.samolego.canta.ui.component.SegmentedPillSwitcher
+import io.github.samolego.canta.ui.component.cantaExpressiveCardColor
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
@@ -161,19 +162,14 @@ fun SponsorScreen(
             ) {
                 val cardShape = RoundedCornerShape(if (isExpressive) 32.dp else 28.dp)
                 val cardColor = if (isExpressive) {
-                    if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+                    cantaExpressiveCardColor()
                 } else {
                     liquidGlassCardContainerColor()
                 }
-                val cardBorder = BorderStroke(
-                    width = if (isExpressive) 0.5.dp else 0.75.dp,
+                val cardBorder = if (isExpressive) null else BorderStroke(
+                    width = 0.75.dp,
                     color = MaterialTheme.colorScheme.outlineVariant.copy(
-                        alpha = when {
-                            isExpressive && isDark -> 0.16f
-                            isExpressive -> 0.20f
-                            isDark -> 0.30f
-                            else -> 0.45f
-                        },
+                        alpha = if (isDark) 0.30f else 0.45f,
                     ),
                 )
 
@@ -252,7 +248,7 @@ fun SponsorScreen(
                             .verticalScroll(scrollState)
                             .horizontalSafeDrawingPadding()
                             .padding(
-                                top = statusBarTop + 56.dp,
+                                top = statusBarTop + 68.dp,
                                 bottom = navBottom + 24.dp,
                             ),
                         contentAlignment = Alignment.Center,
@@ -367,7 +363,6 @@ fun SponsorScreen(
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .widthIn(max = 440.dp)
                                     .padding(horizontal = 16.dp),
                                 shape = cardShape,
                                 color = cardColor,
@@ -435,7 +430,7 @@ fun SponsorScreen(
                     )
                 },
                 backdrop = activeBackdrop,
-                maxContentWidth = if (isTwoColumn) 880.dp else Dp.Unspecified,
+                maxContentWidth = if (isTwoColumn) 880.dp else 480.dp,
                 canScrollToTop = canScrollTop,
                 onScrollToTop = { scope.launch { scrollState.animateScrollTo(0) } },
                 modifier = Modifier.align(Alignment.TopCenter),

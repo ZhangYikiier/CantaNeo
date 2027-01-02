@@ -1,0 +1,1139 @@
+package io.github.samolego.canta.ui.component
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastCoerceIn
+import androidx.compose.ui.util.lerp
+import com.kyant.backdrop.Backdrop
+import io.github.samolego.canta.data.AppUiStyle
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.clear_search
+import io.github.samolego.canta.generated.resources.search
+import io.github.samolego.canta.ui.icon.CantaIcons
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.tanh
+
+/**
+ * Shared COUI-style asymmetric spring motion controller coordinating a circular search button
+ * morphing into a pill search bar + detached cancel capsule while the resting toolbar fades away.
+ */
+@Stable
+class CouiMorphSearchController internal constructor(
+    initialActive: Boolean,
+    private val scope: CoroutineScope,
+) {
+    internal val searchProgress = Animatable(if (initialActive) 1f else 0f)
+    internal val toolbarAlpha = Animatable(if (initialActive) 0f else 1f)
+    internal val backProgress = Animatable(0f)
+
+    private var activeFlag by mutableStateOf(initialActive)
+    private var motionJob: Job? = null
+    private var backJob: Job? = null
+
+    /** Combined expand fraction in `0f..1f` accounting for active predictive-back pull. */
+    val visualProgress: Float
+        get() {
+            val bp = backProgress.value
+            return (searchProgress.value * (1f - 0.42f * bp)).fastCoerceIn(0f, 1f)
+        }
+
+    /** Resting toolbar alpha in `0f..1f` accounting for active predictive-back pull. */
+    val toolbarVisualAlpha: Float
+        get() {
+            val bp = backProgress.value
+            val ta = toolbarAlpha.value
+            return (ta + (1f - ta) * (0.42f * bp)).fastCoerceIn(0f, 1f)
+        }
+
+    /** Resting toolbar subtle scale synchronized with COUI collapse/expand rhythm. */
+    val toolbarScale: Float
+        get() {
+            val floor = if (activeFlag) 0.88f else 0.85f
+            return lerp(floor, 1f, toolbarVisualAlpha)
+        }
+
+    /** True while search is active or still animating back to its resting circle. */
+    val isExpandedOrAnimating: Boolean
+        get() = activeFlag || searchProgress.value > 0.003f
+
+    internal fun updateTarget(active: Boolean, isExpressive: Boolean) {
+        if (activeFlag == active) return
+        activeFlag = active
+        motionJob?.cancel()
+        backJob?.cancel()
+        motionJob = scope.launch {
+            launch {
+                backProgress.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f, visibilityThreshold = 0.002f),
+                )
+            }
+            launch {
+                searchProgress.animateTo(
+                    targetValue = if (active) 1f else 0f,
+                    animationSpec = if (active) {
+                        spring(
+                            dampingRatio = if (isExpressive) 0.78f else 0.80f,
+                            stiffness = if (isExpressive) 240f else 210f,
+                            visibilityThreshold = 0.001f,
+                        )
+                    } else {
+                        spring(
+                            dampingRatio = 0.84f,
+                            stiffness = 290f,
+                            visibilityThreshold = 0.001f,
+                        )
+                    },
+                )
+            }
+            launch {
+                toolbarAlpha.animateTo(
+                    targetValue = if (active) 0f else 1f,
+                    animationSpec = if (active) {
+                        spring(
+                            dampingRatio = 0.90f,
+                            stiffness = 420f,
+                            visibilityThreshold = 0.002f,
+                        )
+                    } else {
+                        spring(
+                            dampingRatio = 0.84f,
+                            stiffness = 240f,
+                            visibilityThreshold = 0.002f,
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    internal fun onPredictiveBackProgress(progress: Float) {
+        backJob?.cancel()
+        val clamped = progress.coerceIn(0f, 1f)
+        backJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            backProgress.snapTo(clamped)
+        }
+    }
+
+    internal fun onPredictiveBackCancel(isExpressive: Boolean) {
+        backJob?.cancel()
+        backJob = scope.launch {
+            backProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = if (isExpressive) {
+                    ExpressiveMotion.SpatialSpring
+                } else {
+                    spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium)
+                },
+            )
+        }
+    }
+
+    /** Atomically commits the pulled visual frame before collapsing so zero jump frame occurs. */
+    internal fun preparePredictiveBackCommit() {
+        val committedProgress = visualProgress
+        val committedToolbarAlpha = toolbarVisualAlpha
+        motionJob?.cancel()
+        backJob?.cancel()
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            searchProgress.snapTo(committedProgress)
+            toolbarAlpha.snapTo(committedToolbarAlpha)
+            backProgress.snapTo(0f)
+        }
+    }
+}
+
+/** Remembers and drives a [CouiMorphSearchController] synchronized with [active]. */
+@Composable
+fun rememberCouiMorphSearchController(
+    active: Boolean,
+    isExpressive: Boolean = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE,
+): CouiMorphSearchController {
+    val scope = rememberCoroutineScope()
+    val controller = remember(scope) { CouiMorphSearchController(initialActive = active, scope = scope) }
+    LaunchedEffect(active, isExpressive) {
+        controller.updateTarget(active = active, isExpressive = isExpressive)
+    }
+    return controller
+}
+
+/**
+ * COUI-style morphing search pair:
+ * - At rest, renders as a circular search button flush with the end edge (zero pointer blocking on the left).
+ * - When expanded, the circle stretches smoothly leftward into a full pill input while a detached
+ *   cancel capsule emerges on the right, using a stable 2-child [Layout] so focus & IME stay unbroken.
+ */
+@Composable
+fun CouiMorphingSearchPair(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    active: Boolean,
+    onActiveChange: (Boolean) -> Unit,
+    controller: CouiMorphSearchController,
+    placeholder: String,
+    backdrop: Backdrop?,
+    collapsedWidth: Dp,
+    collapsedHeight: Dp,
+    expandedHeight: Dp,
+    modifier: Modifier = Modifier,
+    gap: Dp = 10.dp,
+    collapsedIconSize: Dp = 22.dp,
+    expandedIconSize: Dp = 19.dp,
+    shadowRadius: Dp = 18.dp,
+    shadowOffsetY: Dp = 5.dp,
+    predictiveBackEnabled: Boolean = true,
+    onDismissComplete: () -> Unit = {},
+) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isReducedBlur = LocalReducedBlur.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val useGlass = !isExpressive && backdrop != null && !isReducedBlur
+    val density = LocalDensity.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val haptic = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusRequester = remember { FocusRequester() }
+    val animationScope = rememberCoroutineScope()
+
+    val currentOnQueryChange by rememberUpdatedState(onQueryChange)
+    val currentOnActiveChange by rememberUpdatedState(onActiveChange)
+    val currentOnDismissComplete by rememberUpdatedState(onDismissComplete)
+
+    var inputFocused by remember { mutableStateOf(false) }
+
+    val collapseSearch: (Boolean) -> Unit = { fromPredictiveBack ->
+        if (fromPredictiveBack) {
+            controller.preparePredictiveBackCommit()
+        }
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        currentOnQueryChange("")
+        currentOnActiveChange(false)
+        currentOnDismissComplete()
+    }
+
+    PlatformPredictiveBackHandler(
+        enabled = active && predictiveBackEnabled,
+        onProgress = { progress, _ -> controller.onPredictiveBackProgress(progress) },
+        onCancel = { controller.onPredictiveBackCancel(isExpressive) },
+        onBack = { collapseSearch(true) },
+    )
+
+    LaunchedEffect(active) {
+        if (active) {
+            withFrameNanos { }
+            runCatching { focusRequester.requestFocus() }
+            keyboardController?.show()
+        } else {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+        }
+    }
+
+    val isImeVisible = if (active) WindowInsets.ime.getBottom(density) > 0 else false
+    var hadImeVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(active, isImeVisible) {
+        if (!active) {
+            hadImeVisible = false
+        } else if (isImeVisible) {
+            hadImeVisible = true
+        } else if (hadImeVisible) {
+            hadImeVisible = false
+            focusManager.clearFocus()
+        }
+    }
+
+    val searchLabel = stringResource(Res.string.search)
+    val cancelLabel = stringResource(Res.string.cancel)
+    val clearLabel = stringResource(Res.string.clear_search)
+
+    val collapsedWidthPx = with(density) { collapsedWidth.toPx() }
+    val collapsedHeightPx = with(density) { collapsedHeight.toPx() }
+    val expandedHeightPx = with(density) { expandedHeight.toPx() }
+    val gapPx = with(density) { gap.toPx() }
+    val maxActionWidthPx = with(density) { 132.dp.toPx() }
+
+    val inputInteraction = remember { MutableInteractionSource() }
+    val inputPressed by inputInteraction.collectIsPressedAsState()
+    val cancelInteraction = remember { MutableInteractionSource() }
+    val cancelPressed by cancelInteraction.collectIsPressedAsState()
+
+    val inputHighlight = remember(animationScope) {
+        LiquidInteractiveHighlight(animationScope = animationScope)
+    }
+    val cancelHighlight = remember(animationScope) {
+        LiquidInteractiveHighlight(animationScope = animationScope)
+    }
+
+    val cancelCorner by animateDpAsState(
+        targetValue = if (cancelPressed) 12.dp else expandedHeight / 2,
+        animationSpec = ExpressiveMotion.SpatialDpSpring,
+        label = "couiCancelCorner",
+    )
+    val inputRestCorner by animateDpAsState(
+        targetValue = if (!active && inputPressed) 14.dp else collapsedHeight / 2,
+        animationSpec = ExpressiveMotion.SpatialDpSpring,
+        label = "couiInputRestCorner",
+    )
+    val cancelPressScale by animateFloatAsState(
+        targetValue = if (cancelPressed) 0.94f else 1f,
+        animationSpec = ExpressiveMotion.SpatialSpring,
+        label = "couiCancelScale",
+    )
+    val inputRestPressScale by animateFloatAsState(
+        targetValue = if (!active && inputPressed) 0.92f else 1f,
+        animationSpec = ExpressiveMotion.SpatialSpring,
+        label = "couiInputRestScale",
+    )
+
+    val searchFieldState = rememberSyncedTextFieldState(query) { currentOnQueryChange(it) }
+
+    // Stable ref updated in measure pass to avoid mutating Compose state during measure.
+    val finalInputWidthPxRef = remember { intArrayOf(0) }
+
+    val fNow = controller.visualProgress
+    val actionAlphaNow = ((fNow - 0.08f) / 0.32f).fastCoerceIn(0f, 1f)
+    val actionTextAlphaNow = ((fNow - 0.18f) / 0.55f).fastCoerceIn(0f, 1f)
+    val inputContentAlphaNow = ((fNow - 0.18f) / 0.60f).fastCoerceIn(0f, 1f)
+
+    Layout(
+        modifier = modifier,
+        content = {
+            // Child 0: Detached Cancel capsule pill.
+            val cancelTransform: GraphicsLayerScope.() -> Unit = {
+                val f = controller.visualProgress
+                val s = lerp(0.55f, 1f, f)
+                if (isExpressive) {
+                    scaleX = s * cancelPressScale
+                    scaleY = s * cancelPressScale
+                    alpha = ((f - 0.08f) / 0.32f).fastCoerceIn(0f, 1f)
+                } else {
+                    val offset = cancelHighlight.offset
+                    val p = cancelHighlight.pressProgress
+                    val maxOffset = size.minDimension.coerceAtLeast(1f)
+                    translationX = maxOffset * tanh(0.08f * offset.x / maxOffset)
+                    translationY = maxOffset * tanh(0.08f * offset.y / maxOffset)
+                    val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                    val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+                    scaleX = s * (1f + 0.035f * p + 0.018f * normX - 0.005f * normY)
+                    scaleY = s * (1f + 0.035f * p + 0.018f * normY - 0.005f * normX)
+                }
+            }
+            if (isExpressive) {
+                Surface(
+                    modifier = Modifier
+                        .height(expandedHeight)
+                        .widthIn(min = expandedHeight)
+                        .graphicsLayer(cancelTransform)
+                        .then(if (!active) Modifier.clearAndSetSemantics {} else Modifier),
+                    shape = RoundedCornerShape(cancelCorner),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shadowElevation = 0.dp,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .clickable(
+                                interactionSource = cancelInteraction,
+                                indication = null,
+                                enabled = active,
+                                role = Role.Button,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    collapseSearch(false)
+                                },
+                            )
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = cancelLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.graphicsLayer {
+                                alpha = ((controller.visualProgress - 0.18f) / 0.55f).fastCoerceIn(0f, 1f)
+                            },
+                        )
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .height(expandedHeight)
+                        .widthIn(min = expandedHeight)
+                        .then(if (active) cancelHighlight.gestureModifier else Modifier)
+                        .then(if (!useGlass) Modifier.graphicsLayer(cancelTransform) else Modifier)
+                        .liquidGlassSurface(
+                            backdrop = backdrop,
+                            shape = CAPSULE_SHAPE,
+                            blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                            refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                            refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
+                            chromaticAberration = false,
+                            surfaceAlpha = actionAlphaNow,
+                            shadowRadius = shadowRadius,
+                            shadowOffsetY = shadowOffsetY,
+                            layerTransform = cancelTransform,
+                        )
+                        .clip(CAPSULE_SHAPE)
+                        .then(cancelHighlight.modifier)
+                        .then(if (!active) Modifier.clearAndSetSemantics {} else Modifier)
+                        .clickable(
+                            interactionSource = cancelInteraction,
+                            indication = null,
+                            enabled = active,
+                            role = Role.Button,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                collapseSearch(false)
+                            },
+                        )
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = cancelLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.alpha(if (useGlass) actionTextAlphaNow else actionTextAlphaNow * actionAlphaNow),
+                    )
+                }
+            }
+
+            // Child 1: Morphing Input capsule (starts as resting circle, expands leftward).
+            val inputTransform: GraphicsLayerScope.() -> Unit = {
+                if (isExpressive) {
+                    scaleX = inputRestPressScale
+                    scaleY = inputRestPressScale
+                } else {
+                    val offset = inputHighlight.offset
+                    val p = inputHighlight.pressProgress
+                    val maxOffset = size.minDimension.coerceAtLeast(1f)
+                    val dragFactor = if (active) 0.05f else 0.12f
+                    translationX = maxOffset * tanh(dragFactor * offset.x / maxOffset)
+                    translationY = maxOffset * tanh(dragFactor * offset.y / maxOffset)
+                    val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                    val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+                    val pressBoost = if (active) 0.02f else 0.04f
+                    scaleX = 1f + pressBoost * p + 0.018f * normX - 0.005f * normY
+                    scaleY = 1f + pressBoost * p + 0.018f * normY - 0.005f * normX
+                }
+            }
+            val focusedBorder = if (isExpressive && active && inputFocused) {
+                BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+            } else {
+                null
+            }
+            val inputContent: @Composable () -> Unit = {
+                // Inner Layout measures Row at final expanded width so text/placeholder never wrap during spring bounce.
+                Layout(
+                    content = {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val iconSizeDp = lerp(collapsedIconSize, expandedIconSize, fNow.fastCoerceIn(0f, 1f))
+                            val restingIconOffset = ((collapsedWidth - collapsedIconSize) / 2f).coerceAtLeast(0.dp)
+                            val iconStartDp = lerp(restingIconOffset, 14.dp, fNow.fastCoerceIn(0f, 1f))
+                            Box(
+                                modifier = Modifier
+                                    .padding(start = iconStartDp)
+                                    .size(iconSizeDp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = CantaIcons.Search,
+                                    contentDescription = if (active) null else searchLabel,
+                                    tint = if (isExpressive && active && inputFocused) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else if (active) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    modifier = Modifier.size(iconSizeDp),
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 8.dp, end = if (query.isNotEmpty()) 4.dp else 14.dp)
+                                    .alpha(inputContentAlphaNow)
+                                    .then(if (!active) Modifier.clearAndSetSemantics {} else Modifier),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                if (query.isEmpty()) {
+                                    Text(
+                                        text = placeholder,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                BasicTextField(
+                                    state = searchFieldState,
+                                    enabled = active,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
+                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                    onKeyboardAction = {
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(focusRequester)
+                                        .onFocusChanged { inputFocused = it.isFocused }
+                                        .semantics { contentDescription = placeholder },
+                                )
+                            }
+
+                            if (active && query.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(end = 6.dp)
+                                        .size(34.dp)
+                                        .alpha(inputContentAlphaNow)
+                                        .clip(CircleShape)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.Button,
+                                            onClick = { currentOnQueryChange("") },
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                MaterialTheme.colorScheme.onSurface.copy(
+                                                    alpha = if (isDark) 0.22f else 0.14f,
+                                                ),
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = CantaIcons.Clear,
+                                            contentDescription = clearLabel,
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    },
+                ) { measurables, constraints ->
+                    val targetW = finalInputWidthPxRef[0].coerceAtLeast(constraints.maxWidth)
+                    val child = measurables.single().measure(Constraints.fixed(targetW, constraints.maxHeight))
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        val x = if (rtl) constraints.maxWidth - child.width else 0
+                        child.place(x, 0)
+                    }
+                }
+            }
+
+            if (isExpressive) {
+                Surface(
+                    modifier = Modifier
+                        .graphicsLayer(inputTransform)
+                        .clip(RoundedCornerShape(if (active) expandedHeight / 2 else inputRestCorner))
+                        .then(
+                            if (!active) {
+                                Modifier.clickable(
+                                    interactionSource = inputInteraction,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        currentOnActiveChange(true)
+                                    },
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    shape = RoundedCornerShape(if (active) expandedHeight / 2 else inputRestCorner),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    border = focusedBorder,
+                    shadowElevation = 0.dp,
+                ) {
+                    inputContent()
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .then(inputHighlight.gestureModifier)
+                        .then(if (!useGlass) Modifier.graphicsLayer(inputTransform) else Modifier)
+                        .liquidGlassSurface(
+                            backdrop = backdrop,
+                            shape = CAPSULE_SHAPE,
+                            blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                            refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                            refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
+                            chromaticAberration = false,
+                            surfaceAlpha = 1f,
+                            shadowRadius = shadowRadius,
+                            shadowOffsetY = shadowOffsetY,
+                            layerTransform = inputTransform,
+                        )
+                        .clip(CAPSULE_SHAPE)
+                        .then(inputHighlight.modifier)
+                        .then(
+                            if (!active) {
+                                Modifier.clickable(
+                                    interactionSource = inputInteraction,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        currentOnActiveChange(true)
+                                    },
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    inputContent()
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val maxWidthPx = constraints.maxWidth.coerceAtLeast(1)
+        val layoutHeightPx = maxOf(
+            constraints.minHeight,
+            collapsedHeightPx.roundToInt(),
+            expandedHeightPx.roundToInt(),
+        )
+        val f = controller.visualProgress.coerceIn(0f, 1f)
+        val currentHeightPx = lerp(collapsedHeightPx, expandedHeightPx, f).roundToInt().coerceAtLeast(1)
+
+        val actionWidthLimit = min(
+            maxActionWidthPx.roundToInt(),
+            (maxWidthPx * 0.34f).roundToInt(),
+        ).coerceAtLeast(expandedHeightPx.roundToInt())
+
+        val cancelPlaceable = measurables[0].measure(
+            Constraints(
+                minWidth = expandedHeightPx.roundToInt().coerceAtMost(actionWidthLimit),
+                maxWidth = actionWidthLimit,
+                minHeight = expandedHeightPx.roundToInt(),
+                maxHeight = expandedHeightPx.roundToInt(),
+            ),
+        )
+        val effectiveGap = min(gapPx, (maxWidthPx - cancelPlaceable.width - collapsedWidthPx).coerceAtLeast(0f))
+        val finalInputWidthPx = (maxWidthPx - cancelPlaceable.width - effectiveGap).roundToInt()
+            .coerceAtLeast(collapsedWidthPx.roundToInt())
+            .coerceAtMost(maxWidthPx)
+        finalInputWidthPxRef[0] = finalInputWidthPx
+
+        val inputLeftLtr = lerp(maxWidthPx - collapsedWidthPx, 0f, f)
+        val inputRightLtr = lerp(maxWidthPx.toFloat(), finalInputWidthPx.toFloat(), f)
+        val inputWidthPx = (inputRightLtr - inputLeftLtr).roundToInt()
+            .coerceIn(collapsedWidthPx.roundToInt().coerceAtMost(maxWidthPx), maxWidthPx)
+
+        val actionCenterLtr = lerp(
+            maxWidthPx - collapsedWidthPx * 0.5f,
+            maxWidthPx - cancelPlaceable.width * 0.5f,
+            f,
+        )
+        val actionLeftLtr = actionCenterLtr - cancelPlaceable.width * 0.5f
+
+        val inputX = if (rtl) (maxWidthPx - inputLeftLtr - inputWidthPx).roundToInt() else inputLeftLtr.roundToInt()
+        val actionX = if (rtl) (maxWidthPx - actionLeftLtr - cancelPlaceable.width).roundToInt() else actionLeftLtr.roundToInt()
+
+        val inputPlaceable = measurables[1].measure(Constraints.fixed(inputWidthPx, currentHeightPx))
+        val inputY = (layoutHeightPx - inputPlaceable.height) / 2
+        val cancelY = (layoutHeightPx - cancelPlaceable.height) / 2
+
+        val showCancel = ((f - 0.08f) / 0.32f) > 0.01f
+        layout(maxWidthPx, layoutHeightPx) {
+            if (showCancel) {
+                cancelPlaceable.place(actionX, cancelY, zIndex = if (active) 1f else 0f)
+            }
+            inputPlaceable.place(inputX, inputY, zIndex = if (active) 2f else 1f)
+        }
+    }
+}
+
+/**
+ * Always-visible inline search bar with COUI-style detaching cancel capsule pill.
+ * Used by the home top bar (landscape Liquid Glass & portrait/landscape Material 3 Expressive).
+ */
+@Composable
+fun CouiInlineSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    focused: Boolean,
+    onFocusedChange: (Boolean) -> Unit,
+    onCancel: () -> Unit,
+    backdrop: Backdrop?,
+    modifier: Modifier = Modifier,
+    height: Dp = 48.dp,
+    gap: Dp = 10.dp,
+    showCancel: Boolean = focused || query.isNotEmpty(),
+    predictiveBackProgress: Float = 0f,
+    predictiveBackEdge: Int = 0,
+) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isReducedBlur = LocalReducedBlur.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val useGlass = !isExpressive && backdrop != null && !isReducedBlur
+    val density = LocalDensity.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val haptic = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusRequester = remember { FocusRequester() }
+    val animationScope = rememberCoroutineScope()
+
+    val currentOnQueryChange by rememberUpdatedState(onQueryChange)
+    val currentOnCancel by rememberUpdatedState(onCancel)
+
+    val cancelExpandProgress by animateFloatAsState(
+        targetValue = if (showCancel) 1f else 0f,
+        animationSpec = if (showCancel) {
+            spring(
+                dampingRatio = if (isExpressive) 0.78f else 0.80f,
+                stiffness = if (isExpressive) 260f else 240f,
+                visibilityThreshold = 0.001f,
+            )
+        } else {
+            spring(
+                dampingRatio = 0.84f,
+                stiffness = 300f,
+                visibilityThreshold = 0.001f,
+            )
+        },
+        label = "couiInlineCancelProgress",
+    )
+
+    val cancelLabel = stringResource(Res.string.cancel)
+    val clearLabel = stringResource(Res.string.clear_search)
+    val heightPx = with(density) { height.toPx() }
+    val gapPx = with(density) { gap.toPx() }
+    val maxActionWidthPx = with(density) { 120.dp.toPx() }
+
+    val inputHighlight = remember(animationScope) {
+        LiquidInteractiveHighlight(animationScope = animationScope)
+    }
+    val cancelHighlight = remember(animationScope) {
+        LiquidInteractiveHighlight(animationScope = animationScope)
+    }
+    val cancelInteraction = remember { MutableInteractionSource() }
+    val cancelPressed by cancelInteraction.collectIsPressedAsState()
+    val cancelCorner by animateDpAsState(
+        targetValue = if (cancelPressed) 12.dp else height / 2,
+        animationSpec = ExpressiveMotion.SpatialDpSpring,
+        label = "couiInlineCancelCorner",
+    )
+    val cancelPressScale by animateFloatAsState(
+        targetValue = if (cancelPressed) 0.94f else 1f,
+        animationSpec = ExpressiveMotion.SpatialSpring,
+        label = "couiInlineCancelScale",
+    )
+    val searchBg by animateColorAsState(
+        targetValue = if (isExpressive && focused) {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        } else if (isExpressive) {
+            cantaExpressiveCardColor()
+        } else {
+            Color.Unspecified
+        },
+        animationSpec = tween(durationMillis = 160),
+        label = "couiInlineSearchBg",
+    )
+    val focusedBorder = if (isExpressive && focused) {
+        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+    } else {
+        null
+    }
+
+    val searchFieldState = rememberSyncedTextFieldState(query) { currentOnQueryChange(it) }
+    val backDirection = if (predictiveBackEdge == 0) 1f else -1f
+    val actionAlphaNow = ((cancelExpandProgress - 0.08f) / 0.35f).fastCoerceIn(0f, 1f)
+    val actionTextAlphaNow = ((cancelExpandProgress - 0.16f) / 0.55f).fastCoerceIn(0f, 1f)
+
+    Layout(
+        modifier = modifier.height(height),
+        content = {
+            // Child 0: Detaching Cancel pill.
+            val cancelTransform: GraphicsLayerScope.() -> Unit = {
+                val f = cancelExpandProgress
+                val s = lerp(0.55f, 1f, f)
+                if (isExpressive) {
+                    scaleX = s * cancelPressScale
+                    scaleY = s * cancelPressScale
+                    alpha = ((f - 0.08f) / 0.35f).fastCoerceIn(0f, 1f)
+                } else {
+                    val offset = cancelHighlight.offset
+                    val p = cancelHighlight.pressProgress
+                    val maxOffset = size.minDimension.coerceAtLeast(1f)
+                    translationX = maxOffset * tanh(0.08f * offset.x / maxOffset)
+                    translationY = maxOffset * tanh(0.08f * offset.y / maxOffset)
+                    scaleX = s * (1f + 0.03f * p)
+                    scaleY = s * (1f + 0.03f * p)
+                }
+            }
+            if (isExpressive) {
+                Surface(
+                    modifier = Modifier
+                        .height(height)
+                        .graphicsLayer(cancelTransform)
+                        .then(if (!showCancel) Modifier.clearAndSetSemantics {} else Modifier),
+                    shape = RoundedCornerShape(cancelCorner),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shadowElevation = 0.dp,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .clickable(
+                                interactionSource = cancelInteraction,
+                                indication = null,
+                                enabled = showCancel,
+                                role = Role.Button,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentOnCancel()
+                                },
+                            )
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = cancelLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.alpha(actionTextAlphaNow),
+                        )
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .height(height)
+                        .then(if (showCancel) cancelHighlight.gestureModifier else Modifier)
+                        .then(if (!useGlass) Modifier.graphicsLayer(cancelTransform) else Modifier)
+                        .liquidGlassSurface(
+                            backdrop = backdrop,
+                            shape = CAPSULE_SHAPE,
+                            blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                            refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                            refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
+                            chromaticAberration = false,
+                            surfaceAlpha = actionAlphaNow,
+                            layerTransform = cancelTransform,
+                        )
+                        .clip(CAPSULE_SHAPE)
+                        .then(cancelHighlight.modifier)
+                        .then(if (!showCancel) Modifier.clearAndSetSemantics {} else Modifier)
+                        .clickable(
+                            interactionSource = cancelInteraction,
+                            indication = null,
+                            enabled = showCancel,
+                            role = Role.Button,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                currentOnCancel()
+                            },
+                        )
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = cancelLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.alpha(if (useGlass) actionTextAlphaNow else actionTextAlphaNow * actionAlphaNow),
+                    )
+                }
+            }
+
+            // Child 1: Search input pill.
+            val inputTransform: GraphicsLayerScope.() -> Unit = {
+                val baseScale = 1f - 0.04f * predictiveBackProgress
+                if (isExpressive) {
+                    scaleX = baseScale
+                    scaleY = baseScale
+                    translationX = backDirection * 12.dp.toPx() * predictiveBackProgress
+                } else {
+                    val offset = inputHighlight.offset
+                    val p = inputHighlight.pressProgress
+                    val maxOffset = size.minDimension.coerceAtLeast(1f)
+                    translationX = maxOffset * tanh(0.05f * offset.x / maxOffset) + backDirection * 14.dp.toPx() * predictiveBackProgress
+                    translationY = maxOffset * tanh(0.05f * offset.y / maxOffset)
+                    val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                    val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+                    scaleX = baseScale * (1f + 0.02f * p + 0.014f * normX - 0.004f * normY)
+                    scaleY = baseScale * (1f + 0.022f * p + 0.014f * normY - 0.004f * normX)
+                }
+            }
+            val rowBody: @Composable () -> Unit = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 14.dp, end = if (query.isNotEmpty()) 6.dp else 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = CantaIcons.Search,
+                        contentDescription = null,
+                        tint = if (isExpressive && focused) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(19.dp),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 8.dp, end = 4.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = placeholder,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        BasicTextField(
+                            state = searchFieldState,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            onKeyboardAction = {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(focusRequester)
+                                .onFocusChanged { onFocusedChange(it.isFocused) },
+                        )
+                    }
+                    if (query.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = { currentOnQueryChange("") },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        MaterialTheme.colorScheme.onSurface.copy(
+                                            alpha = if (isDark) 0.22f else 0.14f,
+                                        ),
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = CantaIcons.Clear,
+                                    contentDescription = clearLabel,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (isExpressive) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(height)
+                        .graphicsLayer(inputTransform),
+                    shape = CAPSULE_SHAPE,
+                    color = searchBg,
+                    border = focusedBorder,
+                    shadowElevation = 0.dp,
+                ) {
+                    rowBody()
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(height)
+                        .then(inputHighlight.gestureModifier)
+                        .then(if (!useGlass) Modifier.graphicsLayer(inputTransform) else Modifier)
+                        .liquidGlassSurface(
+                            backdrop = backdrop,
+                            shape = CAPSULE_SHAPE,
+                            blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                            refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                            refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
+                            chromaticAberration = false,
+                            surfaceAlpha = 1f,
+                            shadowAlphaScale = (1f - predictiveBackProgress).fastCoerceIn(0f, 1f),
+                            layerTransform = inputTransform,
+                        )
+                        .clip(CAPSULE_SHAPE)
+                        .then(inputHighlight.modifier),
+                ) {
+                    rowBody()
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val maxWidthPx = constraints.maxWidth.coerceAtLeast(1)
+        val layoutHeightPx = heightPx.roundToInt().coerceAtLeast(1)
+        val f = cancelExpandProgress.coerceIn(0f, 1f)
+
+        val actionWidthLimit = min(
+            maxActionWidthPx.roundToInt(),
+            (maxWidthPx * 0.36f).roundToInt(),
+        ).coerceAtLeast(layoutHeightPx)
+        val cancelPlaceable = measurables[0].measure(
+            Constraints(
+                minWidth = 0,
+                maxWidth = actionWidthLimit,
+                minHeight = layoutHeightPx,
+                maxHeight = layoutHeightPx,
+            ),
+        )
+        val effectiveGap = min(gapPx, (maxWidthPx - cancelPlaceable.width - layoutHeightPx).coerceAtLeast(0f))
+        val inputWidthPx = (maxWidthPx - (cancelPlaceable.width + effectiveGap) * f).roundToInt()
+            .coerceIn(layoutHeightPx.coerceAtMost(maxWidthPx), maxWidthPx)
+        val inputPlaceable = measurables[1].measure(Constraints.fixed(inputWidthPx, layoutHeightPx))
+
+        val actionCenterLtr = lerp(
+            maxWidthPx - layoutHeightPx * 0.5f,
+            maxWidthPx - cancelPlaceable.width * 0.5f,
+            f,
+        )
+        val actionLeftLtr = actionCenterLtr - cancelPlaceable.width * 0.5f
+        val inputX = if (rtl) maxWidthPx - inputWidthPx else 0
+        val actionX = if (rtl) (maxWidthPx - actionLeftLtr - cancelPlaceable.width).roundToInt() else actionLeftLtr.roundToInt()
+
+        layout(maxWidthPx, layoutHeightPx) {
+            if (((f - 0.08f) / 0.35f) > 0.01f) {
+                cancelPlaceable.place(actionX, 0, zIndex = if (showCancel) 1f else 0f)
+            }
+            inputPlaceable.place(inputX, 0, zIndex = 2f)
+        }
+    }
+}

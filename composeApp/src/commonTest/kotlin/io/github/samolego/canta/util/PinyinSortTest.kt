@@ -2,6 +2,7 @@ package io.github.samolego.canta.util
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PinyinSortTest {
@@ -45,5 +46,22 @@ class PinyinSortTest {
         val yIdx = sorted.indexOf("应用安装器")
         assertTrue(aIdx in 1..2 && aiIdx in 1..2, "A items should follow digits: $sorted")
         assertTrue(maxOf(aIdx, aiIdx) < bIdx && bIdx < cIdx && cIdx < gIdx && gIdx < yIdx, "Expected A < B < C < G < Y: $sorted")
+    }
+
+    @Test
+    fun matchesFullPinyinAndInitials() {
+        val spacedIndex = sortKeyFromTransliterated("外观与交互", "wai guan yu jiao hu").toSearchIndex()
+        assertEquals("waiguanyujiaohu", spacedIndex.compact)
+        assertEquals("wgyjh", spacedIndex.initials)
+        assertTrue(spacedIndex.matches("waiguan"))
+        assertTrue(spacedIndex.matches("wai guan"))
+        assertTrue(spacedIndex.matches("wgyjh"))
+        assertTrue(spacedIndex.matches("wg"))
+        assertFalse(spacedIndex.matches("zhendong"))
+
+        val compactIndex = buildPinyinSearchIndex("安全支付")
+        assertTrue(compactIndex.matches("aqzf"))
+        assertTrue(compactIndex.matches("aq"))
+        assertFalse(compactIndex.matches("xyz"))
     }
 }
