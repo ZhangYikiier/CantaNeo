@@ -176,6 +176,12 @@ fun MainScreen(
     }
     val scrollerBackdrop = if (isExpressive || isReducedBlur) null else rememberLayerBackdrop()
     val inspectorBackdrop = if (isExpressive || isReducedBlur) null else rememberLayerBackdrop()
+    val actionPillBackdrop = if (isExpressive || isReducedBlur) null else rememberLayerBackdrop()
+    val actionPillCombinedBackdrop = if (activeBackdrop != null && actionPillBackdrop != null) {
+        rememberCombinedBackdrop(activeBackdrop, actionPillBackdrop)
+    } else {
+        activeBackdrop
+    }
     val scrollerOverlayBackdrop = if (activeBackdrop != null && scrollerBackdrop != null) {
         rememberCombinedBackdrop(activeBackdrop, scrollerBackdrop)
     } else {
@@ -591,68 +597,74 @@ fun MainScreen(
             if (actionPillProgress > 0.005f) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .windowInsetsPadding(
-                            if (portraitImeAware) {
-                                WindowInsets.navigationBars.union(WindowInsets.ime)
-                            } else {
-                                WindowInsets.navigationBars
-                            },
-                        )
-                        .horizontalSafeDrawingPadding()
-                        .padding(
-                            end = 26.dp + inspectorClearance,
-                            bottom = if (isLandscapeLayout) 14.dp else if (isExpressive) 96.dp else 86.dp,
-                        )
-                        .graphicsLayer {
-                            val s = lerp(0.86f, 1f, actionPillProgress)
-                            scaleX = s
-                            scaleY = s
-                            translationY = 20.dp.toPx() * (1f - actionPillProgress)
-                        },
+                        .fillMaxSize()
+                        .then(if (actionPillBackdrop != null) Modifier.layerBackdrop(actionPillBackdrop) else Modifier),
                 ) {
-                    if (presetEditMode) {
-                        PresetEditFAB(
-                            onPresetEditFinish = onPresetEditFinish,
-                            backdrop = activeBackdrop,
-                            predictiveBackProgress = presetEditBackProgress,
-                            swipeEdge = presetEditBackEdge,
-                            surfaceAlpha = actionPillProgress,
-                        )
-                    } else {
-                        val displayCount = if (currentCount > 0) currentCount else lastActionCount
-                        val (label, icon, tint, contentColor) = when (selectedAppsType) {
-                            AppsType.INSTALLED -> PillStyle(
-                                label = stringResource(Res.string.fab_action_count, displayCount),
-                                icon = if (handler.supportsAppControlModes) CantaIcons.Tune else CantaIcons.Delete,
-                                tint = MaterialTheme.colorScheme.errorContainer,
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .windowInsetsPadding(
+                                if (portraitImeAware) {
+                                    WindowInsets.navigationBars.union(WindowInsets.ime)
+                                } else {
+                                    WindowInsets.navigationBars
+                                },
                             )
-                            AppsType.RESTRICTED -> PillStyle(
-                                label = stringResource(Res.string.fab_unfreeze_count, displayCount),
-                                icon = CantaIcons.Restore,
-                                tint = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            .horizontalSafeDrawingPadding()
+                            .padding(
+                                end = 26.dp + inspectorClearance,
+                                bottom = if (isLandscapeLayout) 14.dp else if (isExpressive) 96.dp else 86.dp,
                             )
-                            AppsType.UNINSTALLED -> PillStyle(
-                                label = stringResource(Res.string.fab_reinstall_count, displayCount),
-                                icon = CantaIcons.InstallMobile,
-                                tint = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            .graphicsLayer {
+                                val s = lerp(0.86f, 1f, actionPillProgress)
+                                scaleX = s
+                                scaleY = s
+                                translationY = 20.dp.toPx() * (1f - actionPillProgress)
+                            },
+                    ) {
+                        if (presetEditMode) {
+                            PresetEditFAB(
+                                onPresetEditFinish = onPresetEditFinish,
+                                backdrop = activeBackdrop,
+                                predictiveBackProgress = presetEditBackProgress,
+                                swipeEdge = presetEditBackEdge,
+                                surfaceAlpha = actionPillProgress,
+                            )
+                        } else {
+                            val displayCount = if (currentCount > 0) currentCount else lastActionCount
+                            val (label, icon, tint, contentColor) = when (selectedAppsType) {
+                                AppsType.INSTALLED -> PillStyle(
+                                    label = stringResource(Res.string.fab_action_count, displayCount),
+                                    icon = if (handler.supportsAppControlModes) CantaIcons.Tune else CantaIcons.Delete,
+                                    tint = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                                AppsType.RESTRICTED -> PillStyle(
+                                    label = stringResource(Res.string.fab_unfreeze_count, displayCount),
+                                    icon = CantaIcons.Restore,
+                                    tint = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                                AppsType.UNINSTALLED -> PillStyle(
+                                    label = stringResource(Res.string.fab_reinstall_count, displayCount),
+                                    icon = CantaIcons.InstallMobile,
+                                    tint = MaterialTheme.colorScheme.tertiaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                )
+                            }
+                            LiquidActionPill(
+                                label = label,
+                                icon = icon,
+                                isOperating = appListViewModel.isOperating,
+                                tint = tint,
+                                contentColor = contentColor,
+                                backdrop = activeBackdrop,
+                                predictiveBackProgress = selectionBackProgress,
+                                swipeEdge = selectionBackEdge,
+                                surfaceAlpha = actionPillProgress,
+                                onClick = { mainViewModel.onFabClicked(selectedAppsType) },
                             )
                         }
-                        LiquidActionPill(
-                            label = label,
-                            icon = icon,
-                            isOperating = appListViewModel.isOperating,
-                            tint = tint,
-                            contentColor = contentColor,
-                            backdrop = activeBackdrop,
-                            predictiveBackProgress = selectionBackProgress,
-                            swipeEdge = selectionBackEdge,
-                            surfaceAlpha = actionPillProgress,
-                            onClick = { mainViewModel.onFabClicked(selectedAppsType) },
-                        )
                     }
                 }
             }
@@ -722,7 +734,7 @@ fun MainScreen(
                 currentTabApps = currentTabApps,
                 appListViewModel = appListViewModel,
                 gridState = gridStates[pagerState.currentPage],
-                activeBackdrop = activeBackdrop,
+                activeBackdrop = if (actionPillProgress > 0.005f) actionPillCombinedBackdrop else activeBackdrop,
                 scrollerBackdrop = scrollerBackdrop,
                 isLandscapeLayout = isLandscapeLayout,
                 isExpressive = isExpressive,
