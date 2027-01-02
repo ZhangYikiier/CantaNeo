@@ -176,6 +176,16 @@ class AppListViewModel(
         }
     }
 
+    /** Clears cached and missing-icon state when switching managed device users. */
+    fun clearIconsForUserSwitch() {
+        missingIconPackages.clear()
+        attemptedIconPackages.clear()
+        Snapshot.withMutableSnapshot {
+            _appIcons.clear()
+            iconAccessOrder.clear()
+        }
+    }
+
     /** Evicts older cached icons when the OS reports memory pressure or UI hidden. */
     fun trimIconCache(keepMax: Int = 24) {
         if (!cantaHandler.supportsOnDemandIcons) return

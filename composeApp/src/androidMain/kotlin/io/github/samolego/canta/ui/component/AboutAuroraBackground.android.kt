@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Modifier
@@ -30,6 +31,8 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.cos
@@ -182,17 +185,20 @@ private fun ShaderAboutAuroraBackground(
 
     LaunchedEffect(preset, isResumed) {
         if (!isResumed) return@LaunchedEffect
-        var targetStage = floor(colorStage.value) + 1f
-        while (isActive) {
-            delay((preset.colorInterpPeriod * 500).toLong())
-            if (alpha() > 0f) {
-                colorStage.animateTo(
-                    targetValue = targetStage,
-                    animationSpec = spring(dampingRatio = 0.9f, stiffness = 35f),
-                )
-                targetStage += 1f
+        snapshotFlow { alpha() > 0f }
+            .distinctUntilChanged()
+            .collectLatest { visible ->
+                if (!visible) return@collectLatest
+                var targetStage = floor(colorStage.value) + 1f
+                while (isActive) {
+                    delay((preset.colorInterpPeriod * 500).toLong())
+                    colorStage.animateTo(
+                        targetValue = targetStage,
+                        animationSpec = spring(dampingRatio = 0.9f, stiffness = 35f),
+                    )
+                    targetStage += 1f
+                }
             }
-        }
     }
 
     Box(modifier = modifier) {

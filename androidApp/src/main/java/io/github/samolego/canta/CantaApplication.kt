@@ -9,6 +9,7 @@ import io.github.samolego.canta.core.AndroidCantaPlatform
 import io.github.samolego.canta.core.CantaAppDependencies
 import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.clearAndroidPinyinSortCache
+import java.util.concurrent.atomic.AtomicBoolean
 
 class CantaApplication : Application(), ViewModelStoreOwner {
 
@@ -18,9 +19,11 @@ class CantaApplication : Application(), ViewModelStoreOwner {
 
     val dependencies: CantaAppDependencies by lazy { provideAndroidDependencies(this, platform) }
 
-    override fun onCreate() {
-        super.onCreate()
-        // Force-initialize dependencies (settings load) eagerly, and warm presets off the main thread.
+    private val uiWarmedUp = AtomicBoolean(false)
+
+    /** Defers handler/preset initialization until the first UI Activity starts. */
+    fun warmUpForUi() {
+        if (!uiWarmedUp.compareAndSet(false, true)) return
         dependencies.handler
         Thread({ runCatching { dependencies.presetStore } }, "canta-preset-warmup").apply {
             isDaemon = true

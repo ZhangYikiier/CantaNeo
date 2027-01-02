@@ -6,7 +6,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -118,7 +118,6 @@ internal fun SettingIconBadge(
     accentColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
 
     if (isExpressive) {
@@ -187,7 +186,6 @@ private fun ExpressiveSettingCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val topCorner by animateDpAsState(
         targetValue = when {
             position == SettingRowPosition.SINGLE || position == SettingRowPosition.TOP -> 24.dp
@@ -485,7 +483,7 @@ fun SettingsItem(
                     if (onClick != null) {
                         Modifier.clickable(
                             interactionSource = interactionSource,
-                            indication = if (isExpressive) null else androidx.compose.foundation.LocalIndication.current,
+                            indication = LocalIndication.current,
                             enabled = enabled,
                             onClick = onClick,
                         )
@@ -551,6 +549,7 @@ fun SwitchSettingsItem(
     icon: ImageVector? = null,
     iconTint: Color = MaterialTheme.colorScheme.primary,
     position: SettingRowPosition = SettingRowPosition.SINGLE,
+    modifier: Modifier = Modifier,
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     if (isExpressive) {
@@ -560,7 +559,7 @@ fun SwitchSettingsItem(
             icon = icon,
             iconTint = iconTint,
             position = position,
-            modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+            modifier = modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
             trailing = {
                 Switch(
                     checked = checked,
@@ -586,6 +585,7 @@ fun SwitchSettingsItem(
             icon = icon,
             iconTint = iconTint,
             position = position,
+            modifier = modifier,
             onClick = { onCheckedChange(!checked) },
             trailing = {
                 LiquidGlassSwitch(
@@ -772,6 +772,7 @@ fun SettingsTextItem(
     resetToken: Int = 0,
     imeBottomClearance: Dp = 48.dp,
     headerAction: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     val textFieldState = rememberTextFieldState(initialText = storedValue, initialSelection = TextRange.Zero)
     val horizontalScrollState = rememberScrollState()
@@ -917,9 +918,12 @@ fun SettingsTextItem(
         ExpressiveSettingCard(
             position = position,
             pressed = false,
+            modifier = modifier,
             content = rowContent,
         )
     } else {
-        rowContent()
+        Box(modifier = modifier) {
+            rowContent()
+        }
     }
 }

@@ -6,7 +6,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -1192,9 +1192,10 @@ fun LiquidActionPill(
             Row(
                 modifier = Modifier
                     .fillMaxHeight()
+                    .clip(expressiveShape)
                     .clickable(
                         interactionSource = interactionSource,
-                        indication = null,
+                        indication = LocalIndication.current,
                         enabled = !isOperating,
                         role = Role.Button,
                         onClick = onClick,
@@ -1376,7 +1377,7 @@ fun LiquidDialogButton(
                 .clip(btnShape)
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = null,
+                    indication = LocalIndication.current,
                     enabled = enabled,
                     role = Role.Button,
                     onClick = onClick,
@@ -1589,9 +1590,10 @@ fun LiquidGlassFab(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .clip(fabShape)
                     .clickable(
                         interactionSource = interactionSource,
-                        indication = null,
+                        indication = LocalIndication.current,
                         role = Role.Button,
                         onClick = onClick,
                     ),

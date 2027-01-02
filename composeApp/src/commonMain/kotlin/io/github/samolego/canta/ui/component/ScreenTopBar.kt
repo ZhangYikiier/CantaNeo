@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -141,7 +142,11 @@ fun ScreenTopBar(
                     ExpressiveTopBarIconButton(
                         icon = CantaIcons.ArrowBack,
                         contentDescription = stringResource(Res.string.back),
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        containerColor = if (isDark) {
+                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLowest
+                        },
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         enabled = !hideSemantics,
                         onClick = { currentOnNavigateBack() },
@@ -351,7 +356,7 @@ fun SearchableScreenTopBar(
     extraActions: @Composable RowScope.() -> Unit = {},
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
-    val buttonSize = if (isExpressive) 44.dp else 48.dp
+    val buttonSize = 48.dp
     val controller = rememberCouiMorphSearchController(active = searchActive, isExpressive = isExpressive)
 
     Box(modifier = modifier.fillMaxWidth()) {
@@ -426,12 +431,17 @@ fun ScreenTopBarIconButton(
     enabled: Boolean = true,
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val clampedAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
     if (isExpressive) {
         ExpressiveTopBarIconButton(
             icon = icon,
             contentDescription = contentDescription,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            containerColor = if (isDark) {
+                MaterialTheme.colorScheme.surfaceContainerHighest
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLowest
+            },
             contentColor = tint,
             surfaceAlpha = clampedAlpha,
             enabled = enabled,
@@ -511,7 +521,7 @@ private fun ExpressiveTopBarIconButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val corner by animateDpAsState(
-        targetValue = if (pressed) 14.dp else 22.dp,
+        targetValue = if (pressed) 14.dp else 24.dp,
         animationSpec = ExpressiveMotion.SpatialDpSpring,
         label = "expressiveTopBarBtnCorner",
     )
@@ -522,7 +532,7 @@ private fun ExpressiveTopBarIconButton(
     )
     Surface(
         modifier = modifier
-            .size(44.dp)
+            .size(48.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -535,9 +545,10 @@ private fun ExpressiveTopBarIconButton(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .clip(RoundedCornerShape(corner))
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = null,
+                    indication = LocalIndication.current,
                     enabled = enabled,
                     role = Role.Button,
                     onClick = onClick,

@@ -76,7 +76,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Surface
 import com.kyant.backdrop.Backdrop
 import io.github.samolego.canta.data.AppUiStyle

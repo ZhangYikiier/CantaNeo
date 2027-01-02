@@ -243,10 +243,16 @@ fun AboutScreen(
                                     modifier = Modifier
                                         .size(80.dp)
                                         .clip(iconShape)
-                                        .border(
-                                            width = 1.dp,
-                                            color = Color.White.copy(alpha = if (isDark) 0.20f else 0.65f),
-                                            shape = iconShape,
+                                        .then(
+                                            if (isExpressive) {
+                                                Modifier
+                                            } else {
+                                                Modifier.border(
+                                                    width = 1.dp,
+                                                    color = Color.White.copy(alpha = if (isDark) 0.20f else 0.65f),
+                                                    shape = iconShape,
+                                                )
+                                            },
                                         ),
                                 )
                                 Spacer(modifier = Modifier.height(14.dp))
@@ -336,8 +342,8 @@ fun AboutScreen(
             } else {
                 val lazyListState = rememberLazyListState()
                 val density = LocalDensity.current
-                var heroContentHeightPx by rememberSaveable { mutableIntStateOf(0) }
-                var heroSpacerHeightPx by rememberSaveable { mutableIntStateOf(0) }
+                var heroContentHeightPx by remember { mutableIntStateOf(0) }
+                var heroSpacerHeightPx by remember { mutableIntStateOf(0) }
                 var heroOverscrollY by remember { mutableFloatStateOf(0f) }
 
                 val heroContentHeightDp = if (heroContentHeightPx > 0) {
@@ -411,10 +417,16 @@ fun AboutScreen(
                                     modifier = Modifier
                                         .size(84.dp)
                                         .clip(iconShape)
-                                        .border(
-                                            width = 1.dp,
-                                            color = Color.White.copy(alpha = if (isDark) 0.22f else 0.72f),
-                                            shape = iconShape,
+                                        .then(
+                                            if (isExpressive) {
+                                                Modifier
+                                            } else {
+                                                Modifier.border(
+                                                    width = 1.dp,
+                                                    color = Color.White.copy(alpha = if (isDark) 0.22f else 0.72f),
+                                                    shape = iconShape,
+                                                )
+                                            },
                                         ),
                                 )
                             }

@@ -309,13 +309,8 @@ fun AppInspectorPane(
         Color(0xFFFFFFFF)
     }
     // Single hoisted backdrop reused across app switches so AnimatedContent never holds two offscreen layers.
-    val innerInspectorBackdrop = if (isReducedBlur) {
+    val innerInspectorBackdrop = if (isExpressive || isReducedBlur) {
         null
-    } else if (isExpressive) {
-        rememberLayerBackdrop {
-            drawRect(edgeTint)
-            drawContent()
-        }
     } else {
         rememberLayerBackdrop {
             drawContent()
@@ -468,16 +463,18 @@ fun AppInspectorPane(
                     }
                 }
 
-                ProgressiveEdgeBlur(
-                    backdrop = innerInspectorBackdrop,
-                    isTop = true,
-                    tintColor = edgeTint,
-                    visible = showTopBlur,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(46.dp),
-                )
+                if (!isExpressive) {
+                    ProgressiveEdgeBlur(
+                        backdrop = innerInspectorBackdrop,
+                        isTop = true,
+                        tintColor = edgeTint,
+                        visible = showTopBlur,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(46.dp),
+                    )
+                }
                 if (showTopBlur) {
                     Box(
                         modifier = Modifier
@@ -492,16 +489,18 @@ fun AppInspectorPane(
                             ),
                     )
                 }
-                ProgressiveEdgeBlur(
-                    backdrop = innerInspectorBackdrop,
-                    isTop = false,
-                    tintColor = edgeTint,
-                    visible = showBottomBlur,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(74.dp),
-                )
+                if (!isExpressive) {
+                    ProgressiveEdgeBlur(
+                        backdrop = innerInspectorBackdrop,
+                        isTop = false,
+                        tintColor = edgeTint,
+                        visible = showBottomBlur,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(74.dp),
+                    )
+                }
 
                 LiquidGlassFab(
                     icon = CantaIcons.Close,
@@ -520,9 +519,9 @@ fun AppInspectorPane(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .then(if (isReducedBlur) Modifier.background(edgeTint) else Modifier),
+                        .then(if (isExpressive || isReducedBlur) Modifier.background(edgeTint) else Modifier),
                 ) {
-                    if (isReducedBlur) {
+                    if (isReducedBlur || (isExpressive && showBottomBlur)) {
                         HorizontalDivider(
                             thickness = 0.5.dp,
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.42f),
@@ -581,7 +580,7 @@ fun AppInspectorPane(
             } else {
                 Color(0xFFFFFFFF)
             },
-            border = BorderStroke(
+            border = if (isExpressive) null else BorderStroke(
                 0.75.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.30f),
             ),

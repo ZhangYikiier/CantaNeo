@@ -14,7 +14,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -83,7 +81,6 @@ import io.github.samolego.canta.generated.resources.sponsor_title
 import io.github.samolego.canta.generated.resources.sponsor_wechat
 import io.github.samolego.canta.generated.resources.sponsor_wechat_caption
 import io.github.samolego.canta.generated.resources.sponsor_wechat_hint
-import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.ExpressiveMotion
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur

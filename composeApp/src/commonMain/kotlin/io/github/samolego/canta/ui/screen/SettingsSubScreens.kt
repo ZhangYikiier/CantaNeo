@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,10 +48,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -143,6 +146,7 @@ import io.github.samolego.canta.generated.resources.ui_style_material_expressive
 import io.github.samolego.canta.generated.resources.ui_style_title
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.ClearFocusOnImeDismissEffect
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
@@ -258,8 +262,8 @@ fun SettingsPrivilegeScreen(
                 )
             }
         },
-    ) { isTwoColumn ->
-        val groupHPad = if (isTwoColumn) 16.dp else 16.dp
+    ) { _, registerSearchAnchor ->
+        val groupHPad = 16.dp
         val titleHPad = 24.dp
         Column(modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp)) {
             SaltSectionTitle(stringResource(Res.string.settings_group_privilege), horizontalPadding = titleHPad)
@@ -272,6 +276,7 @@ fun SettingsPrivilegeScreen(
                         icon = CantaIcons.AccountCircle,
                         iconTint = Color(0xFF0EA5E9),
                         position = privPos("user"),
+                        modifier = registerSearchAnchor("user"),
                         onClick = {
                             userMenuAnchor = menuAnchor
                             showUserMenu = true
@@ -304,6 +309,7 @@ fun SettingsPrivilegeScreen(
                         icon = CantaIcons.Terminal,
                         iconTint = Color(0xFF10B981),
                         position = privPos("root"),
+                        modifier = registerSearchAnchor("root"),
                         checked = rootModeEnabled && rootStatus == PrivilegeStatus.ACTIVE,
                         onCheckedChange = onRootModeToggle,
                     )
@@ -330,6 +336,7 @@ fun SettingsPrivilegeScreen(
                         icon = CantaIcons.Bolt,
                         iconTint = Color(0xFF3B82F6),
                         position = privPos("shizuku"),
+                        modifier = registerSearchAnchor("shizuku"),
                         checked = shizukuModeEnabled && shizukuStatus == PrivilegeStatus.ACTIVE,
                         onCheckedChange = onShizukuModeToggle,
                     )
@@ -356,6 +363,7 @@ fun SettingsPrivilegeScreen(
                         icon = CantaIcons.Security,
                         iconTint = Color(0xFF6366F1),
                         position = privPos("dhizuku"),
+                        modifier = registerSearchAnchor("dhizuku"),
                         checked = dhizukuModeEnabled && dhizukuStatus == PrivilegeStatus.ACTIVE,
                         onCheckedChange = onDhizukuModeToggle,
                     )
@@ -475,7 +483,7 @@ fun SettingsAppearanceScreen(
                 )
             }
         },
-    ) { isTwoColumn ->
+    ) { isTwoColumn, registerSearchAnchor ->
         val groupHPad = if (isTwoColumn) 0.dp else 16.dp
         val titleHPad = if (isTwoColumn) 8.dp else 24.dp
 
@@ -488,6 +496,7 @@ fun SettingsAppearanceScreen(
                     icon = if (uiStyle == AppUiStyle.LIQUID_GLASS) CantaIcons.AutoAwesome else CantaIcons.Palette,
                     iconTint = Color(0xFF8B5CF6),
                     position = SettingRowPosition.TOP,
+                    modifier = registerSearchAnchor("ui_style"),
                     onClick = {
                         showThemeMenu = false
                         uiStyleMenuAnchor = styleAnchor
@@ -514,6 +523,7 @@ fun SettingsAppearanceScreen(
                     },
                     iconTint = Color(0xFFF59E0B),
                     position = SettingRowPosition.MIDDLE,
+                    modifier = registerSearchAnchor("theme"),
                     onClick = {
                         showUiStyleMenu = false
                         themeMenuAnchor = themeAnchor
@@ -535,7 +545,7 @@ fun SettingsAppearanceScreen(
                     !isExpressive -> stringResource(Res.string.dynamic_color_m3e_only)
                     else -> stringResource(Res.string.dynamic_color_description)
                 }
-                Box(modifier = Modifier.alpha(if (deviceSupportsDynamic) 1f else 0.55f)) {
+                Box(modifier = registerSearchAnchor("dynamic_color").alpha(if (deviceSupportsDynamic) 1f else 0.55f)) {
                     SwitchSettingsItem(
                         title = stringResource(Res.string.dynamic_color_title),
                         description = dynamicDesc,
@@ -553,7 +563,7 @@ fun SettingsAppearanceScreen(
                 SaltGroupDivider()
                 val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = registerSearchAnchor("custom_color").fillMaxWidth(),
                     shape = if (isExpressive) {
                         RoundedCornerShape(
                             topStart = 4.dp,
@@ -586,7 +596,7 @@ fun SettingsAppearanceScreen(
                                 Text(
                                     text = stringResource(Res.string.custom_theme_color_title),
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = if (isExpressive) FontWeight.Bold else FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
@@ -643,6 +653,7 @@ fun SettingsAppearanceScreen(
                     icon = CantaIcons.Undo,
                     iconTint = Color(0xFF14B8A6),
                     position = SettingRowPosition.TOP,
+                    modifier = registerSearchAnchor("predictive_back"),
                     checked = predictiveBackEnabled,
                     onCheckedChange = settingsViewModel::savePredictiveBackEnabled,
                 )
@@ -653,6 +664,7 @@ fun SettingsAppearanceScreen(
                     icon = CantaIcons.Vibration,
                     iconTint = Color(0xFFEC4899),
                     position = SettingRowPosition.BOTTOM,
+                    modifier = registerSearchAnchor("haptic"),
                     checked = hapticFeedbackEnabled,
                     onCheckedChange = settingsViewModel::saveHapticFeedbackEnabled,
                 )
@@ -762,7 +774,7 @@ fun SettingsAdvancedScreen(
                 }
             }
         },
-    ) { isTwoColumn ->
+    ) { isTwoColumn, registerSearchAnchor ->
         val groupHPad = if (isTwoColumn) 0.dp else 16.dp
         val titleHPad = if (isTwoColumn) 8.dp else 24.dp
 
@@ -775,6 +787,7 @@ fun SettingsAdvancedScreen(
                     icon = CantaIcons.Lock,
                     iconTint = Color(0xFFEF4444),
                     position = SettingRowPosition.TOP,
+                    modifier = registerSearchAnchor("auth"),
                     checked = authEnabled,
                     onCheckedChange = { enabled ->
                         platform.requireBiometric(title = authRequiredTitle, subtitle = authRequiredSubtitle) {
@@ -789,6 +802,7 @@ fun SettingsAdvancedScreen(
                     icon = CantaIcons.Update,
                     iconTint = Color(0xFF3B82F6),
                     position = SettingRowPosition.BOTTOM,
+                    modifier = registerSearchAnchor("auto_update"),
                     checked = autoUpdateBloatList,
                     onCheckedChange = settingsViewModel::saveAutoUpdateBloatList,
                 )
@@ -804,6 +818,7 @@ fun SettingsAdvancedScreen(
                     icon = CantaIcons.Dangerous,
                     iconTint = Color(0xFFEF4444),
                     position = SettingRowPosition.TOP,
+                    modifier = registerSearchAnchor("unsafe"),
                     checked = allowUnsafe,
                     onCheckedChange = settingsViewModel::saveAllowUnsafeUninstalls,
                 )
@@ -814,6 +829,7 @@ fun SettingsAdvancedScreen(
                     icon = CantaIcons.Link,
                     iconTint = MaterialTheme.colorScheme.primary,
                     position = SettingRowPosition.MIDDLE,
+                    modifier = registerSearchAnchor("bloat_url"),
                     keyboardType = KeyboardType.Uri,
                     storedValue = bloatListUrl,
                     resetToken = bloatUrlResetToken,
@@ -839,23 +855,7 @@ fun SettingsAdvancedScreen(
                     icon = CantaIcons.Commit,
                     iconTint = MaterialTheme.colorScheme.primary,
                     position = SettingRowPosition.BOTTOM,
-                    keyboardType = KeyboardType.Uri,
-                    storedValue = commitsUrl,
-                    resetToken = commitsUrlResetToken,
-                    imeBottomClearance = if (isTwoColumn) 28.dp else 48.dp,
-                    headerAction = {
-                        SettingInlineActionButton(
-                            label = stringResource(Res.string.reset_to_default),
-                            icon = CantaIcons.Restore,
-                            compact = isTwoColumn,
-                            onClick = {
-                                focusManager.clearFocus()
-                                keyboardController?.hide()
-                                pendingResetUrlTarget = "commits"
-                            },
-                        )
-                    },
-                    onCommit = settingsViewModel::saveCommitsUrl,
+                    modifier = registerSearchAnchor("commits_url"),
                 )
             }
         }
@@ -893,7 +893,7 @@ private fun SettingsSubPageScaffold(
     maxContentWidth: Dp = 960.dp,
     hasModalOverlay: Boolean = false,
     overlays: @Composable (activeBackdrop: com.kyant.backdrop.backdrops.LayerBackdrop?) -> Unit = {},
-    content: @Composable (isTwoColumn: Boolean) -> Unit,
+    content: @Composable (isTwoColumn: Boolean, registerSearchAnchor: (String) -> Modifier) -> Unit,
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val pageBg = cantaPageBackgroundColor()
@@ -908,7 +908,11 @@ private fun SettingsSubPageScaffold(
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val showingSearchResults = searchActive && searchQuery.isNotBlank()
-    val fullSearchIndex = rememberSettingsSearchEntries(settingsViewModel, searchCapabilities)
+    val fullSearchIndex = if (searchActive) {
+        rememberSettingsSearchEntries(settingsViewModel, searchCapabilities)
+    } else {
+        emptyList()
+    }
     val scopedSearchIndex = remember(fullSearchIndex, allowedSearchRoutes) {
         fullSearchIndex.filter { it.targetRoute in allowedSearchRoutes }
     }
@@ -916,6 +920,10 @@ private fun SettingsSubPageScaffold(
     val filteredResults = remember(scopedSearchIndex, trimmedQueryLower) {
         if (trimmedQueryLower.isEmpty()) emptyList()
         else scopedSearchIndex.filter { it.matches(trimmedQueryLower) }
+    }
+    val itemRequesters = remember { mutableMapOf<String, BringIntoViewRequester>() }
+    val registerSearchAnchor: (String) -> Modifier = { key ->
+        Modifier.bringIntoViewRequester(itemRequesters.getOrPut(key) { BringIntoViewRequester() })
     }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -959,7 +967,7 @@ private fun SettingsSubPageScaffold(
                         .padding(top = topPadding, bottom = bottomPadding),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    content(isTwoColumn)
+                    content(isTwoColumn, registerSearchAnchor)
                 }
 
                 if (showingSearchResults) {
@@ -971,12 +979,19 @@ private fun SettingsSubPageScaffold(
                         topPadding = topPadding,
                         bottomPadding = bottomPadding,
                         onOverscrollChanged = { searchOverscrollY = it },
+                        maxContentWidth = maxContentWidth,
                         showCategoryPrefix = allowedSearchRoutes.size > 1,
                         onEntryClick = { entry ->
                             searchActive = false
                             searchQuery = ""
                             if (entry.targetRoute != currentRoute) {
                                 onNavigateToRoute(entry.targetRoute)
+                            } else {
+                                scope.launch {
+                                    withFrameNanos { }
+                                    withFrameNanos { }
+                                    itemRequesters[entry.key]?.bringIntoView()
+                                }
                             }
                         },
                     )
@@ -1114,8 +1129,13 @@ private fun CustomSeedColorDialog(
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit,
 ) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val textFieldState = rememberTextFieldState(initialText = formatHexSeedColor(initialArgb))
     val parsedColor = parseHexSeedColor(textFieldState.text.toString())
+    var isFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    ClearFocusOnImeDismissEffect(isFocused = isFocused)
     CantaDialog(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.custom_theme_color_dialog_title),
@@ -1142,11 +1162,12 @@ private fun CustomSeedColorDialog(
                 modifier = Modifier.size(40.dp),
                 shape = CircleShape,
                 color = parsedColor?.let { Color(it) } ?: MaterialTheme.colorScheme.surfaceContainerHighest,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                border = if (isExpressive) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
             ) {}
             OutlinedTextField(
                 state = textFieldState,
                 lineLimits = TextFieldLineLimits.SingleLine,
+                shape = RoundedCornerShape(if (isExpressive) 16.dp else 12.dp),
                 isError = parsedColor == null,
                 placeholder = { Text(stringResource(Res.string.custom_theme_color_hex_hint)) },
                 supportingText = if (parsedColor == null) {
@@ -1155,7 +1176,17 @@ private fun CustomSeedColorDialog(
                     null
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                modifier = Modifier.weight(1f),
+                onKeyboardAction = {
+                    if (parsedColor != null) {
+                        onConfirm(parsedColor)
+                    } else {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                    }
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .onFocusChanged { isFocused = it.isFocused },
             )
         }
     }

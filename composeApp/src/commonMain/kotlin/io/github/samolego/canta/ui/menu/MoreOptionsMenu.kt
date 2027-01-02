@@ -2,7 +2,6 @@ package io.github.samolego.canta.ui.menu
 
 import io.github.samolego.canta.ui.icon.CantaIcons
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Surface
 import io.github.samolego.canta.data.AppUiStyle

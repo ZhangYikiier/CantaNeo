@@ -7,19 +7,17 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -313,18 +311,7 @@ fun CouiMorphingSearchPair(
         }
     }
 
-    val isImeVisible = if (active) WindowInsets.ime.getBottom(density) > 0 else false
-    var hadImeVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(active, isImeVisible) {
-        if (!active) {
-            hadImeVisible = false
-        } else if (isImeVisible) {
-            hadImeVisible = true
-        } else if (hadImeVisible) {
-            hadImeVisible = false
-            focusManager.clearFocus()
-        }
-    }
+    ClearFocusOnImeDismissEffect(isFocused = active && inputFocused)
 
     val searchLabel = stringResource(Res.string.search)
     val cancelLabel = stringResource(Res.string.cancel)
@@ -418,7 +405,7 @@ fun CouiMorphingSearchPair(
                             .fillMaxHeight()
                             .clickable(
                                 interactionSource = cancelInteraction,
-                                indication = null,
+                                indication = LocalIndication.current,
                                 enabled = active,
                                 role = Role.Button,
                                 onClick = {
@@ -508,11 +495,6 @@ fun CouiMorphingSearchPair(
                     scaleY = 1f + pressBoost * p + 0.018f * normY - 0.005f * normX
                 }
             }
-            val focusedBorder = if (isExpressive && active && inputFocused) {
-                BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-            } else {
-                null
-            }
             val inputContent: @Composable () -> Unit = {
                 // Inner Layout measures Row at final expanded width so text/placeholder never wrap during spring bounce.
                 Layout(
@@ -584,39 +566,15 @@ fun CouiMorphingSearchPair(
                             }
 
                             if (active && query.isNotEmpty()) {
-                                Box(
+                                SearchClearIconButton(
+                                    contentDescription = clearLabel,
+                                    isExpressive = isExpressive,
+                                    isDark = isDark,
+                                    onClick = { currentOnQueryChange("") },
                                     modifier = Modifier
                                         .padding(end = 6.dp)
-                                        .size(34.dp)
-                                        .alpha(inputContentAlphaNow)
-                                        .clip(CircleShape)
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            role = Role.Button,
-                                            onClick = { currentOnQueryChange("") },
-                                        ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(20.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                MaterialTheme.colorScheme.onSurface.copy(
-                                                    alpha = if (isDark) 0.22f else 0.14f,
-                                                ),
-                                            ),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = CantaIcons.Clear,
-                                            contentDescription = clearLabel,
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(13.dp),
-                                        )
-                                    }
-                                }
+                                        .alpha(inputContentAlphaNow),
+                                )
                             }
                         }
                     },
@@ -639,7 +597,7 @@ fun CouiMorphingSearchPair(
                             if (!active) {
                                 Modifier.clickable(
                                     interactionSource = inputInteraction,
-                                    indication = null,
+                                    indication = LocalIndication.current,
                                     role = Role.Button,
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -652,7 +610,6 @@ fun CouiMorphingSearchPair(
                         ),
                     shape = RoundedCornerShape(if (active) expandedHeight / 2 else inputRestCorner),
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    border = focusedBorder,
                     shadowElevation = 0.dp,
                 ) {
                     inputContent()
@@ -833,7 +790,7 @@ fun CouiInlineSearchBar(
         label = "couiInlineCancelScale",
     )
     val searchBg by animateColorAsState(
-        targetValue = if (isExpressive && focused) {
+        targetValue = if (isExpressive && (focused || showCancel)) {
             MaterialTheme.colorScheme.surfaceContainerHighest
         } else if (isExpressive) {
             cantaExpressiveCardColor()
@@ -843,11 +800,6 @@ fun CouiInlineSearchBar(
         animationSpec = tween(durationMillis = 160),
         label = "couiInlineSearchBg",
     )
-    val focusedBorder = if (isExpressive && focused) {
-        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-    } else {
-        null
-    }
 
     val searchFieldState = rememberSyncedTextFieldState(query) { currentOnQueryChange(it) }
     val backDirection = if (predictiveBackEdge == 0) 1f else -1f
@@ -890,7 +842,7 @@ fun CouiInlineSearchBar(
                             .fillMaxHeight()
                             .clickable(
                                 interactionSource = cancelInteraction,
-                                indication = null,
+                                indication = LocalIndication.current,
                                 enabled = showCancel,
                                 role = Role.Button,
                                 onClick = {
@@ -1028,37 +980,12 @@ fun CouiInlineSearchBar(
                         )
                     }
                     if (query.isNotEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClick = { currentOnQueryChange("") },
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        MaterialTheme.colorScheme.onSurface.copy(
-                                            alpha = if (isDark) 0.22f else 0.14f,
-                                        ),
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = CantaIcons.Clear,
-                                    contentDescription = clearLabel,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(13.dp),
-                                )
-                            }
-                        }
+                        SearchClearIconButton(
+                            contentDescription = clearLabel,
+                            isExpressive = isExpressive,
+                            isDark = isDark,
+                            onClick = { currentOnQueryChange("") },
+                        )
                     }
                 }
             }
@@ -1070,7 +997,6 @@ fun CouiInlineSearchBar(
                         .graphicsLayer(inputTransform),
                     shape = CAPSULE_SHAPE,
                     color = searchBg,
-                    border = focusedBorder,
                     shadowElevation = 0.dp,
                 ) {
                     rowBody()
@@ -1136,6 +1062,53 @@ fun CouiInlineSearchBar(
                 cancelPlaceable.place(actionX, 0, zIndex = if (showCancel) 1f else 0f)
             }
             inputPlaceable.place(inputX, 0, zIndex = 2f)
+        }
+    }
+}
+
+/** Crisp dual-style search clear button avoiding nested circle-inside-circle clutter. */
+@Composable
+private fun SearchClearIconButton(
+    contentDescription: String,
+    isExpressive: Boolean,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = if (isExpressive) LocalIndication.current else null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isExpressive) {
+            Icon(
+                imageVector = CantaIcons.Close,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF8E8E93).copy(alpha = if (isDark) 0.42f else 0.30f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = CantaIcons.Close,
+                    contentDescription = contentDescription,
+                    tint = if (isDark) Color(0xFFE5E5EA) else Color.White,
+                    modifier = Modifier.size(11.dp),
+                )
+            }
         }
     }
 }

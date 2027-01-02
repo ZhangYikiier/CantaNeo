@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -257,7 +258,7 @@ private fun ActionOptionRow(
     Surface(
         shape = optionShape,
         color = containerColor,
-        border = BorderStroke(if (isExpressive) 0.5.dp else 0.75.dp, borderColor),
+        border = if (isExpressive) null else BorderStroke(0.75.dp, borderColor),
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (available) 1f else 0.65f)
@@ -271,9 +272,10 @@ private fun ActionOptionRow(
                     Modifier
                 },
             )
+            .clip(optionShape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = if (isExpressive) LocalIndication.current else null,
                 onClick = onClick,
             ),
     ) {

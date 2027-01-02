@@ -95,7 +95,7 @@ fun CantaBadge() {
     AppBadgeContent(
         label = APP_NAME.uppercase(),
         icon = CantaIcons.RestoreFromTrash,
-        color = if (isExpressive) Color(0xFFD32F2F) else Color(0xFFE53935),
+        color = if (isExpressive) MaterialTheme.colorScheme.error else Color(0xFFE53935),
     )
 }
 

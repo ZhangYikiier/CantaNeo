@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -200,7 +201,7 @@ fun CantaDialog(
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isReducedBlur = LocalReducedBlur.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val shape = RoundedCornerShape(if (isExpressive) 28.dp else 28.dp)
+    val shape = RoundedCornerShape(28.dp)
     val direction = if (backEdge == 0) 1f else -1f
 
     val haptic = LocalHapticFeedback.current
@@ -240,7 +241,7 @@ fun CantaDialog(
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = if (isExpressive) FontWeight.Bold else FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.fillMaxWidth().then(headerDoubleTapModifier),
             )
@@ -365,10 +366,7 @@ fun CantaDialog(
                         Color(0xFFFFFFFF)
                     }
                     val innerDialogBackdrop = if (isExpressive) {
-                        rememberLayerBackdrop {
-                            drawRect(edgeTint)
-                            drawContent()
-                        }
+                        null
                     } else {
                         rememberLayerBackdrop {
                             drawContent()
@@ -411,7 +409,7 @@ fun CantaDialog(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .then(if (!isReducedBlur) Modifier.layerBackdrop(innerDialogBackdrop) else Modifier),
+                                    .then(if (innerDialogBackdrop != null) Modifier.layerBackdrop(innerDialogBackdrop) else Modifier),
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -433,51 +431,66 @@ fun CantaDialog(
                             }
                         }
 
-                        ProgressiveEdgeBlur(
-                            backdrop = innerDialogBackdrop,
-                            isTop = true,
-                            tintColor = edgeTint,
-                            visible = showTopBlur,
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .fillMaxWidth()
-                                .height(topBlurHeight),
-                        )
-                        ProgressiveEdgeBlur(
-                            backdrop = innerDialogBackdrop,
-                            isTop = false,
-                            tintColor = edgeTint,
-                            visible = showBottomBlur,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .height(bottomBlurHeight),
-                        )
+                        if (!isExpressive) {
+                            ProgressiveEdgeBlur(
+                                backdrop = innerDialogBackdrop,
+                                isTop = true,
+                                tintColor = edgeTint,
+                                visible = showTopBlur,
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .fillMaxWidth()
+                                    .height(topBlurHeight),
+                            )
+                            ProgressiveEdgeBlur(
+                                backdrop = innerDialogBackdrop,
+                                isTop = false,
+                                tintColor = edgeTint,
+                                visible = showBottomBlur,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .height(bottomBlurHeight),
+                            )
+                        }
 
                         if (title != null) {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
+                            Box(
                                 modifier = Modifier
                                     .align(Alignment.TopStart)
                                     .fillMaxWidth()
                                     .onSizeChanged { titleHeightPx = it.height }
-                                    .then(headerDoubleTapModifier)
-                                    .padding(
-                                        start = innerHPadding,
-                                        end = innerHPadding,
-                                        top = innerVPadding,
-                                        bottom = 14.dp,
-                                    ),
-                            )
+                                    .then(if (isExpressive) Modifier.background(edgeTint) else Modifier)
+                                    .then(headerDoubleTapModifier),
+                            ) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = if (isExpressive) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            start = innerHPadding,
+                                            end = innerHPadding,
+                                            top = innerVPadding,
+                                            bottom = 14.dp,
+                                        ),
+                                )
+                                if (isExpressive && showTopBlur) {
+                                    HorizontalDivider(
+                                        thickness = 0.5.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
+                                        modifier = Modifier.align(Alignment.BottomCenter),
+                                    )
+                                }
+                            }
                         } else if (showTopBlur) {
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
                                     .fillMaxWidth()
-                                    .height(topBlurHeight)
+                                    .height(if (isExpressive) 20.dp else topBlurHeight)
                                     .then(headerDoubleTapModifier),
                             )
                         }
@@ -485,20 +498,33 @@ fun CantaDialog(
                             CompositionLocalProvider(
                                 LocalLiquidBackdrop provides if (isExpressive) null else if (canScroll || dialogOverscrollY > 1f) innerDialogBackdrop else backdrop,
                             ) {
-                                Row(
+                                Box(
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
                                         .fillMaxWidth()
                                         .onSizeChanged { buttonsHeightPx = it.height }
-                                        .padding(
-                                            start = innerHPadding,
-                                            end = innerHPadding,
-                                            top = 14.dp,
-                                            bottom = innerVPadding,
-                                        ),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                                    content = buttons,
-                                )
+                                        .then(if (isExpressive) Modifier.background(edgeTint) else Modifier),
+                                ) {
+                                    if (isExpressive && showBottomBlur) {
+                                        HorizontalDivider(
+                                            thickness = 0.5.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
+                                            modifier = Modifier.align(Alignment.TopCenter),
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(
+                                                start = innerHPadding,
+                                                end = innerHPadding,
+                                                top = 14.dp,
+                                                bottom = innerVPadding,
+                                            ),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                                        content = buttons,
+                                    )
+                                }
                             }
                         }
                     }
@@ -524,7 +550,7 @@ fun CantaDialog(
             }
             if (isExpressive || isReducedBlur) {
                 val m3eShadow = rememberUnclippedShadowElevation(
-                    targetElevation = if (isExpressive) 6.dp else 8.dp,
+                    targetElevation = if (isExpressive) 3.dp else 8.dp,
                     alpha = cardAlpha,
                 )
                 Surface(

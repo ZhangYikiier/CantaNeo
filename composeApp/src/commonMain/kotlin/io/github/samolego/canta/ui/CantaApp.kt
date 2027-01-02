@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -220,10 +219,22 @@ private fun CantaNavigation(
         listOf(installedGridState, restrictedGridState, uninstalledGridState)
     }
     val isMainRoute = backStack.currentRoute == Screen.Main.route
+    var savedUserId by rememberSaveable { mutableStateOf(handler.selectedUserId) }
     var hasDeviceUsers by remember { mutableStateOf(false) }
-    LaunchedEffect(handler.isAuthorized, privilegeSnapshot) {
+    LaunchedEffect(
+        privilegeSnapshot.isRootActive,
+        privilegeSnapshot.isShizukuActive,
+        privilegeSnapshot.isDhizukuActive,
+    ) {
         if (handler.isAuthorized) {
-            hasDeviceUsers = handler.availableUsers().size > 1
+            val users = handler.availableUsers()
+            hasDeviceUsers = users.size > 1
+            val targetId = savedUserId
+            if (targetId != null && targetId != handler.selectedUserId && users.any { it.id == targetId }) {
+                handler.selectUser(targetId)
+                appListViewModel.clearIconsForUserSwitch()
+                appListViewModel.loadApps()
+            }
         } else {
             hasDeviceUsers = false
         }
@@ -343,10 +354,16 @@ private fun CantaNavigation(
                 Screen.SettingsPrivilege.route -> {
                     var deviceUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
                     var selectedUserId by rememberSaveable { mutableStateOf(handler.selectedUserId) }
-                    LaunchedEffect(Unit) {
+                    LaunchedEffect(
+                        privilegeSnapshot.isRootActive,
+                        privilegeSnapshot.isShizukuActive,
+                        privilegeSnapshot.isDhizukuActive,
+                    ) {
                         if (handler.isAuthorized) {
                             deviceUsers = handler.availableUsers()
                             selectedUserId = handler.selectedUserId
+                        } else {
+                            deviceUsers = emptyList()
                         }
                     }
                     SettingsPrivilegeScreen(
@@ -483,7 +500,9 @@ private fun CantaNavigation(
                             coroutineScope.launch {
                                 handler.selectUser(id)
                                 selectedUserId = handler.selectedUserId
+                                savedUserId = handler.selectedUserId
                                 appListViewModel.selectedApps.clear()
+                                appListViewModel.clearIconsForUserSwitch()
                                 appListViewModel.loadApps()
                             }
                         },
@@ -590,7 +609,7 @@ private fun CantaNavigation(
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .horizontalSafeDrawingPadding()
-                .padding(horizontal = 20.dp, vertical = if (isMainRoute && !isLandscapeLayout) 84.dp else 16.dp),
+                .padding(horizontal = 20.dp, vertical = if (isMainRoute && !isLandscapeLayout) 88.dp else 16.dp),
         ) { data ->
             val isExpressive = uiStyle == AppUiStyle.MATERIAL_EXPRESSIVE
             Surface(

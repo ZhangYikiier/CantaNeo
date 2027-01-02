@@ -439,7 +439,7 @@ fun SelectAllOption(
     )
     val cardShape = if (isExpressive) {
         val corner by animateDpAsState(
-            targetValue = if (pressed) 19.dp else 24.dp,
+            targetValue = if (pressed) 14.dp else 20.dp,
             animationSpec = ExpressiveMotion.SpatialDpSpring,
             label = "selectAllCorner",
         )

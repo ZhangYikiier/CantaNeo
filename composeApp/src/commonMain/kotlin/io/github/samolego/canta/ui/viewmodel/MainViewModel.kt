@@ -11,7 +11,6 @@ import io.github.samolego.canta.core.CantaDevice
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.DeviceDiscovery
-import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.data.CantaSettings
 import io.github.samolego.canta.data.preset.PresetDiffItem
 import io.github.samolego.canta.generated.resources.Res

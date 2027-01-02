@@ -1,26 +1,38 @@
 package io.github.samolego.canta.ui.component
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,12 +59,14 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
 import io.github.samolego.canta.data.AppUiStyle
+import io.github.samolego.canta.ui.icon.CantaIcons
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -214,69 +228,93 @@ fun SegmentedPillSwitcher(
         return
     }
 
-    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-    val indicatorColor = MaterialTheme.colorScheme.secondaryContainer
+    // Material 3 Expressive Connected Button Group: outer pill ends, inner corners morph on selection/press.
+    val outerCorner = height / 2
+    val restBg = MaterialTheme.colorScheme.surfaceContainerHigh
+    val selectedBg = MaterialTheme.colorScheme.secondaryContainer
     val activeTextColor = MaterialTheme.colorScheme.onSecondaryContainer
     val inactiveTextColor = MaterialTheme.colorScheme.onSurfaceVariant
 
-    BoxWithConstraints(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
-            .clip(CAPSULE_SHAPE)
-            .background(trackColor)
-            .padding(3.dp),
+            .height(height),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val totalWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-        val tabWidthPx = totalWidthPx / tabsCount
-        val tabWidthDp = with(density) { tabWidthPx.toDp() }
-        val indicatorProgress by animateFloatAsState(
-            targetValue = clampedSelected.toFloat(),
-            animationSpec = ExpressiveMotion.SpatialSpring,
-            label = "segmentedPillIndicator",
-        )
-
-        Box(
-            modifier = Modifier
-                .width(tabWidthDp)
-                .fillMaxHeight()
-                .graphicsLayer { translationX = indicatorProgress * tabWidthPx }
-                .clip(CAPSULE_SHAPE)
-                .background(indicatorColor),
-        )
-
-        Row(modifier = Modifier.fillMaxSize()) {
-            labels.forEachIndexed { index, label ->
-                val isSelected = clampedSelected == index
-                val textColor by animateColorAsState(
-                    targetValue = if (isSelected) activeTextColor else inactiveTextColor,
-                    animationSpec = tween(durationMillis = 160),
-                    label = "segmentedPillTextColor",
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(CAPSULE_SHAPE)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Tab,
-                            onClick = {
-                                if (index != clampedSelected) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelect(index)
-                                }
-                            },
-                        ),
-                    contentAlignment = Alignment.Center,
+        labels.forEachIndexed { index, label ->
+            val isSelected = clampedSelected == index
+            val interactionSource = remember { MutableInteractionSource() }
+            val pressed by interactionSource.collectIsPressedAsState()
+            val innerCorner by animateDpAsState(
+                targetValue = if (isSelected || pressed) outerCorner else 8.dp,
+                animationSpec = ExpressiveMotion.SpatialDpSpring,
+                label = "connectedSegmentCorner",
+            )
+            val segmentShape = RoundedCornerShape(
+                topStart = if (index == 0) outerCorner else innerCorner,
+                bottomStart = if (index == 0) outerCorner else innerCorner,
+                topEnd = if (index == labels.lastIndex) outerCorner else innerCorner,
+                bottomEnd = if (index == labels.lastIndex) outerCorner else innerCorner,
+            )
+            val bgColor by animateColorAsState(
+                targetValue = if (isSelected) selectedBg else restBg,
+                animationSpec = tween(durationMillis = 160),
+                label = "connectedSegmentBg",
+            )
+            val textColor by animateColorAsState(
+                targetValue = if (isSelected) activeTextColor else inactiveTextColor,
+                animationSpec = tween(durationMillis = 160),
+                label = "connectedSegmentText",
+            )
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(segmentShape)
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
+                        role = Role.Tab,
+                        onClick = {
+                            if (index != clampedSelected) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelect(index)
+                            }
+                        },
+                    ),
+                shape = segmentShape,
+                color = bgColor,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    AnimatedVisibility(
+                        visible = isSelected,
+                        enter = expandHorizontally(tween(150)) + fadeIn(tween(150)),
+                        exit = shrinkHorizontally(tween(120)) + fadeOut(tween(100)),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = CantaIcons.Check,
+                                contentDescription = null,
+                                tint = textColor,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                        }
+                    }
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         color = textColor,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

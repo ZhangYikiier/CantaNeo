@@ -38,7 +38,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -61,7 +60,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -219,7 +217,8 @@ fun MainScreen(
     var savedSelectedPackages by rememberSaveable {
         mutableStateOf(appListViewModel.selectedApps.joinToString("\n"))
     }
-    LaunchedEffect(appListViewModel) {
+    // Restore synchronously on first composition so process-death recovery never flashes unfiltered apps.
+    remember(appListViewModel) {
         if (!appListViewModel.hasLiveUiState) {
             if (savedSearchQuery.isNotEmpty()) {
                 appListViewModel.searchQuery = savedSearchQuery
@@ -237,6 +236,7 @@ fun MainScreen(
             }
             appListViewModel.hasLiveUiState = true
         }
+        true
     }
     LaunchedEffect(appListViewModel.searchQuery) {
         if (appListViewModel.hasLiveUiState) {
@@ -331,14 +331,16 @@ fun MainScreen(
             val gridIndicatorEnd = mainSafeEnd + inspectorClearance + 26.dp
             val currentCount = appListViewModel.selectedApps.size
             val actionPillVisible = presetEditMode || currentCount > 0 || appListViewModel.isOperating
-            var portraitSearchActive by rememberSaveable {
+            var homeSearchActive by rememberSaveable {
                 mutableStateOf(appListViewModel.searchQuery.isNotEmpty())
             }
-            LaunchedEffect(appListViewModel.searchQuery, isLandscapeLayout) {
-                if (!isLandscapeLayout && appListViewModel.searchQuery.isNotEmpty()) {
-                    portraitSearchActive = true
+            var homeSearchFocused by remember { mutableStateOf(false) }
+            LaunchedEffect(appListViewModel.searchQuery) {
+                if (appListViewModel.searchQuery.isNotEmpty()) {
+                    homeSearchActive = true
                 }
             }
+            val portraitImeAware = !isLandscapeLayout && (homeSearchActive || homeSearchFocused)
             val topClearance = statusBarTop + when {
                 isLandscapeLayout && isExpressive -> 64.dp
                 isLandscapeLayout -> 56.dp
@@ -348,7 +350,7 @@ fun MainScreen(
             val bottomClearance = if (isLandscapeLayout) {
                 navBarBottom + if (actionPillVisible) 66.dp else 14.dp
             } else if (isExpressive) {
-                navBarBottom + 82.dp + if (actionPillVisible) 74.dp else 0.dp
+                navBarBottom + 86.dp + if (actionPillVisible) 74.dp else 0.dp
             } else {
                 navBarBottom + FLOATING_BOTTOM_NAV_CLEARANCE + if (actionPillVisible) 64.dp else 0.dp
             }
@@ -389,7 +391,7 @@ fun MainScreen(
                 enabled = appListViewModel.selectedApps.isNotEmpty() &&
                     !appListViewModel.isOperating &&
                     !presetEditMode &&
-                    !portraitSearchActive &&
+                    !homeSearchActive &&
                     !anyOverlayOpen,
                 onProgress = { progress, edge ->
                     selectionBackProgress = progress
@@ -407,7 +409,7 @@ fun MainScreen(
                     appListViewModel.selectedApps.isEmpty() &&
                     !appListViewModel.isOperating &&
                     !presetEditMode &&
-                    !portraitSearchActive &&
+                    !homeSearchActive &&
                     !anyOverlayOpen,
                 onProgress = { progress, edge ->
                     tabBackProgress = progress
@@ -422,7 +424,7 @@ fun MainScreen(
 
             // Pressing back during preset-add cancels edit mode and returns to Presets with live preview.
             PlatformPredictiveBackHandler(
-                enabled = presetEditMode && !portraitSearchActive && !anyOverlayOpen,
+                enabled = presetEditMode && !homeSearchActive && !anyOverlayOpen,
                 onProgress = { progress, edge ->
                     presetEditBackProgress = progress
                     presetEditBackEdge = edge
@@ -504,7 +506,7 @@ fun MainScreen(
                         inspectedPackageName = if (useSplitInspector) inspectedApp?.packageName else null,
                         gridState = gridStates[page],
                         isPullRefreshing = isPullRefreshing,
-                        includeImeBottomPadding = !isLandscapeLayout && portraitSearchActive,
+                        includeImeBottomPadding = portraitImeAware,
                         onVerticalOverscrollChanged = { offset ->
                             when (page) {
                                 0 -> installedOverscrollY = offset
@@ -560,7 +562,7 @@ fun MainScreen(
                         activeBackdrop = activeBackdrop,
                         pageBg = pageBg,
                         showBottomBlur = showBottomBlur,
-                        portraitSearchActive = portraitSearchActive,
+                        portraitSearchActive = portraitImeAware,
                         navBarBottom = navBarBottom,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
@@ -592,7 +594,7 @@ fun MainScreen(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .windowInsetsPadding(
-                            if (!isLandscapeLayout && portraitSearchActive) {
+                            if (portraitImeAware) {
                                 WindowInsets.navigationBars.union(WindowInsets.ime)
                             } else {
                                 WindowInsets.navigationBars
@@ -601,7 +603,7 @@ fun MainScreen(
                         .horizontalSafeDrawingPadding()
                         .padding(
                             end = 26.dp + inspectorClearance,
-                            bottom = if (isLandscapeLayout) 14.dp else if (isExpressive) 92.dp else 86.dp,
+                            bottom = if (isLandscapeLayout) 14.dp else if (isExpressive) 96.dp else 86.dp,
                         )
                         .graphicsLayer {
                             val s = lerp(0.86f, 1f, actionPillProgress)
@@ -690,8 +692,8 @@ fun MainScreen(
                     selectedIndex = pagerState.targetPage,
                     onSelectTab = switchToTab,
                     appListViewModel = appListViewModel,
-                    searchActive = portraitSearchActive,
-                    onSearchActiveChange = { portraitSearchActive = it },
+                    searchActive = homeSearchActive,
+                    onSearchActiveChange = { homeSearchActive = it },
                     backdrop = activeBackdrop,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -710,7 +712,7 @@ fun MainScreen(
                 scrollerBackdrop = scrollerBackdrop,
                 isLandscapeLayout = isLandscapeLayout,
                 isExpressive = isExpressive,
-                portraitSearchActive = portraitSearchActive,
+                portraitSearchActive = portraitImeAware,
                 maxHeight = maxHeight,
                 topClearance = topClearance,
                 navBarBottom = navBarBottom,
@@ -827,6 +829,9 @@ fun MainScreen(
                     backdrop = topBarBackdrop,
                     isLandscape = isLandscapeLayout,
                     canScrollToTop = canScrollActiveTop,
+                    searchActive = homeSearchActive,
+                    onSearchActiveChange = { homeSearchActive = it },
+                    onSearchFocusedChange = { homeSearchFocused = it },
                     onTitleDoubleTap = {
                         val targetGrid = gridStates[pagerState.currentPage]
                         coroutineScope.launch {
@@ -878,11 +883,12 @@ fun MainScreen(
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
+                            color = if (isExpressive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary,
                         )
                         Text(
                             text = stringResource(Res.string.operating_apps),
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = if (isExpressive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                         )
                     }
@@ -928,11 +934,12 @@ fun MainScreen(
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
+                            color = if (isExpressive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary,
                         )
                         Text(
                             text = stringResource(Res.string.loading_badges),
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = if (isExpressive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                         )
                     }
@@ -991,35 +998,45 @@ fun MainScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        val bannerBaseFg = if (isExpressive) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                        val bannerMutedFg = if (isExpressive) {
+                            MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.72f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                         Text(
                             text = stringResource(Res.string.preset_edit_total, totalSelected),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = bannerBaseFg,
                             maxLines = 1,
                         )
                         Text(
                             text = "·",
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = bannerMutedFg,
                         )
                         Text(
                             text = stringResource(Res.string.preset_edit_added, addedCount),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (addedCount > 0) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (addedCount > 0) GreenOk else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (addedCount > 0) GreenOk else bannerMutedFg,
                             maxLines = 1,
                         )
                         Text(
                             text = "·",
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = bannerMutedFg,
                         )
                         Text(
                             text = stringResource(Res.string.preset_edit_removed, removedCount),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (removedCount > 0) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (removedCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (removedCount > 0) MaterialTheme.colorScheme.error else bannerMutedFg,
                             maxLines = 1,
                         )
                     }
@@ -1160,7 +1177,7 @@ private fun MainAlphabetFastScroller(
         } else {
             0.dp
         }
-        if (imeBottom > 0.dp) imeBottom + 12.dp else navBarBottom + 82.dp
+        if (imeBottom > 0.dp) imeBottom + 12.dp else navBarBottom + 86.dp
     } else {
         val imeBottom = if (portraitSearchActive) {
             WindowInsets.ime.asPaddingValues().calculateBottomPadding()

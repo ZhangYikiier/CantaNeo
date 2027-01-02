@@ -51,15 +51,10 @@ fun ExplainBadgesDialog(
         val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
         val cardShape = RoundedCornerShape(if (isExpressive) 22.dp else 18.dp)
         val cardColor = cantaDialogCardColor()
-        val cardBorder = BorderStroke(
-            width = if (isExpressive) 0.5.dp else 0.75.dp,
+        val cardBorder = if (isExpressive) null else BorderStroke(
+            width = 0.75.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(
-                alpha = when {
-                    isExpressive && isDark -> 0.16f
-                    isExpressive -> 0.22f
-                    isDark -> 0.26f
-                    else -> 0.40f
-                },
+                alpha = if (isDark) 0.26f else 0.40f,
             ),
         )
 

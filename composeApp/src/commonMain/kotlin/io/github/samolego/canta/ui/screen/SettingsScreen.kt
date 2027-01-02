@@ -290,6 +290,7 @@ internal fun SettingsSearchResultsOverlay(
     onOverscrollChanged: (Float) -> Unit,
     onEntryClick: (SettingsSearchEntry) -> Unit,
     modifier: Modifier = Modifier,
+    maxContentWidth: Dp = 960.dp,
     showCategoryPrefix: Boolean = true,
 ) {
     val canScrollResults by remember(scrollState) {
@@ -312,7 +313,7 @@ internal fun SettingsSearchResultsOverlay(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = if (isTwoColumn) 720.dp else Dp.Unspecified),
+                .widthIn(max = if (isTwoColumn) maxContentWidth else Dp.Unspecified),
         ) {
             if (results.isEmpty()) {
                 Box(
@@ -394,7 +395,11 @@ fun SettingsScreen(
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val showingSearchResults = searchActive && searchQuery.isNotBlank()
-    val searchIndex = rememberSettingsSearchEntries(settingsViewModel, searchCapabilities)
+    val searchIndex = if (searchActive) {
+        rememberSettingsSearchEntries(settingsViewModel, searchCapabilities)
+    } else {
+        emptyList()
+    }
     val trimmedQueryLower = searchQuery.trim().lowercase()
     val filteredResults = remember(searchIndex, trimmedQueryLower) {
         if (trimmedQueryLower.isEmpty()) emptyList()
@@ -544,6 +549,7 @@ fun SettingsScreen(
                         topPadding = topPadding,
                         bottomPadding = bottomPadding,
                         onOverscrollChanged = { searchOverscrollY = it },
+                        maxContentWidth = 960.dp,
                         onEntryClick = { entry ->
                             searchActive = false
                             searchQuery = ""

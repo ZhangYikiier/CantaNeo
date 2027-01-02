@@ -60,6 +60,7 @@ class MainActivity : FragmentActivity() {
             return
         }
 
+        app.warmUpForUi()
         app.platform.attachActivity(this)
         maybeRequestGetInstalledAppsPermission()
 

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -42,6 +43,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -73,6 +75,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -147,7 +150,6 @@ import io.github.samolego.canta.generated.resources.presets_search_empty
 import io.github.samolego.canta.generated.resources.presets_search_hint
 import io.github.samolego.canta.generated.resources.selected_apps
 import io.github.samolego.canta.generated.resources.share
-import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CouiMorphingSearchPair
 import io.github.samolego.canta.ui.component.LiquidActionPill
@@ -234,16 +236,28 @@ fun PresetsScreen(
         appListViewModel.apps.associateBy { it.packageName }
     }
     val trimmedQuery = if (searchActive) searchQuery.trim() else ""
-    val displayedPresets = remember(presets, appsByPackage, trimmedQuery) {
+    val presetSearchIndexes = remember(presets, searchActive) {
+        if (!searchActive) {
+            emptyMap()
+        } else {
+            presets.associate { preset ->
+                preset.uuid to (
+                    buildPinyinSearchIndex(preset.name) to buildPinyinSearchIndex(preset.description)
+                )
+            }
+        }
+    }
+    val displayedPresets = remember(presets, appsByPackage, presetSearchIndexes, trimmedQuery) {
         if (trimmedQuery.isEmpty()) {
             presets
         } else {
             val queryLower = trimmedQuery.lowercase()
             presets.filter { preset ->
+                val indexes = presetSearchIndexes[preset.uuid]
                 preset.name.contains(trimmedQuery, ignoreCase = true) ||
                     preset.description.contains(trimmedQuery, ignoreCase = true) ||
-                    buildPinyinSearchIndex(preset.name).matches(queryLower) ||
-                    buildPinyinSearchIndex(preset.description).matches(queryLower) ||
+                    indexes?.first?.matches(queryLower) == true ||
+                    indexes?.second?.matches(queryLower) == true ||
                     preset.apps.any { pkg ->
                         pkg.contains(trimmedQuery, ignoreCase = true) ||
                             appsByPackage[pkg]?.let { app ->
@@ -882,18 +896,13 @@ private fun ApplyPresetDiffDialog(
                                 isChecked -> MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.10f)
                                 else -> cantaDialogCardColor()
                             },
-                            border = BorderStroke(
-                                width = if (isChecked) 1.dp else if (isExpressive) 0.5.dp else 0.75.dp,
+                            border = if (isExpressive) null else BorderStroke(
+                                width = if (isChecked) 1.dp else 0.75.dp,
                                 color = if (isChecked) {
                                     MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
                                 } else {
                                     MaterialTheme.colorScheme.outlineVariant.copy(
-                                        alpha = when {
-                                            isExpressive && isDark -> 0.16f
-                                            isExpressive -> 0.22f
-                                            isDark -> 0.26f
-                                            else -> 0.40f
-                                        },
+                                        alpha = if (isDark) 0.26f else 0.40f,
                                     )
                                 },
                             ),
@@ -1180,6 +1189,18 @@ private fun PresetOverviewDialog(
     }
 
     val isReducedBlur = LocalReducedBlur.current
+    val density = LocalDensity.current
+    val isOverviewImeVisible = if (searchActive) {
+        WindowInsets.ime.getBottom(density) > 0
+    } else {
+        false
+    }
+    val bottomActionsVisible = !isOverviewImeVisible
+    val bottomBarAlpha by animateFloatAsState(
+        targetValue = if (bottomActionsVisible) 1f else 0f,
+        animationSpec = tween(durationMillis = if (bottomActionsVisible) 180 else 100),
+        label = "overviewBottomBarAlpha",
+    )
     val edgeTint = if (isExpressive) {
         MaterialTheme.colorScheme.surfaceContainerHigh
     } else if (isDark) {
@@ -1187,13 +1208,8 @@ private fun PresetOverviewDialog(
     } else {
         Color(0xFFFFFFFF)
     }
-    val activeOverviewBackdrop = if (isReducedBlur) {
+    val activeOverviewBackdrop = if (isExpressive || isReducedBlur) {
         null
-    } else if (isExpressive) {
-        rememberLayerBackdrop {
-            drawRect(edgeTint)
-            drawContent()
-        }
     } else {
         rememberLayerBackdrop {
             drawContent()
@@ -1303,7 +1319,12 @@ private fun PresetOverviewDialog(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(top = topHeaderHeight, bottom = 80.dp, start = 24.dp, end = 24.dp),
+                                .padding(
+                                    top = topHeaderHeight,
+                                    bottom = if (isOverviewImeVisible) 16.dp else 80.dp,
+                                    start = 24.dp,
+                                    end = 24.dp,
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -1331,7 +1352,7 @@ private fun PresetOverviewDialog(
                                 start = 16.dp,
                                 end = 16.dp,
                                 top = topHeaderHeight,
-                                bottom = 82.dp,
+                                bottom = if (isOverviewImeVisible) 12.dp else 82.dp,
                             ),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1349,18 +1370,13 @@ private fun PresetOverviewDialog(
                                     isSelected -> MaterialTheme.colorScheme.error.copy(alpha = if (isDark) 0.22f else 0.10f)
                                     else -> cantaDialogCardColor()
                                 },
-                                border = BorderStroke(
-                                    width = if (isSelected) 1.dp else if (isExpressive) 0.5.dp else 0.75.dp,
+                                border = if (isExpressive) null else BorderStroke(
+                                    width = if (isSelected) 1.dp else 0.75.dp,
                                     color = if (isSelected) {
                                         MaterialTheme.colorScheme.error.copy(alpha = 0.65f)
                                     } else {
                                         MaterialTheme.colorScheme.outlineVariant.copy(
-                                            alpha = when {
-                                                isExpressive && isDark -> 0.16f
-                                                isExpressive -> 0.22f
-                                                isDark -> 0.26f
-                                                else -> 0.40f
-                                            },
+                                            alpha = if (isDark) 0.26f else 0.40f,
                                         )
                                     },
                                 ),
@@ -1453,32 +1469,36 @@ private fun PresetOverviewDialog(
             }
             }
 
-            ProgressiveEdgeBlur(
-                backdrop = activeOverviewBackdrop,
-                isTop = true,
-                tintColor = edgeTint,
-                visible = filteredPackages.isNotEmpty() && showOverviewTopBlur,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(topHeaderHeight - 8.dp),
-            )
-            ProgressiveEdgeBlur(
-                backdrop = activeOverviewBackdrop,
-                isTop = false,
-                tintColor = edgeTint,
-                visible = filteredPackages.isNotEmpty() && showOverviewBottomBlur,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(82.dp),
-            )
+            if (!isExpressive) {
+                ProgressiveEdgeBlur(
+                    backdrop = activeOverviewBackdrop,
+                    isTop = true,
+                    tintColor = edgeTint,
+                    visible = filteredPackages.isNotEmpty() && showOverviewTopBlur,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(topHeaderHeight - 8.dp),
+                )
+                if (!isOverviewImeVisible) {
+                    ProgressiveEdgeBlur(
+                        backdrop = activeOverviewBackdrop,
+                        isTop = false,
+                        tintColor = edgeTint,
+                        visible = filteredPackages.isNotEmpty() && showOverviewBottomBlur,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(82.dp),
+                    )
+                }
+            }
 
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .then(if (isReducedBlur) Modifier.background(edgeTint) else Modifier)
+                    .then(if (isExpressive || isReducedBlur) Modifier.background(edgeTint) else Modifier)
                     .doubleTapToScrollTop(
                         enabled = showOverviewTopBlur && !searchActive,
                         consumeSingleTap = true,
@@ -1561,53 +1581,78 @@ private fun PresetOverviewDialog(
                     removalBackProgress = 0f
                 }
             }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .then(if (isReducedBlur) Modifier.background(edgeTint) else Modifier)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-            ) {
-                if (deleteProgress > 0.005f) {
-                    val displayCount = if (selectedForRemoval.isNotEmpty()) selectedForRemoval.size else lastRemoveCount
-                    LiquidActionPill(
-                        label = stringResource(Res.string.preset_remove_count, displayCount),
-                        icon = CantaIcons.RemoveCircle,
-                        isOperating = false,
-                        tint = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        backdrop = overviewOverlayBackdrop,
-                        predictiveBackProgress = removalBackProgress,
-                        swipeEdge = removalBackEdge,
-                        surfaceAlpha = deleteProgress,
-                        height = 44.dp,
-                        horizontalPadding = 16.dp,
-                        maxDragOffset = 10.dp,
-                        onClick = { showRemoveConfirm = true },
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .graphicsLayer {
-                                val s = lerp(0.86f, 1f, deleteProgress)
-                                scaleX = s
-                                scaleY = s
-                                translationY = 12.dp.toPx() * (1f - deleteProgress)
-                            },
-                    )
-                }
-
-                LiquidActionPill(
-                    label = stringResource(Res.string.close),
-                    icon = CantaIcons.Close,
-                    isOperating = false,
-                    tint = if (isDark) Color(0xFF2C2C2E) else Color(0xFFFFFFFF),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    backdrop = overviewOverlayBackdrop,
-                    height = 44.dp,
-                    horizontalPadding = 16.dp,
-                    maxDragOffset = 10.dp,
-                    onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.CenterEnd),
+            if (isExpressive && filteredPackages.isNotEmpty() && showOverviewTopBlur) {
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = (topHeaderHeight - 10.dp).coerceAtLeast(0.dp)),
                 )
+            }
+
+            if (bottomBarAlpha > 0.01f) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .then(if (isExpressive || isReducedBlur) Modifier.background(edgeTint.copy(alpha = bottomBarAlpha)) else Modifier),
+                ) {
+                    if (isExpressive && filteredPackages.isNotEmpty() && showOverviewBottomBlur) {
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f * bottomBarAlpha),
+                            modifier = Modifier.align(Alignment.TopCenter),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                    ) {
+                        if (deleteProgress > 0.005f) {
+                            val displayCount = if (selectedForRemoval.isNotEmpty()) selectedForRemoval.size else lastRemoveCount
+                            LiquidActionPill(
+                                label = stringResource(Res.string.preset_remove_count, displayCount),
+                                icon = CantaIcons.RemoveCircle,
+                                isOperating = false,
+                                tint = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                backdrop = overviewOverlayBackdrop,
+                                predictiveBackProgress = removalBackProgress,
+                                swipeEdge = removalBackEdge,
+                                surfaceAlpha = deleteProgress * bottomBarAlpha,
+                                height = 44.dp,
+                                horizontalPadding = 16.dp,
+                                maxDragOffset = 10.dp,
+                                onClick = { if (bottomActionsVisible) showRemoveConfirm = true },
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .graphicsLayer {
+                                        val s = lerp(0.86f, 1f, deleteProgress)
+                                        scaleX = s
+                                        scaleY = s
+                                        translationY = 12.dp.toPx() * (1f - deleteProgress)
+                                    },
+                            )
+                        }
+
+                        LiquidActionPill(
+                            label = stringResource(Res.string.close),
+                            icon = CantaIcons.Close,
+                            isOperating = false,
+                            tint = if (isDark) Color(0xFF2C2C2E) else Color(0xFFFFFFFF),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            backdrop = overviewOverlayBackdrop,
+                            surfaceAlpha = bottomBarAlpha,
+                            height = 44.dp,
+                            horizontalPadding = 16.dp,
+                            maxDragOffset = 10.dp,
+                            onClick = { if (bottomActionsVisible) onDismiss() },
+                            modifier = Modifier.align(Alignment.CenterEnd),
+                        )
+                    }
+                }
             }
         }
         }

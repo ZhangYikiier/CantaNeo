@@ -10,18 +10,14 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -111,6 +107,9 @@ fun CantaTopBar(
     isLandscape: Boolean = false,
     canScrollToTop: Boolean = false,
     onTitleDoubleTap: () -> Unit = {},
+    searchActive: Boolean = false,
+    onSearchActiveChange: (Boolean) -> Unit = {},
+    onSearchFocusedChange: (Boolean) -> Unit = {},
 ) {
     val currentOnTitleDoubleTap by rememberUpdatedState(onTitleDoubleTap)
     var inlineSearchFocused by remember { mutableStateOf(false) }
@@ -125,27 +124,33 @@ fun CantaTopBar(
 
     val filterLabel = stringResource(Res.string.filter)
     val moreLabel = stringResource(Res.string.more_options)
+    val searchPlaceholder = stringResource(Res.string.search_apps)
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val useGlass = backdrop != null && !LocalReducedBlur.current
-    val isImeVisible = if (isLandscape || isExpressive) WindowInsets.ime.getBottom(LocalDensity.current) > 0 else false
-    var hadImeVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(isLandscape, isExpressive, inlineSearchFocused, isImeVisible) {
-        if ((!isLandscape && !isExpressive) || !inlineSearchFocused) {
-            hadImeVisible = false
-        } else if (isImeVisible) {
-            hadImeVisible = true
-        } else if (hadImeVisible) {
-            hadImeVisible = false
-            focusManager.clearFocus()
-        }
+    val isInlineSearchActive = searchActive || appListViewModel.searchQuery.isNotEmpty()
+    val handleInlineFocusChange: (Boolean) -> Unit = { focused ->
+        inlineSearchFocused = focused
+        onSearchFocusedChange(focused)
+        if (focused) onSearchActiveChange(true)
     }
+    val exitInlineSearch: () -> Unit = {
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        appListViewModel.searchQuery = ""
+        onSearchActiveChange(false)
+        onSearchFocusedChange(false)
+    }
+    ClearFocusOnImeDismissEffect(isFocused = (isLandscape || isExpressive) && inlineSearchFocused)
 
     if (isExpressive) {
         ExpressiveTopBarContent(
             appListViewModel = appListViewModel,
             isLandscape = isLandscape,
             inlineSearchFocused = inlineSearchFocused,
-            onInlineSearchFocusedChange = { inlineSearchFocused = it },
+            isSearchActive = isInlineSearchActive,
+            searchPlaceholder = searchPlaceholder,
+            onInlineSearchFocusedChange = handleInlineFocusChange,
+            onExitSearch = exitInlineSearch,
             activeMenuIndex = activeMenuIndex,
             filterLabel = filterLabel,
             moreLabel = moreLabel,
@@ -159,7 +164,7 @@ fun CantaTopBar(
 
     if (isLandscape) {
         PlatformPredictiveBackHandler(
-            enabled = appListViewModel.searchQuery.isNotEmpty(),
+            enabled = isInlineSearchActive,
             onProgress = { progress, edge ->
                 searchBackJob?.cancel()
                 val clamped = progress.coerceIn(0f, 1f)
@@ -175,9 +180,7 @@ fun CantaTopBar(
                 }
             },
             onBack = {
-                focusManager.clearFocus()
-                keyboardController?.hide()
-                appListViewModel.searchQuery = ""
+                exitInlineSearch()
                 searchBackJob?.cancel()
                 searchBackJob = animationScope.launch {
                     searchBackProgress.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium))
@@ -185,8 +188,8 @@ fun CantaTopBar(
             },
         )
 
-        LaunchedEffect(appListViewModel.searchQuery) {
-            if (appListViewModel.searchQuery.isEmpty() && searchBackProgress.value > 0f) {
+        LaunchedEffect(isInlineSearchActive) {
+            if (!isInlineSearchActive && searchBackProgress.value > 0f) {
                 searchBackJob?.cancel()
                 searchBackJob = animationScope.launch {
                     searchBackProgress.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium))
@@ -279,17 +282,14 @@ fun CantaTopBar(
                 CouiInlineSearchBar(
                     query = appListViewModel.searchQuery,
                     onQueryChange = { appListViewModel.searchQuery = it },
-                    placeholder = stringResource(Res.string.search_apps),
+                    placeholder = searchPlaceholder,
                     focused = inlineSearchFocused,
-                    onFocusedChange = { inlineSearchFocused = it },
-                    onCancel = {
-                        focusManager.clearFocus()
-                        keyboardController?.hide()
-                        appListViewModel.searchQuery = ""
-                    },
+                    onFocusedChange = handleInlineFocusChange,
+                    onCancel = exitInlineSearch,
                     backdrop = backdrop,
                     height = 44.dp,
                     gap = 8.dp,
+                    showCancel = isInlineSearchActive,
                     predictiveBackProgress = searchBackProgress.value,
                     predictiveBackEdge = searchBackEdge,
                     modifier = Modifier
@@ -419,7 +419,10 @@ private fun ExpressiveTopBarContent(
     appListViewModel: AppListViewModel,
     isLandscape: Boolean,
     inlineSearchFocused: Boolean,
+    isSearchActive: Boolean,
+    searchPlaceholder: String,
     onInlineSearchFocusedChange: (Boolean) -> Unit,
+    onExitSearch: () -> Unit,
     activeMenuIndex: Int?,
     filterLabel: String,
     moreLabel: String,
@@ -429,15 +432,13 @@ private fun ExpressiveTopBarContent(
     onTitleDoubleTap: () -> Unit,
 ) {
     val currentOnTitleDoubleTap by rememberUpdatedState(onTitleDoubleTap)
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
     val haptic = LocalHapticFeedback.current
     val searchBackProgress = remember { Animatable(0f) }
     val animationScope = rememberCoroutineScope()
     var searchBackJob by remember { mutableStateOf<Job?>(null) }
 
     PlatformPredictiveBackHandler(
-        enabled = appListViewModel.searchQuery.isNotEmpty() || inlineSearchFocused,
+        enabled = isSearchActive || inlineSearchFocused,
         onProgress = { progress, _ ->
             searchBackJob?.cancel()
             val clamped = progress.coerceIn(0f, 1f)
@@ -452,9 +453,7 @@ private fun ExpressiveTopBarContent(
             }
         },
         onBack = {
-            focusManager.clearFocus()
-            keyboardController?.hide()
-            appListViewModel.searchQuery = ""
+            onExitSearch()
             searchBackJob?.cancel()
             searchBackJob = animationScope.launch {
                 searchBackProgress.animateTo(0f, ExpressiveMotion.SpatialSpring)
@@ -468,12 +467,7 @@ private fun ExpressiveTopBarContent(
         animationSpec = tween(durationMillis = 180),
         label = "expressiveMainTopBarBg",
     )
-    val showInlineCancel = inlineSearchFocused || appListViewModel.searchQuery.isNotEmpty()
-    val cancelSearch: () -> Unit = {
-        focusManager.clearFocus()
-        keyboardController?.hide()
-        appListViewModel.searchQuery = ""
-    }
+    val showInlineCancel = isSearchActive || inlineSearchFocused
 
     if (isLandscape) {
         Row(
@@ -516,10 +510,10 @@ private fun ExpressiveTopBarContent(
                 CouiInlineSearchBar(
                     query = appListViewModel.searchQuery,
                     onQueryChange = { appListViewModel.searchQuery = it },
-                    placeholder = "搜索 $APP_NAME",
+                    placeholder = searchPlaceholder,
                     focused = inlineSearchFocused,
                     onFocusedChange = onInlineSearchFocusedChange,
-                    onCancel = cancelSearch,
+                    onCancel = onExitSearch,
                     backdrop = null,
                     height = 48.dp,
                     gap = 10.dp,
@@ -615,10 +609,10 @@ private fun ExpressiveTopBarContent(
             CouiInlineSearchBar(
                 query = appListViewModel.searchQuery,
                 onQueryChange = { appListViewModel.searchQuery = it },
-                placeholder = "搜索 $APP_NAME",
+                placeholder = searchPlaceholder,
                 focused = inlineSearchFocused,
                 onFocusedChange = onInlineSearchFocusedChange,
-                onCancel = cancelSearch,
+                onCancel = onExitSearch,
                 backdrop = null,
                 height = 52.dp,
                 gap = 10.dp,

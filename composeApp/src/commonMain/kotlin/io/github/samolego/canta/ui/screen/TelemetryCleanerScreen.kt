@@ -267,13 +267,28 @@ fun TelemetryCleanerScreen(
 
     val trimmedQuery = if (searchActive) searchQuery.trim() else ""
     val showingSearchResults = trimmedQuery.isNotEmpty()
-    val familyLabels = buildMap {
-        TelemetryVendorFamily.entries.forEach { put(it, stringResource(it.labelRes)) }
+    val familyLabelsList = TelemetryVendorFamily.entries.map { stringResource(it.labelRes) }
+    val purposeLabelsList = TelemetryCatalog.all.map { stringResource(it.purposeRes) }
+    val familyLabels = remember(familyLabelsList) {
+        TelemetryVendorFamily.entries.zip(familyLabelsList).toMap()
     }
-    val purposeLabels = buildMap {
-        TelemetryCatalog.all.forEach { put(it.packageName, stringResource(it.purposeRes)) }
+    val purposeLabels = remember(purposeLabelsList) {
+        TelemetryCatalog.all.map { it.packageName }.zip(purposeLabelsList).toMap()
     }
-    val searchMatches = remember(trimmedQuery, familyLabels, purposeLabels) {
+    val searchIndexes = remember(searchActive, familyLabels, purposeLabels) {
+        if (!searchActive) {
+            emptyMap()
+        } else {
+            TelemetryCatalog.all.associate { component ->
+                component.packageName to Triple(
+                    buildPinyinSearchIndex(component.displayName),
+                    buildPinyinSearchIndex(familyLabels[component.family].orEmpty()),
+                    buildPinyinSearchIndex(purposeLabels[component.packageName].orEmpty()),
+                )
+            }
+        }
+    }
+    val searchMatches = remember(trimmedQuery, familyLabels, purposeLabels, searchIndexes) {
         if (trimmedQuery.isEmpty()) {
             emptyList()
         } else {
@@ -281,13 +296,14 @@ fun TelemetryCleanerScreen(
             TelemetryCatalog.all.filter { component ->
                 val familyText = familyLabels[component.family].orEmpty()
                 val purposeText = purposeLabels[component.packageName].orEmpty()
+                val indexes = searchIndexes[component.packageName]
                 component.displayName.contains(trimmedQuery, ignoreCase = true) ||
                     component.packageName.contains(trimmedQuery, ignoreCase = true) ||
                     familyText.contains(trimmedQuery, ignoreCase = true) ||
                     purposeText.contains(trimmedQuery, ignoreCase = true) ||
-                    buildPinyinSearchIndex(component.displayName).matches(queryLower) ||
-                    buildPinyinSearchIndex(familyText).matches(queryLower) ||
-                    buildPinyinSearchIndex(purposeText).matches(queryLower)
+                    indexes?.first?.matches(queryLower) == true ||
+                    indexes?.second?.matches(queryLower) == true ||
+                    indexes?.third?.matches(queryLower) == true
             }
         }
     }
@@ -1338,14 +1354,9 @@ private fun TelemetryComponentRow(
             modifier = Modifier.fillMaxWidth(),
             shape = shape,
             color = if (isSelected) {
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                MaterialTheme.colorScheme.secondaryContainer
             } else {
                 cantaExpressiveCardColor()
-            },
-            border = if (isSelected) {
-                BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary)
-            } else {
-                null
             },
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,

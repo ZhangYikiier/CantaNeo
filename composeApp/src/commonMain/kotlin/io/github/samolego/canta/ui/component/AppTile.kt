@@ -10,6 +10,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -192,7 +193,7 @@ fun AppTile(
                 .fillMaxWidth()
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = null,
+                    indication = if (isExpressive) LocalIndication.current else null,
                     onClick = onShowDialog,
                 )
                 .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -208,7 +209,7 @@ fun AppTile(
                 Text(
                     text = appInfo.name,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = if (isExpressive) FontWeight.Bold else FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

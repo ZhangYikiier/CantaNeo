@@ -5,7 +5,6 @@ import io.github.samolego.canta.ui.icon.CantaIcons
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.material3.Surface
 import io.github.samolego.canta.data.AppUiStyle

@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -331,9 +332,14 @@ private fun LogEntryChip(
             label = "logCardExpressiveColor",
         )
         val solidBadgeBg = when (logEntry.level) {
-            LogUtils.LogLevel.INFO -> GreenOk
-            LogUtils.LogLevel.WARNING -> Color(0xFFD97706)
+            LogUtils.LogLevel.INFO -> MaterialTheme.colorScheme.primaryContainer
+            LogUtils.LogLevel.WARNING -> MaterialTheme.colorScheme.tertiaryContainer
             LogUtils.LogLevel.ERROR -> MaterialTheme.colorScheme.error
+        }
+        val solidBadgeFg = when (logEntry.level) {
+            LogUtils.LogLevel.INFO -> MaterialTheme.colorScheme.onPrimaryContainer
+            LogUtils.LogLevel.WARNING -> MaterialTheme.colorScheme.onTertiaryContainer
+            LogUtils.LogLevel.ERROR -> MaterialTheme.colorScheme.onError
         }
         val levelIcon = when (logEntry.level) {
             LogUtils.LogLevel.INFO -> CantaIcons.Notes
@@ -356,7 +362,7 @@ private fun LogEntryChip(
                     .clip(cardShape)
                     .combinedClickable(
                         interactionSource = interactionSource,
-                        indication = null,
+                        indication = LocalIndication.current,
                         onClick = onToggleExpand,
                         onLongClick = {
                             platform.copyToClipboard(logEntry.format())
@@ -382,14 +388,14 @@ private fun LogEntryChip(
                             Icon(
                                 imageVector = levelIcon,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = solidBadgeFg,
                                 modifier = Modifier.size(13.dp),
                             )
                             Text(
                                 text = logEntry.level.label,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White,
+                                color = solidBadgeFg,
                                 maxLines = 1,
                             )
                         }

@@ -6,10 +6,9 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -27,19 +26,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,7 +41,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -55,7 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastRoundToInt
 import io.github.samolego.canta.ui.AppsType
 import org.jetbrains.compose.resources.stringResource
 
@@ -108,9 +100,9 @@ fun ExpressiveBottomNavBar(
     val tabsCount = tabs.size
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val navBg = if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainerLow
+        MaterialTheme.colorScheme.surfaceContainer
     } else {
-        MaterialTheme.colorScheme.surfaceContainerLowest
+        MaterialTheme.colorScheme.surfaceContainerLow
     }
     val density = LocalDensity.current
     val clampedSurfaceAlpha = surfaceAlpha.coerceIn(0f, 1f)
@@ -126,7 +118,7 @@ fun ExpressiveBottomNavBar(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(76.dp)
+                .height(80.dp)
                 .padding(horizontal = 8.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -189,9 +181,10 @@ fun ExpressiveBottomNavBar(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
+                            .clip(RoundedCornerShape(16.dp))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
+                                indication = LocalIndication.current,
                                 role = Role.Tab,
                                 onClick = {
                                     if (index != selectedIndex) {
@@ -200,7 +193,7 @@ fun ExpressiveBottomNavBar(
                                     }
                                 },
                             )
-                            .padding(top = 12.dp, bottom = 8.dp),
+                            .padding(top = 12.dp, bottom = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Top,
                     ) {
@@ -250,9 +243,9 @@ fun ExpressiveVerticalNavRail(
     val tabsCount = tabs.size
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val railBg = if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainerLow
+        MaterialTheme.colorScheme.surfaceContainer
     } else {
-        MaterialTheme.colorScheme.surfaceContainerLowest
+        MaterialTheme.colorScheme.surfaceContainerLow
     }
     val density = LocalDensity.current
     val slotHeight = 72.dp
@@ -284,11 +277,9 @@ fun ExpressiveVerticalNavRail(
                     .height(railContentHeight),
             ) {
                 val haptic = LocalHapticFeedback.current
-                var dragSlot by remember { mutableFloatStateOf(-1f) }
-                val indicatorTarget = if (dragSlot >= 0f) dragSlot else selectedIndex.toFloat()
                 val indicatorPosition by animateFloatAsState(
-                    targetValue = indicatorTarget,
-                    animationSpec = if (dragSlot >= 0f) spring(dampingRatio = 0.85f, stiffness = 900f) else ExpressiveMotion.SpatialSpring,
+                    targetValue = selectedIndex.toFloat(),
+                    animationSpec = ExpressiveMotion.SpatialSpring,
                     label = "expressiveRailIndicator",
                 )
 
@@ -306,43 +297,11 @@ fun ExpressiveVerticalNavRail(
                 )
 
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .pointerInput(tabsCount, slotHeightPx) {
-                            var lastHapticSlot = -1
-                            detectVerticalDragGestures(
-                                onDragStart = { offset ->
-                                    val slot = (offset.y / slotHeightPx - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
-                                    dragSlot = slot
-                                    lastHapticSlot = slot.fastRoundToInt()
-                                },
-                                onDragEnd = {
-                                    if (dragSlot >= 0f) {
-                                        onSelect(dragSlot.fastRoundToInt().coerceIn(0, tabsCount - 1))
-                                    }
-                                    dragSlot = -1f
-                                    lastHapticSlot = -1
-                                },
-                                onDragCancel = {
-                                    dragSlot = -1f
-                                    lastHapticSlot = -1
-                                },
-                            ) { change, _ ->
-                                change.consume()
-                                val slot = (change.position.y / slotHeightPx - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
-                                dragSlot = slot
-                                val rounded = slot.fastRoundToInt()
-                                if (rounded != lastHapticSlot) {
-                                    lastHapticSlot = rounded
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                            }
-                        },
+                    modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     tabs.forEachIndexed { index, tab ->
-                        val activeIdx = if (dragSlot >= 0f) dragSlot.fastRoundToInt() else selectedIndex
-                        val isSelected = index == activeIdx
+                        val isSelected = index == selectedIndex
                         val iconColor by animateColorAsState(
                             targetValue = if (isSelected) {
                                 MaterialTheme.colorScheme.onSecondaryContainer
@@ -370,9 +329,10 @@ fun ExpressiveVerticalNavRail(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(slotHeight)
+                                .clip(RoundedCornerShape(16.dp))
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
+                                    indication = LocalIndication.current,
                                     role = Role.Tab,
                                     onClick = {
                                         if (index != selectedIndex) {
@@ -491,7 +451,7 @@ fun ExpressiveConnectedButtonGroup(
                         .fillMaxSize()
                         .clickable(
                             interactionSource = interactionSource,
-                            indication = null,
+                            indication = LocalIndication.current,
                             role = Role.Button,
                             onClick = action.onClick,
                         ),
