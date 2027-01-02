@@ -856,6 +856,23 @@ fun SettingsAdvancedScreen(
                     iconTint = MaterialTheme.colorScheme.primary,
                     position = SettingRowPosition.BOTTOM,
                     modifier = registerSearchAnchor("commits_url"),
+                    keyboardType = KeyboardType.Uri,
+                    storedValue = commitsUrl,
+                    resetToken = commitsUrlResetToken,
+                    imeBottomClearance = if (isTwoColumn) 28.dp else 48.dp,
+                    headerAction = {
+                        SettingInlineActionButton(
+                            label = stringResource(Res.string.reset_to_default),
+                            icon = CantaIcons.Restore,
+                            compact = isTwoColumn,
+                            onClick = {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                                pendingResetUrlTarget = "commits"
+                            },
+                        )
+                    },
+                    onCommit = settingsViewModel::saveCommitsUrl,
                 )
             }
         }
