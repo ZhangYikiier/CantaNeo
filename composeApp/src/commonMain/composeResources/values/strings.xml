@@ -263,7 +263,7 @@
     <string name="dynamic_color_title">动态取色 (Material You)</string>
     <string name="dynamic_color_description">跟随系统壁纸自动生成 Material You 配色</string>
     <string name="dynamic_color_android12_required">需要 Android 12 及以上系统</string>
-    <string name="dynamic_color_m3e_only">仅在 Material 3 Expressive 样式下生效</string>
+    <string name="dynamic_color_m3e_only">仅在 Material Design 样式下生效</string>
     <string name="custom_theme_color_title">自定义主题色</string>
     <string name="custom_theme_color_description">关闭动态取色或点选色板即可生效</string>
     <string name="custom_theme_color_hex_button">自定义色值</string>
@@ -278,7 +278,7 @@
     <string name="theme_mode_dark">暗色模式</string>
     <string name="ui_style_title">界面风格</string>
     <string name="ui_style_liquid_glass">Liquid Glass</string>
-    <string name="ui_style_material_expressive">Material 3 Expressive</string>
+    <string name="ui_style_material_expressive">Material Design</string>
     <string name="predictive_back_title">预测性返回</string>
     <string name="predictive_back_description">滑动返回时实时预览页面、菜单与弹窗的缩放退场动效，关闭后改为传统返回</string>
     <string name="root_mode_title">Root 模式</string>
