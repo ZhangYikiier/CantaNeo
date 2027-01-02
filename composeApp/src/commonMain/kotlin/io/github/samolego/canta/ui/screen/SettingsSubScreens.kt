@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -191,7 +192,9 @@ fun SettingsPrivilegeScreen(
     onNavigateBack: () -> Unit,
     settingsViewModel: SettingsViewModel,
     searchCapabilities: SettingsSearchCapabilities,
-    onNavigateToRoute: (String) -> Unit,
+    onNavigateToRoute: (String, String?) -> Unit,
+    initialFocusKey: String? = null,
+    onConsumeInitialFocusKey: () -> Unit = {},
     deviceUsers: List<DeviceUser>,
     selectedUserId: Int?,
     onUserSelected: (Int) -> Unit,
@@ -234,6 +237,8 @@ fun SettingsPrivilegeScreen(
         settingsViewModel = settingsViewModel,
         searchCapabilities = searchCapabilities,
         onNavigateToRoute = onNavigateToRoute,
+        initialFocusKey = initialFocusKey,
+        onConsumeInitialFocusKey = onConsumeInitialFocusKey,
         maxContentWidth = 720.dp,
         hasModalOverlay = showUserMenu,
         overlays = { activeBackdrop ->
@@ -383,7 +388,9 @@ fun SettingsAppearanceScreen(
     onNavigateBack: () -> Unit,
     settingsViewModel: SettingsViewModel,
     searchCapabilities: SettingsSearchCapabilities,
-    onNavigateToRoute: (String) -> Unit,
+    onNavigateToRoute: (String, String?) -> Unit,
+    initialFocusKey: String? = null,
+    onConsumeInitialFocusKey: () -> Unit = {},
 ) {
     val uiStyle by settingsViewModel.uiStyle.collectAsStateWithLifecycle()
     val themeMode by settingsViewModel.themeMode.collectAsStateWithLifecycle()
@@ -411,6 +418,8 @@ fun SettingsAppearanceScreen(
         settingsViewModel = settingsViewModel,
         searchCapabilities = searchCapabilities,
         onNavigateToRoute = onNavigateToRoute,
+        initialFocusKey = initialFocusKey,
+        onConsumeInitialFocusKey = onConsumeInitialFocusKey,
         hasModalOverlay = showUiStyleMenu || showThemeMenu || showHexDialog,
         overlays = { activeBackdrop ->
             val uiStyleGlassLabel = stringResource(Res.string.ui_style_liquid_glass)
@@ -714,7 +723,9 @@ fun SettingsAdvancedScreen(
     onNavigateBack: () -> Unit,
     settingsViewModel: SettingsViewModel,
     searchCapabilities: SettingsSearchCapabilities,
-    onNavigateToRoute: (String) -> Unit,
+    onNavigateToRoute: (String, String?) -> Unit,
+    initialFocusKey: String? = null,
+    onConsumeInitialFocusKey: () -> Unit = {},
 ) {
     val authEnabled by settingsViewModel.authEnabled.collectAsStateWithLifecycle()
     val autoUpdateBloatList by settingsViewModel.autoUpdateBloatList.collectAsStateWithLifecycle()
@@ -737,6 +748,8 @@ fun SettingsAdvancedScreen(
         settingsViewModel = settingsViewModel,
         searchCapabilities = searchCapabilities,
         onNavigateToRoute = onNavigateToRoute,
+        initialFocusKey = initialFocusKey,
+        onConsumeInitialFocusKey = onConsumeInitialFocusKey,
         hasModalOverlay = pendingResetUrlTarget != null,
         overlays = {
             pendingResetUrlTarget?.let { target ->
@@ -920,7 +933,9 @@ private fun SettingsSubPageScaffold(
     currentRoute: String,
     settingsViewModel: SettingsViewModel,
     searchCapabilities: SettingsSearchCapabilities,
-    onNavigateToRoute: (String) -> Unit,
+    onNavigateToRoute: (String, String?) -> Unit,
+    initialFocusKey: String? = null,
+    onConsumeInitialFocusKey: () -> Unit = {},
     allowedSearchRoutes: Set<String> = setOf(currentRoute),
     maxContentWidth: Dp = 960.dp,
     hasModalOverlay: Boolean = false,
@@ -956,6 +971,13 @@ private fun SettingsSubPageScaffold(
     val itemRequesters = remember { mutableMapOf<String, BringIntoViewRequester>() }
     val registerSearchAnchor: (String) -> Modifier = { key ->
         Modifier.bringIntoViewRequester(itemRequesters.getOrPut(key) { BringIntoViewRequester() })
+    }
+    LaunchedEffect(initialFocusKey) {
+        val key = initialFocusKey ?: return@LaunchedEffect
+        withFrameNanos { }
+        withFrameNanos { }
+        itemRequesters[key]?.bringIntoView()
+        onConsumeInitialFocusKey()
     }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -1017,7 +1039,7 @@ private fun SettingsSubPageScaffold(
                             searchActive = false
                             searchQuery = ""
                             if (entry.targetRoute != currentRoute) {
-                                onNavigateToRoute(entry.targetRoute)
+                                onNavigateToRoute(entry.targetRoute, entry.key)
                             } else {
                                 scope.launch {
                                     withFrameNanos { }

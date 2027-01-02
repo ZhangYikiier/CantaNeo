@@ -1,7 +1,5 @@
 package io.github.samolego.canta.ui.component
 
-import io.github.samolego.canta.ui.icon.CantaIcons
-
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -53,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.CANTA_PACKAGE_NAME
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.ui.icon.CantaIcons
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 
 private val APP_TILE_SHAPE = RoundedCornerShape(18.dp)
@@ -118,7 +117,7 @@ fun AppTile(
     } else {
         targetContainerColor
     }
-    val borderColor = if (hasAnimatedState) {
+    val borderColor = if (!isExpressive && hasAnimatedState) {
         animateColorAsState(
             targetValue = targetBorderColor,
             animationSpec = tween(durationMillis = 180),

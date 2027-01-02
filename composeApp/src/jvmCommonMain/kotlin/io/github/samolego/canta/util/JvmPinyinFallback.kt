@@ -94,3 +94,8 @@ internal fun buildJvmCollatorPinyinSortKey(text: String): AppSortKey {
     jvmSortKeyCache[text] = computed
     return computed
 }
+
+/** Clears the JVM/API-28 fallback Pinyin sort-key cache under memory pressure. */
+internal fun clearJvmPinyinSortCache() {
+    jvmSortKeyCache.clear()
+}

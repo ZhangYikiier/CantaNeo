@@ -35,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -105,6 +106,8 @@ private const val CANTANEO_PROJECT_URL = "https://github.com/ZhangYikiier/CantaN
 fun AboutScreen(
     platform: CantaPlatform,
     onNavigateBack: () -> Unit,
+    openDisclaimerOnLaunch: Boolean = false,
+    onConsumeOpenDisclaimer: () -> Unit = {},
     onNavigateToLogs: () -> Unit,
     onNavigateToLicenses: () -> Unit,
     onNavigateToSponsor: () -> Unit,
@@ -125,6 +128,12 @@ fun AboutScreen(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val aboutScope = rememberCoroutineScope()
     var showDisclaimerDialog by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openDisclaimerOnLaunch) {
+        if (openDisclaimerOnLaunch) {
+            showDisclaimerDialog = true
+            onConsumeOpenDisclaimer()
+        }
+    }
 
     val heroTitleBrush = remember(isDark) {
         if (isDark) {

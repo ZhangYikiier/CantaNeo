@@ -1,7 +1,5 @@
 package io.github.samolego.canta.ui.screen
 
-import io.github.samolego.canta.ui.icon.CantaIcons
-
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -119,6 +117,7 @@ import io.github.samolego.canta.ui.dialog.ReinstallAppsDialog
 import io.github.samolego.canta.ui.dialog.ShizukuRequirementDialog
 import io.github.samolego.canta.ui.dialog.SuccessDialog
 import io.github.samolego.canta.ui.dialog.UninstallAppsDialog
+import io.github.samolego.canta.ui.icon.CantaIcons
 import io.github.samolego.canta.ui.menu.FiltersMenu
 import io.github.samolego.canta.ui.menu.MoreOptionsMenu
 import io.github.samolego.canta.ui.navigation.Screen

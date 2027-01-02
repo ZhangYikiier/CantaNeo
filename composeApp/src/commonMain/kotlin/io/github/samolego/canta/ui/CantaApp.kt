@@ -257,7 +257,9 @@ private fun CantaNavigation(
             supportsDhizuku = handler.supportsDhizuku,
         )
     }
-    val navigateSingleTop: (String) -> Unit = { targetRoute ->
+    var pendingSettingsFocus by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val navigateSettingsTarget: (String, String?) -> Unit = { targetRoute, focusKey ->
+        pendingSettingsFocus = focusKey?.let { targetRoute to it }
         backStack.navigate(targetRoute, launchSingleTop = true)
     }
 
@@ -340,18 +342,22 @@ private fun CantaNavigation(
                     SettingsScreen(
                         onNavigateBack = { backStack.navigateUp() },
                         onNavigateToPrivilege = {
+                            pendingSettingsFocus = null
                             backStack.navigate(Screen.SettingsPrivilege.route, launchSingleTop = true)
                         },
                         onNavigateToAppearance = {
+                            pendingSettingsFocus = null
                             backStack.navigate(Screen.SettingsAppearance.route, launchSingleTop = true)
                         },
                         onNavigateToAdvanced = {
+                            pendingSettingsFocus = null
                             backStack.navigate(Screen.SettingsAdvanced.route, launchSingleTop = true)
                         },
                         onNavigateToAbout = {
+                            pendingSettingsFocus = null
                             backStack.navigate(Screen.About.route, launchSingleTop = true)
                         },
-                        onNavigateToRoute = navigateSingleTop,
+                        onNavigateToRoute = navigateSettingsTarget,
                         settingsViewModel = settingsViewModel,
                         searchCapabilities = settingsSearchCapabilities,
                     )
@@ -375,7 +381,13 @@ private fun CantaNavigation(
                         onNavigateBack = { backStack.navigateUp() },
                         settingsViewModel = settingsViewModel,
                         searchCapabilities = settingsSearchCapabilities,
-                        onNavigateToRoute = navigateSingleTop,
+                        onNavigateToRoute = navigateSettingsTarget,
+                        initialFocusKey = pendingSettingsFocus?.takeIf { it.first == Screen.SettingsPrivilege.route }?.second,
+                        onConsumeInitialFocusKey = {
+                            if (pendingSettingsFocus?.first == Screen.SettingsPrivilege.route) {
+                                pendingSettingsFocus = null
+                            }
+                        },
                         deviceUsers = deviceUsers,
                         selectedUserId = selectedUserId,
                         supportsRoot = handler.supportsRoot,
@@ -518,7 +530,13 @@ private fun CantaNavigation(
                         onNavigateBack = { backStack.navigateUp() },
                         settingsViewModel = settingsViewModel,
                         searchCapabilities = settingsSearchCapabilities,
-                        onNavigateToRoute = navigateSingleTop,
+                        onNavigateToRoute = navigateSettingsTarget,
+                        initialFocusKey = pendingSettingsFocus?.takeIf { it.first == Screen.SettingsAppearance.route }?.second,
+                        onConsumeInitialFocusKey = {
+                            if (pendingSettingsFocus?.first == Screen.SettingsAppearance.route) {
+                                pendingSettingsFocus = null
+                            }
+                        },
                     )
                 }
                 Screen.SettingsAdvanced.route -> {
@@ -527,13 +545,25 @@ private fun CantaNavigation(
                         onNavigateBack = { backStack.navigateUp() },
                         settingsViewModel = settingsViewModel,
                         searchCapabilities = settingsSearchCapabilities,
-                        onNavigateToRoute = navigateSingleTop,
+                        onNavigateToRoute = navigateSettingsTarget,
+                        initialFocusKey = pendingSettingsFocus?.takeIf { it.first == Screen.SettingsAdvanced.route }?.second,
+                        onConsumeInitialFocusKey = {
+                            if (pendingSettingsFocus?.first == Screen.SettingsAdvanced.route) {
+                                pendingSettingsFocus = null
+                            }
+                        },
                     )
                 }
                 Screen.About.route -> {
                     AboutScreen(
                         platform = platform,
                         onNavigateBack = { backStack.navigateUp() },
+                        openDisclaimerOnLaunch = pendingSettingsFocus == (Screen.About.route to "disclaimer"),
+                        onConsumeOpenDisclaimer = {
+                            if (pendingSettingsFocus?.first == Screen.About.route) {
+                                pendingSettingsFocus = null
+                            }
+                        },
                         onNavigateToLogs = {
                             backStack.navigate(Screen.Logs.route, launchSingleTop = true)
                         },

@@ -285,8 +285,8 @@ internal fun rememberSettingsSearchEntries(
             add(entry("about", aboutTitle, aboutDesc, aboutCategory, Screen.About.route, "about version github 关于 版本", CantaIcons.Info, primaryColor))
             add(entry("logs", logsTitle, logsDesc, aboutCategory, Screen.Logs.route, "logs log 日志 日志记录 诊断", CantaIcons.Description, Color(0xFF10B981)))
             add(entry("disclaimer", disclaimerTitle, disclaimerDesc, aboutCategory, Screen.About.route, "disclaimer risk 免责 声明 风险", CantaIcons.PrivacyTip, Color(0xFFF59E0B)))
-            add(entry("licenses", openSourceTitle, openSourceDesc, aboutCategory, Screen.OpenSourceLicenses.route, "license oss 开源 声明 许可", CantaIcons.Gavel, Color(0xFF3B82F6)))
-            add(entry("sponsor", sponsorTitle, sponsorDesc, aboutCategory, Screen.Sponsor.route, "sponsor donate wechat alipay 支持 赞助 微信 支付宝", CantaIcons.Favorite, Color(0xFFEC4899)))
+            add(entry("licenses", openSourceTitle, openSourceDesc, aboutCategory, Screen.OpenSourceLicenses.route, "license oss 开源 声明 许可", CantaIcons.Gavel, Color(0xFF0284C7)))
+            add(entry("sponsor", sponsorTitle, sponsorDesc, aboutCategory, Screen.Sponsor.route, "sponsor donate wechat alipay 支持 赞助 微信 支付宝", CantaIcons.Favorite, Color(0xFFF43F5E)))
         }
     }
 }
@@ -391,7 +391,7 @@ fun SettingsScreen(
     onNavigateToAppearance: () -> Unit,
     onNavigateToAdvanced: () -> Unit,
     onNavigateToAbout: () -> Unit,
-    onNavigateToRoute: (String) -> Unit,
+    onNavigateToRoute: (String, String?) -> Unit,
     settingsViewModel: SettingsViewModel,
     searchCapabilities: SettingsSearchCapabilities,
 ) {
@@ -580,7 +580,7 @@ fun SettingsScreen(
                         onEntryClick = { entry ->
                             searchActive = false
                             searchQuery = ""
-                            onNavigateToRoute(entry.targetRoute)
+                            onNavigateToRoute(entry.targetRoute, entry.key)
                         },
                     )
                 }

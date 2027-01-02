@@ -22,4 +22,5 @@
 # Strip Kotlin null-check parameter name strings in release builds for smaller DEX.
 -assumenosideeffects class kotlin.jvm.internal.Intrinsics {
     public static void checkNotNullParameter(java.lang.Object, java.lang.String);
+    public static void checkNotNullExpressionValue(java.lang.Object, java.lang.String);
 }
