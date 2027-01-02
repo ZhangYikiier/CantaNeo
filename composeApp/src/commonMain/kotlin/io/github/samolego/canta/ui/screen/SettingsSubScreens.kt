@@ -980,7 +980,7 @@ private fun SettingsSubPageScaffold(
                             enabled = canScrollContent && !showingSearchResults,
                             onOffsetChanged = { overscrollY = it },
                         )
-                        .verticalScroll(scrollState)
+                        .verticalScroll(scrollState, enabled = canScrollContent)
                         .horizontalSafeDrawingPadding()
                         .padding(top = topPadding, bottom = bottomPadding),
                     horizontalAlignment = Alignment.CenterHorizontally,

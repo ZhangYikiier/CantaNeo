@@ -564,10 +564,14 @@ fun AppInspectorPane(
     }
 
     if (isExpressive || isReducedBlur) {
-        val m3eShadow = rememberUnclippedShadowElevation(
-            targetElevation = if (isDark) 2.dp else 3.dp,
-            alpha = surfaceAlpha,
-        )
+        val paneShadow = if (isExpressive) {
+            0.dp
+        } else {
+            rememberUnclippedShadowElevation(
+                targetElevation = if (isDark) 2.dp else 3.dp,
+                alpha = surfaceAlpha,
+            )
+        }
         Surface(
             modifier = modifier
                 .then(if (layerTransform != null) Modifier.graphicsLayer(layerTransform) else Modifier)
@@ -584,7 +588,7 @@ fun AppInspectorPane(
                 0.75.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.30f),
             ),
-            shadowElevation = m3eShadow,
+            shadowElevation = paneShadow,
         ) {
             containerContent()
         }

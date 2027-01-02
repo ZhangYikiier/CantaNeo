@@ -70,6 +70,7 @@ import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.about_disclaimer
 import io.github.samolego.canta.generated.resources.about_disclaimer_desc
+import io.github.samolego.canta.generated.resources.about_logs_desc
 import io.github.samolego.canta.generated.resources.about_open_source
 import io.github.samolego.canta.generated.resources.about_open_source_desc
 import io.github.samolego.canta.generated.resources.about_project_url
@@ -78,6 +79,7 @@ import io.github.samolego.canta.generated.resources.about_sponsor_desc
 import io.github.samolego.canta.generated.resources.about_title
 import io.github.samolego.canta.generated.resources.about_version_badge
 import io.github.samolego.canta.generated.resources.app_icon
+import io.github.samolego.canta.generated.resources.logs
 import io.github.samolego.canta.ui.component.AboutAuroraBackground
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
@@ -103,6 +105,7 @@ private const val CANTANEO_PROJECT_URL = "https://github.com/ZhangYikiier/CantaN
 fun AboutScreen(
     platform: CantaPlatform,
     onNavigateBack: () -> Unit,
+    onNavigateToLogs: () -> Unit,
     onNavigateToLicenses: () -> Unit,
     onNavigateToSponsor: () -> Unit,
 ) {
@@ -161,6 +164,16 @@ fun AboutScreen(
                 iconTint = MaterialTheme.colorScheme.primary,
                 position = SettingRowPosition.TOP,
                 onClick = { platform.openUrl(CANTANEO_PROJECT_URL) },
+                trailing = chevron,
+            )
+            SaltGroupDivider()
+            SettingsItem(
+                title = stringResource(Res.string.logs),
+                description = stringResource(Res.string.about_logs_desc),
+                icon = CantaIcons.Description,
+                iconTint = Color(0xFF10B981),
+                position = SettingRowPosition.MIDDLE,
+                onClick = onNavigateToLogs,
                 trailing = chevron,
             )
             SaltGroupDivider()
@@ -332,7 +345,7 @@ fun AboutScreen(
                                         enabled = canScrollRightContent,
                                         onOffsetChanged = { rightOverscrollY = it },
                                     )
-                                    .verticalScroll(scrollState)
+                                    .verticalScroll(scrollState, enabled = canScrollRightContent)
                                     .padding(top = statusBarTop + 68.dp, bottom = navBottom + 24.dp),
                                 contentAlignment = Alignment.Center,
                             ) {

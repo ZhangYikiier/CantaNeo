@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.component
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -172,10 +173,10 @@ fun ScreenTopBar(
 
     val solidBg = if (containerColor.isSpecified) containerColor else MaterialTheme.colorScheme.surfaceContainerLow
     val useSolidBg = isReducedBlur && showSolidBackgroundInReducedBlur && canScrollToTop
-    val animatedGlassBarBg by animateColorAsState(
-        targetValue = if (useSolidBg) solidBg else Color.Transparent,
+    val solidBgAlpha by animateFloatAsState(
+        targetValue = if (useSolidBg) 1f else 0f,
         animationSpec = tween(durationMillis = 160),
-        label = "liquidScreenTopBarBg",
+        label = "liquidScreenTopBarBgAlpha",
     )
     val windowSize = LocalWindowInfo.current.containerSize
     val isLandscape = windowSize.width > windowSize.height
@@ -190,7 +191,13 @@ fun ScreenTopBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (isReducedBlur && showSolidBackgroundInReducedBlur) Modifier.background(animatedGlassBarBg) else Modifier)
+            .then(
+                if (isReducedBlur && showSolidBackgroundInReducedBlur) {
+                    Modifier.background(solidBg.copy(alpha = solidBgAlpha))
+                } else {
+                    Modifier
+                },
+            )
             .doubleTapToScrollTop(
                 enabled = enableDoubleTapScroll,
                 consumeSingleTap = true,
@@ -311,10 +318,12 @@ fun ScreenTopBar(
                 )
             }
         }
-        if (useSolidBg) {
+        if (isReducedBlur && showSolidBackgroundInReducedBlur) {
             HorizontalDivider(
                 thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.28f else 0.38f),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(
+                    alpha = (if (isDark) 0.28f else 0.38f) * solidBgAlpha,
+                ),
             )
         }
     }

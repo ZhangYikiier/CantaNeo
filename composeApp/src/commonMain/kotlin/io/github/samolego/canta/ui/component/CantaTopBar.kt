@@ -5,7 +5,6 @@ import io.github.samolego.canta.ui.icon.CantaIcons
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -182,8 +181,8 @@ fun CantaTopBar(
             onBack = {
                 exitInlineSearch()
                 searchBackJob?.cancel()
-                searchBackJob = animationScope.launch {
-                    searchBackProgress.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium))
+                searchBackJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    searchBackProgress.snapTo(0f)
                 }
             },
         )
@@ -436,6 +435,27 @@ private fun ExpressiveTopBarContent(
     val searchBackProgress = remember { Animatable(0f) }
     val animationScope = rememberCoroutineScope()
     var searchBackJob by remember { mutableStateOf<Job?>(null) }
+    val showInlineCancel = isSearchActive || inlineSearchFocused
+    val portraitActionsHideAnim = remember { Animatable(if (showInlineCancel) 1f else 0f) }
+    val lastEffectiveHideRef = remember { floatArrayOf(if (showInlineCancel) 1f else 0f) }
+
+    LaunchedEffect(showInlineCancel) {
+        if (showInlineCancel) {
+            portraitActionsHideAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.80f, stiffness = 280f, visibilityThreshold = 0.001f),
+            )
+        } else {
+            val committed = minOf(portraitActionsHideAnim.value, lastEffectiveHideRef[0])
+            if (committed != portraitActionsHideAnim.value) {
+                portraitActionsHideAnim.snapTo(committed)
+            }
+            portraitActionsHideAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = 0.84f, stiffness = 260f, visibilityThreshold = 0.001f),
+            )
+        }
+    }
 
     PlatformPredictiveBackHandler(
         enabled = isSearchActive || inlineSearchFocused,
@@ -453,11 +473,19 @@ private fun ExpressiveTopBarContent(
             }
         },
         onBack = {
-            onExitSearch()
             searchBackJob?.cancel()
-            searchBackJob = animationScope.launch {
-                searchBackProgress.animateTo(0f, ExpressiveMotion.SpatialSpring)
+            val committedHide = lastEffectiveHideRef[0]
+            if (!isLandscape) {
+                animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    portraitActionsHideAnim.snapTo(committedHide)
+                    searchBackProgress.snapTo(0f)
+                }
+            } else {
+                searchBackJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    searchBackProgress.snapTo(0f)
+                }
             }
+            onExitSearch()
         },
     )
 
@@ -467,7 +495,6 @@ private fun ExpressiveTopBarContent(
         animationSpec = tween(durationMillis = 180),
         label = "expressiveMainTopBarBg",
     )
-    val showInlineCancel = isSearchActive || inlineSearchFocused
 
     if (isLandscape) {
         Row(
@@ -547,17 +574,11 @@ private fun ExpressiveTopBarContent(
         return
     }
 
-    // Portrait M3E: solid tonal header with COUI inline search bar that smoothly hides
-    // [Filter | More] and detaches a tonal Cancel pill while active.
-    val portraitActionsHideProgress by animateFloatAsState(
-        targetValue = if (showInlineCancel) 1f else 0f,
-        animationSpec = if (showInlineCancel) {
-            spring(dampingRatio = 0.80f, stiffness = 280f, visibilityThreshold = 0.001f)
-        } else {
-            spring(dampingRatio = 0.84f, stiffness = 260f, visibilityThreshold = 0.001f)
-        },
-        label = "expressivePortraitActionsHide",
-    )
+    // Portrait M3E: solid tonal header with inline search bar that contracts smoothly
+    // leftward during predictive back while [Filter | More] reappears on the right.
+    val effectiveHide = (portraitActionsHideAnim.value * (1f - 0.55f * searchBackProgress.value.fastCoerceIn(0f, 1f)))
+        .fastCoerceIn(0f, 1f)
+    lastEffectiveHideRef[0] = effectiveHide
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -575,8 +596,7 @@ private fun ExpressiveTopBarContent(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.CenterStart,
         ) {
-            val clampedHide = portraitActionsHideProgress.fastCoerceIn(0f, 1f)
-            val actionsAlpha = (1f - clampedHide).fastCoerceIn(0f, 1f)
+            val actionsAlpha = (1f - effectiveHide).fastCoerceIn(0f, 1f)
             if (actionsAlpha > 0.01f) {
                 ExpressiveConnectedButtonGroup(
                     height = 56.dp,
@@ -586,7 +606,7 @@ private fun ExpressiveTopBarContent(
                         .align(Alignment.CenterEnd)
                         .then(if (actionsAlpha < 0.08f) Modifier.clearAndSetSemantics {} else Modifier)
                         .graphicsLayer {
-                            val s = lerp(1f, 0.86f, clampedHide)
+                            val s = lerp(1f, 0.86f, effectiveHide)
                             scaleX = s
                             scaleY = s
                         },
@@ -617,10 +637,10 @@ private fun ExpressiveTopBarContent(
                 height = 56.dp,
                 gap = 10.dp,
                 showCancel = showInlineCancel,
-                predictiveBackProgress = searchBackProgress.value,
+                predictiveBackProgress = 0f,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(end = (98.dp * (1f - clampedHide)).coerceAtLeast(0.dp)),
+                    .padding(end = (98.dp * (1f - effectiveHide)).coerceAtLeast(0.dp)),
             )
         }
     }

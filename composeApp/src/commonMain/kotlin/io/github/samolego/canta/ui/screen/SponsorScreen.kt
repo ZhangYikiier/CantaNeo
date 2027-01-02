@@ -233,8 +233,8 @@ fun SponsorScreen(
                 }
 
                 if (isTwoColumn) {
-                    val availableHeight = (screenMaxHeight - statusBarTop - navBottom - 72.dp).coerceAtLeast(180.dp)
-                    val landscapeQrSize = (availableHeight - 36.dp).coerceIn(160.dp, 250.dp)
+                    val availableHeight = (screenMaxHeight - statusBarTop - navBottom - 92.dp).coerceAtLeast(160.dp)
+                    val landscapeQrSize = (availableHeight - 36.dp).coerceIn(140.dp, 240.dp)
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -242,7 +242,7 @@ fun SponsorScreen(
                                 enabled = canScroll,
                                 onOffsetChanged = { sponsorOverscrollY = it },
                             )
-                            .verticalScroll(scrollState)
+                            .verticalScroll(scrollState, enabled = canScroll)
                             .horizontalSafeDrawingPadding()
                             .padding(
                                 top = statusBarTop + 68.dp,
@@ -324,7 +324,7 @@ fun SponsorScreen(
                                 enabled = canScroll,
                                 onOffsetChanged = { sponsorOverscrollY = it },
                             )
-                            .verticalScroll(scrollState)
+                            .verticalScroll(scrollState, enabled = canScroll)
                             .horizontalSafeDrawingPadding()
                             .padding(
                                 top = statusBarTop + 72.dp,

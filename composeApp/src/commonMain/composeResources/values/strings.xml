@@ -56,7 +56,7 @@
     <string name="badge_info">特殊标志</string>
     <string name="got_it">明白</string>
     <string name="loading_badges">正在加载特殊标志 ……</string>
-    <string name="logs">日志</string>
+    <string name="logs">日志记录</string>
     <string name="back">返回</string>
     <string name="copy_logs">复制日志</string>
     <string name="log_copied">日志已复制到剪贴板</string>
@@ -204,7 +204,7 @@
     <string name="start_shizuku_service">激活 Shizuku 服务（ADB/Shell）</string>
     <string name="grant_shizuku_permission_to_canta">在 Shizuku 应用中向 CantaNeo 授予权限</string>
     <string name="shizuku_required">需要授权</string>
-    <string name="shizuku_requirement_description">CantaNeo 可借助 Shizuku 或 Dhizuku 免 Root 卸载应用。你可以任选其一，或同时授权以获得更强的系统应用卸载能力。</string>
+    <string name="shizuku_requirement_description">CantaNeo 支持通过 Root、Shizuku 或 Dhizuku 卸载和管控应用。你可以任选其一，或组合授权以获得更强的系统应用卸载能力。</string>
     <string name="commits_url">提交 URL</string>
     <string name="commits_url_description">从哪里获取更新的提交信息</string>
     <string name="bloat_list_url">软件标记列表 URL</string>
@@ -295,7 +295,7 @@
     <string name="shizuku_status_not_available">未安装 Shizuku</string>
     <string name="shizuku_permission_granted">已获得 Shizuku 权限</string>
     <string name="shizuku_permission_denied">Shizuku 权限被拒绝或未授权</string>
-    <string name="privilege_setup_in_app_hint">提示：如需使用 Shizuku、Dhizuku 或 Root，请同时在应用「设置 → 权限与通道」中开启对应服务。</string>
+    <string name="privilege_setup_in_app_hint">提示：如需使用 Root、Shizuku 或 Dhizuku，请同时在应用「设置 → 权限与通道」中开启对应服务。</string>
     <string name="enable_shizuku_mode_in_app">在应用内开启 Shizuku 模式</string>
     <string name="enable_dhizuku_mode_in_app">在应用内开启 Dhizuku 模式</string>
     <string name="open_settings">前往设置</string>
@@ -317,6 +317,7 @@
     <string name="about_subtitle">CantaNeo v%1$s</string>
     <string name="about_version_badge">版本 %1$s (%2$d)</string>
     <string name="about_project_url">项目地址</string>
+    <string name="about_logs_desc">查看当前会话的操作与诊断日志</string>
     <string name="about_disclaimer">免责声明</string>
     <string name="about_disclaimer_desc">查看使用风险提示与责任说明</string>
     <string name="about_disclaimer_footer">继续使用本应用即表示您已完整阅读并充分理解上述全部风险与免责条款，同意自行承担由此产生的一切后果。</string>

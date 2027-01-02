@@ -50,6 +50,7 @@ import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.about_disclaimer
 import io.github.samolego.canta.generated.resources.about_disclaimer_desc
+import io.github.samolego.canta.generated.resources.about_logs_desc
 import io.github.samolego.canta.generated.resources.about_open_source
 import io.github.samolego.canta.generated.resources.about_open_source_desc
 import io.github.samolego.canta.generated.resources.about_sponsor
@@ -73,6 +74,7 @@ import io.github.samolego.canta.generated.resources.dynamic_color_description
 import io.github.samolego.canta.generated.resources.dynamic_color_title
 import io.github.samolego.canta.generated.resources.haptic_feedback_description
 import io.github.samolego.canta.generated.resources.haptic_feedback_title
+import io.github.samolego.canta.generated.resources.logs
 import io.github.samolego.canta.generated.resources.predictive_back_description
 import io.github.samolego.canta.generated.resources.predictive_back_title
 import io.github.samolego.canta.generated.resources.require_auth_setting
@@ -205,6 +207,8 @@ internal fun rememberSettingsSearchEntries(
     val commitsUrlDesc = stringResource(Res.string.commits_url_description)
     val aboutTitle = stringResource(Res.string.about_title)
     val aboutDesc = stringResource(Res.string.about_subtitle, BuildInfo.VERSION_NAME)
+    val logsTitle = stringResource(Res.string.logs)
+    val logsDesc = stringResource(Res.string.about_logs_desc)
     val disclaimerTitle = stringResource(Res.string.about_disclaimer)
     val disclaimerDesc = stringResource(Res.string.about_disclaimer_desc)
     val openSourceTitle = stringResource(Res.string.about_open_source)
@@ -218,7 +222,7 @@ internal fun rememberSettingsSearchEntries(
         deviceUserTitle, rootTitle, shizukuTitle, dhizukuTitle,
         uiStyleTitle, themeTitle, dynamicColorTitle, customColorTitle, predictiveBackTitle, hapticTitle,
         authTitle, autoUpdateTitle, allowUnsafeTitle, bloatUrlTitle, commitsUrlTitle,
-        aboutTitle, disclaimerTitle, openSourceTitle, sponsorTitle,
+        aboutTitle, logsTitle, disclaimerTitle, openSourceTitle, sponsorTitle,
     ) {
         fun entry(
             key: String,
@@ -256,7 +260,7 @@ internal fun rememberSettingsSearchEntries(
             if (capabilities.supportsDhizuku) {
                 add(entry("dhizuku", dhizukuTitle, "Device Owner", privilegeCategory, Screen.SettingsPrivilege.route, "dhizuku device owner", CantaIcons.Security, Color(0xFF6366F1)))
             }
-            add(entry("ui_style", uiStyleTitle, uiStyleSummary, appearanceCategory, Screen.SettingsAppearance.route, "style liquid glass m3e expressive 液态玻璃", CantaIcons.Palette, Color(0xFF8B5CF6)))
+            add(entry("ui_style", uiStyleTitle, uiStyleSummary, appearanceCategory, Screen.SettingsAppearance.route, "style liquid glass material design m3e expressive 液态玻璃", CantaIcons.Palette, Color(0xFF8B5CF6)))
             add(entry("theme", themeTitle, themeModeSummary, appearanceCategory, Screen.SettingsAppearance.route, "theme dark light system 暗色 亮色 跟随系统", CantaIcons.BrightnessAuto, Color(0xFFF59E0B)))
             add(entry("dynamic_color", dynamicColorTitle, dynamicColorDesc, appearanceCategory, Screen.SettingsAppearance.route, "material you dynamic wallpaper 动态取色 壁纸", CantaIcons.Wallpaper, Color(0xFF6366F1)))
             add(entry("custom_color", customColorTitle, customColorDesc, appearanceCategory, Screen.SettingsAppearance.route, "seed color hex palette 自定义 颜色 色板 主题色", CantaIcons.AutoAwesome, primaryColor))
@@ -268,6 +272,7 @@ internal fun rememberSettingsSearchEntries(
             add(entry("bloat_url", bloatUrlTitle, bloatUrlDesc, advancedCategory, Screen.SettingsAdvanced.route, "url json link 标注 链接 源 还原", CantaIcons.Link, primaryColor))
             add(entry("commits_url", commitsUrlTitle, commitsUrlDesc, advancedCategory, Screen.SettingsAdvanced.route, "commit url github 提交 链接 还原", CantaIcons.Commit, primaryColor))
             add(entry("about", aboutTitle, aboutDesc, aboutCategory, Screen.About.route, "about version github 关于 版本", CantaIcons.Info, primaryColor))
+            add(entry("logs", logsTitle, logsDesc, aboutCategory, Screen.Logs.route, "logs log 日志 日志记录 诊断", CantaIcons.Description, Color(0xFF10B981)))
             add(entry("disclaimer", disclaimerTitle, disclaimerDesc, aboutCategory, Screen.About.route, "disclaimer risk 免责 声明 风险", CantaIcons.PrivacyTip, Color(0xFFF59E0B)))
             add(entry("licenses", openSourceTitle, openSourceDesc, aboutCategory, Screen.OpenSourceLicenses.route, "license oss 开源 声明 许可", CantaIcons.Gavel, Color(0xFF3B82F6)))
             add(entry("sponsor", sponsorTitle, sponsorDesc, aboutCategory, Screen.Sponsor.route, "sponsor donate wechat alipay 支持 赞助 微信 支付宝", CantaIcons.Favorite, Color(0xFFEC4899)))
@@ -305,7 +310,7 @@ internal fun SettingsSearchResultsOverlay(
                 enabled = canScrollResults,
                 onOffsetChanged = onOverscrollChanged,
             )
-            .verticalScroll(scrollState)
+            .verticalScroll(scrollState, enabled = canScrollResults)
             .horizontalSafeDrawingPadding()
             .padding(top = topPadding, bottom = bottomPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -462,7 +467,7 @@ fun SettingsScreen(
                             enabled = canScrollContent && !showingSearchResults,
                             onOffsetChanged = { overscrollY = it },
                         )
-                        .verticalScroll(scrollState)
+                        .verticalScroll(scrollState, enabled = canScrollContent)
                         .horizontalSafeDrawingPadding()
                         .padding(top = topPadding, bottom = bottomPadding),
                     horizontalAlignment = Alignment.CenterHorizontally,

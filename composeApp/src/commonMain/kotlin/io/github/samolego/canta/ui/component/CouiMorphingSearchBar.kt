@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
@@ -370,7 +369,7 @@ fun CouiMorphingSearchPair(
                     val s = lerp(0.55f, 1f, f)
                     val offset = cancelHighlightRef.offset
                     val p = cancelHighlightRef.pressProgress
-                    val maxOffset = size.minDimension.coerceAtLeast(1f)
+                    val maxOffset = 14.dp.toPx().coerceAtLeast(1f)
                     translationX = maxOffset * tanh(0.08f * offset.x / maxOffset)
                     translationY = maxOffset * tanh(0.08f * offset.y / maxOffset)
                     val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
@@ -433,7 +432,7 @@ fun CouiMorphingSearchPair(
                     val inputHighlightRef = checkNotNull(inputHighlight)
                     val offset = inputHighlightRef.offset
                     val p = inputHighlightRef.pressProgress
-                    val maxOffset = size.minDimension.coerceAtLeast(1f)
+                    val maxOffset = 14.dp.toPx().coerceAtLeast(1f)
                     val dragFactor = if (active) 0.05f else 0.12f
                     translationX = maxOffset * tanh(dragFactor * offset.x / maxOffset)
                     translationY = maxOffset * tanh(dragFactor * offset.y / maxOffset)
@@ -602,11 +601,8 @@ fun CouiMorphingSearchPair(
 
             if (isExpressive) {
                 val md3Shape = if (active) CAPSULE_SHAPE else CircleShape
-                val md3ContainerColor = lerpColor(
-                    Color.Transparent,
-                    MaterialTheme.colorScheme.surfaceContainerHighest,
-                    fNow.fastCoerceIn(0f, 1f),
-                )
+                val md3ContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                    .copy(alpha = fNow.fastCoerceIn(0f, 1f))
                 Surface(
                     modifier = Modifier
                         .graphicsLayer(inputTransform)
@@ -773,23 +769,36 @@ fun CouiInlineSearchBar(
     val currentOnQueryChange by rememberUpdatedState(onQueryChange)
     val currentOnCancel by rememberUpdatedState(onCancel)
 
-    val cancelExpandProgress by animateFloatAsState(
-        targetValue = if (showCancel) 1f else 0f,
-        animationSpec = if (showCancel) {
-            spring(
-                dampingRatio = if (isExpressive) 0.78f else 0.80f,
-                stiffness = if (isExpressive) 260f else 240f,
-                visibilityThreshold = 0.001f,
+    val cancelAnim = remember { Animatable(if (showCancel) 1f else 0f) }
+    val lastEffectiveCancelRef = remember { floatArrayOf(if (showCancel) 1f else 0f) }
+    LaunchedEffect(showCancel, isExpressive) {
+        if (showCancel) {
+            cancelAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = if (isExpressive) 0.78f else 0.80f,
+                    stiffness = if (isExpressive) 260f else 240f,
+                    visibilityThreshold = 0.001f,
+                ),
             )
         } else {
-            spring(
-                dampingRatio = 0.84f,
-                stiffness = 300f,
-                visibilityThreshold = 0.001f,
+            val committed = minOf(cancelAnim.value, lastEffectiveCancelRef[0])
+            if (committed != cancelAnim.value) {
+                cancelAnim.snapTo(committed)
+            }
+            cancelAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = 0.84f,
+                    stiffness = 300f,
+                    visibilityThreshold = 0.001f,
+                ),
             )
-        },
-        label = "couiInlineCancelProgress",
-    )
+        }
+    }
+    val cancelExpandProgress = (cancelAnim.value * (1f - 0.55f * predictiveBackProgress.fastCoerceIn(0f, 1f)))
+        .fastCoerceIn(0f, 1f)
+    lastEffectiveCancelRef[0] = cancelExpandProgress
 
     val backLabel = stringResource(Res.string.back)
     val cancelLabel = stringResource(Res.string.cancel)
@@ -843,7 +852,7 @@ fun CouiInlineSearchBar(
                     val s = lerp(0.55f, 1f, f)
                     val offset = cancelHighlightRef.offset
                     val p = cancelHighlightRef.pressProgress
-                    val maxOffset = size.minDimension.coerceAtLeast(1f)
+                    val maxOffset = 14.dp.toPx().coerceAtLeast(1f)
                     translationX = maxOffset * tanh(0.08f * offset.x / maxOffset)
                     translationY = maxOffset * tanh(0.08f * offset.y / maxOffset)
                     scaleX = s * (1f + 0.03f * p)
@@ -895,8 +904,8 @@ fun CouiInlineSearchBar(
             // Child 1: Search input pill.
             val inputTransform: GraphicsLayerScope.() -> Unit = {
                 val bp = predictiveBackProgress.fastCoerceIn(0f, 1f)
-                val baseScale = 1f - 0.04f * bp
                 if (isExpressive) {
+                    val baseScale = 1f - 0.04f * bp
                     scaleX = baseScale
                     scaleY = baseScale
                     translationX = backDirection * 12.dp.toPx() * bp
@@ -904,13 +913,13 @@ fun CouiInlineSearchBar(
                     val inputHighlightRef = checkNotNull(inputHighlight)
                     val offset = inputHighlightRef.offset
                     val p = inputHighlightRef.pressProgress
-                    val maxOffset = size.minDimension.coerceAtLeast(1f)
-                    translationX = maxOffset * tanh(0.05f * offset.x / maxOffset) + backDirection * 14.dp.toPx() * bp
+                    val maxOffset = 14.dp.toPx().coerceAtLeast(1f)
+                    translationX = maxOffset * tanh(0.05f * offset.x / maxOffset)
                     translationY = maxOffset * tanh(0.05f * offset.y / maxOffset)
                     val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
                     val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-                    scaleX = baseScale * (1f + 0.02f * p + 0.014f * normX - 0.004f * normY)
-                    scaleY = baseScale * (1f + 0.022f * p + 0.014f * normY - 0.004f * normX)
+                    scaleX = 1f + 0.02f * p + 0.014f * normX - 0.004f * normY
+                    scaleY = 1f + 0.022f * p + 0.014f * normY - 0.004f * normX
                 }
             }
             val rowBody: @Composable () -> Unit = {
@@ -1036,7 +1045,7 @@ fun CouiInlineSearchBar(
                             refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                             chromaticAberration = false,
                             surfaceAlpha = 1f,
-                            shadowAlphaScale = (1f - predictiveBackProgress).fastCoerceIn(0f, 1f),
+                            shadowAlphaScale = 1f,
                             layerTransform = inputTransform,
                         )
                         .clip(CAPSULE_SHAPE)

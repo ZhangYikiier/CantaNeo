@@ -246,12 +246,7 @@ fun ExpressiveVerticalNavRail(
 ) {
     val tabs = AppsType.entries
     val tabsCount = tabs.size
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val railBg = if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
+    val railBg = cantaPageBackgroundColor()
     val density = LocalDensity.current
     val slotHeight = 72.dp
     val railContentHeight = slotHeight * tabsCount

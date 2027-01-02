@@ -334,6 +334,10 @@ internal fun ShizukuRequirementDialogContent(
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             if (maxWidth >= 520.dp && handler.supportsDhizuku) {
                 Column {
+                    if (handler.supportsRoot) {
+                        rootBlock()
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -342,21 +346,17 @@ internal fun ShizukuRequirementDialogContent(
                         Column(modifier = Modifier.weight(1f)) { shizukuColumn() }
                         Column(modifier = Modifier.weight(1f)) { dhizukuColumn() }
                     }
-                    if (handler.supportsRoot) {
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
-                        rootBlock()
-                    }
                 }
             } else {
                 Column {
+                    if (handler.supportsRoot) {
+                        rootBlock()
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+                    }
                     shizukuColumn()
                     if (handler.supportsDhizuku) {
                         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
                         dhizukuColumn()
-                    }
-                    if (handler.supportsRoot) {
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
-                        rootBlock()
                     }
                 }
             }

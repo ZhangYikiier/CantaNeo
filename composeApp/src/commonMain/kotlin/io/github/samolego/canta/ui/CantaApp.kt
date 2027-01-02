@@ -531,6 +531,9 @@ private fun CantaNavigation(
                     AboutScreen(
                         platform = platform,
                         onNavigateBack = { backStack.navigateUp() },
+                        onNavigateToLogs = {
+                            backStack.navigate(Screen.Logs.route, launchSingleTop = true)
+                        },
                         onNavigateToLicenses = {
                             backStack.navigate(Screen.OpenSourceLicenses.route, launchSingleTop = true)
                         },

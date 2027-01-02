@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.badge_info
-import io.github.samolego.canta.generated.resources.logs
 import io.github.samolego.canta.generated.resources.presets
 import io.github.samolego.canta.generated.resources.settings
 import io.github.samolego.canta.generated.resources.telemetry_cleaner_title
@@ -75,7 +74,6 @@ fun MoreOptionsMenu(
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val badgeInfoLabel = stringResource(Res.string.badge_info)
-    val logsLabel = stringResource(Res.string.logs)
     val settingsLabel = stringResource(Res.string.settings)
     val presetsLabel = stringResource(Res.string.presets)
     val telemetryLabel = stringResource(Res.string.telemetry_cleaner_title)
@@ -116,20 +114,6 @@ fun MoreOptionsMenu(
                 GlassMenuItemContent(
                     icon = CantaIcons.CleaningServices,
                     label = telemetryLabel,
-                    isHovered = isHovered,
-                )
-            },
-            GlassSlidingMenuEntry(
-                key = "logs",
-                showDividerBelow = false,
-                onActivate = {
-                    navigateToPage(Screen.Logs.route)
-                    onDismiss()
-                },
-            ) { isHovered ->
-                GlassMenuItemContent(
-                    icon = CantaIcons.Description,
-                    label = logsLabel,
                     isHovered = isHovered,
                 )
             },
@@ -296,20 +280,6 @@ fun MoreOptionsMenu(
                     GlassMenuItemContent(
                         icon = CantaIcons.CleaningServices,
                         label = telemetryLabel,
-                        isHovered = isHovered,
-                    )
-                },
-                GlassSlidingMenuEntry(
-                    key = "logs",
-                    showDividerBelow = true,
-                    onActivate = {
-                        navigateToPage(Screen.Logs.route)
-                        onDismiss()
-                    },
-                ) { isHovered ->
-                    GlassMenuItemContent(
-                        icon = CantaIcons.Description,
-                        label = logsLabel,
                         isHovered = isHovered,
                     )
                 },
