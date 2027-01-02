@@ -23,15 +23,19 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -90,9 +94,9 @@ data class ExpressiveConnectedAction(
 )
 
 /**
- * Material 3 Expressive floating capsule bottom navigation bar.
- * Features a solid elevated tonal container, bouncy spring sliding active pill,
- * and tap-or-drag tab switching.
+ * Material 3 Expressive docked tonal bottom navigation bar (modeled after M3E NavigationBar).
+ * Features a full-width `surfaceContainer` dock, a `64×32.dp` sliding `secondaryContainer`
+ * pill indicator behind filled/outlined icons, crisp labels, and tap-or-drag switching.
  */
 @Composable
 fun ExpressiveBottomNavBar(
@@ -104,39 +108,33 @@ fun ExpressiveBottomNavBar(
     val tabs = AppsType.entries
     val tabsCount = tabs.size
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val containerShape = RoundedCornerShape(32.dp)
-    val pad = 5.dp
     val density = LocalDensity.current
     val clampedSurfaceAlpha = surfaceAlpha.coerceIn(0f, 1f)
-    val barShadow = rememberUnclippedShadowElevation(
-        targetElevation = if (isDark) 4.dp else 6.dp,
-        alpha = clampedSurfaceAlpha,
-    )
 
-    Surface(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .widthIn(max = 460.dp)
-            .height(64.dp)
-            .graphicsLayer { alpha = clampedSurfaceAlpha },
-        shape = containerShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(
-            0.75.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.24f else 0.30f),
-        ),
-        shadowElevation = barShadow,
-        tonalElevation = 3.dp,
+            .graphicsLayer { alpha = clampedSurfaceAlpha }
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .navigationBarsPadding()
+            .horizontalSafeDrawingPadding(),
     ) {
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.24f else 0.32f),
+        )
         BoxWithConstraints(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(pad),
+                .fillMaxWidth()
+                .height(72.dp)
+                .padding(horizontal = 8.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             val totalWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
             val slotWidthPx = totalWidthPx / tabsCount
             val slotWidthDp = with(density) { slotWidthPx.toDp() }
+            val indicatorWidth = 64.dp
+            val indicatorOffsetPx = with(density) { ((slotWidthDp - indicatorWidth) / 2f).coerceAtLeast(0.dp).toPx() }
             val haptic = LocalHapticFeedback.current
             var dragSlot by remember { mutableFloatStateOf(-1f) }
             val indicatorTarget = if (dragSlot >= 0f) dragSlot else selectedIndex.toFloat()
@@ -146,13 +144,15 @@ fun ExpressiveBottomNavBar(
                 label = "expressiveBottomNavIndicator",
             )
 
-            // Sliding vibrant active indicator capsule.
+            // M3E pill active indicator centered inside each tab slot above the label.
             Box(
                 modifier = Modifier
-                    .width(slotWidthDp)
-                    .fillMaxHeight()
+                    .align(Alignment.TopStart)
+                    .padding(top = 12.dp)
+                    .width(indicatorWidth)
+                    .height(32.dp)
                     .graphicsLayer {
-                        translationX = indicatorPosition * slotWidthPx
+                        translationX = indicatorPosition * slotWidthPx + indicatorOffsetPx
                     }
                     .clip(CAPSULE_SHAPE)
                     .background(MaterialTheme.colorScheme.secondaryContainer),
@@ -196,17 +196,26 @@ fun ExpressiveBottomNavBar(
                 tabs.forEachIndexed { index, tab ->
                     val activeIdx = if (dragSlot >= 0f) dragSlot.fastRoundToInt() else selectedIndex
                     val isSelected = index == activeIdx
-                    val contentColor by animateColorAsState(
+                    val iconColor by animateColorAsState(
                         targetValue = if (isSelected) {
                             MaterialTheme.colorScheme.onSecondaryContainer
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         animationSpec = tween(durationMillis = 160),
-                        label = "expressiveBottomTabColor",
+                        label = "expressiveBottomIconColor",
+                    )
+                    val labelColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = tween(durationMillis = 160),
+                        label = "expressiveBottomLabelColor",
                     )
                     val bounceScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.06f else 1f,
+                        targetValue = if (isSelected) 1.05f else 1f,
                         animationSpec = ExpressiveMotion.SpatialSpring,
                         label = "expressiveBottomTabScale",
                     )
@@ -214,7 +223,6 @@ fun ExpressiveBottomNavBar(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(CAPSULE_SHAPE)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -226,25 +234,32 @@ fun ExpressiveBottomNavBar(
                                     }
                                 },
                             )
-                            .graphicsLayer {
-                                scaleX = bounceScale
-                                scaleY = bounceScale
-                            },
+                            .padding(top = 12.dp, bottom = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
+                        verticalArrangement = Arrangement.Top,
                     ) {
-                        Icon(
-                            imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                            contentDescription = null,
-                            tint = contentColor,
-                            modifier = Modifier.size(21.dp),
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Box(
+                            modifier = Modifier
+                                .height(32.dp)
+                                .graphicsLayer {
+                                    scaleX = bounceScale
+                                    scaleY = bounceScale
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                                contentDescription = null,
+                                tint = iconColor,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = stringResource(tab.label),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = contentColor,
+                            color = labelColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -256,7 +271,8 @@ fun ExpressiveBottomNavBar(
 }
 
 /**
- * Material 3 Expressive floating vertical navigation rail for landscape screens.
+ * Material 3 Expressive full-height docked navigation rail for landscape screens
+ * (modeled after M3E NavigationRail with `56×32.dp` active pill indicators).
  */
 @Composable
 fun ExpressiveVerticalNavRail(
@@ -267,146 +283,169 @@ fun ExpressiveVerticalNavRail(
     val tabs = AppsType.entries
     val tabsCount = tabs.size
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val containerShape = RoundedCornerShape(36.dp)
-    val pad = 5.dp
     val density = LocalDensity.current
+    val slotHeight = 68.dp
+    val railContentHeight = slotHeight * tabsCount
+    val slotHeightPx = with(density) { slotHeight.toPx() }
+    val indicatorHeight = 32.dp
+    val indicatorWidth = 56.dp
 
-    Surface(
+    Row(
         modifier = modifier
-            .width(76.dp)
-            .height(232.dp),
-        shape = containerShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(
-            0.75.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.24f else 0.30f),
-        ),
-        shadowElevation = if (isDark) 4.dp else 6.dp,
-        tonalElevation = 3.dp,
+            .fillMaxHeight()
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .horizontalSafeDrawingPadding(),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(pad),
-            contentAlignment = Alignment.TopCenter,
+                .width(80.dp)
+                .fillMaxHeight(),
+            contentAlignment = Alignment.Center,
         ) {
-            val totalHeightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
-            val slotHeightPx = totalHeightPx / tabsCount
-            val slotHeightDp = with(density) { slotHeightPx.toDp() }
-            val haptic = LocalHapticFeedback.current
-            var dragSlot by remember { mutableFloatStateOf(-1f) }
-            val indicatorTarget = if (dragSlot >= 0f) dragSlot else selectedIndex.toFloat()
-            val indicatorPosition by animateFloatAsState(
-                targetValue = indicatorTarget,
-                animationSpec = if (dragSlot >= 0f) spring(dampingRatio = 0.85f, stiffness = 900f) else ExpressiveMotion.SpatialSpring,
-                label = "expressiveRailIndicator",
-            )
-
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(slotHeightDp)
-                    .graphicsLayer {
-                        translationY = indicatorPosition * slotHeightPx
-                    }
-                    .clip(CAPSULE_SHAPE)
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(tabsCount, slotHeightPx) {
-                        var lastHapticSlot = -1
-                        detectVerticalDragGestures(
-                            onDragStart = { offset ->
-                                val slot = (offset.y / slotHeightPx - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
-                                dragSlot = slot
-                                lastHapticSlot = slot.fastRoundToInt()
-                            },
-                            onDragEnd = {
-                                if (dragSlot >= 0f) {
-                                    onSelect(dragSlot.fastRoundToInt().coerceIn(0, tabsCount - 1))
-                                }
-                                dragSlot = -1f
-                                lastHapticSlot = -1
-                            },
-                            onDragCancel = {
-                                dragSlot = -1f
-                                lastHapticSlot = -1
-                            },
-                        ) { change, _ ->
-                            change.consume()
-                            val slot = (change.position.y / slotHeightPx - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
-                            dragSlot = slot
-                            val rounded = slot.fastRoundToInt()
-                            if (rounded != lastHapticSlot) {
-                                lastHapticSlot = rounded
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                        }
-                    },
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .width(80.dp)
+                    .height(railContentHeight),
             ) {
-                tabs.forEachIndexed { index, tab ->
-                    val activeIdx = if (dragSlot >= 0f) dragSlot.fastRoundToInt() else selectedIndex
-                    val isSelected = index == activeIdx
-                    val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        animationSpec = tween(durationMillis = 160),
-                        label = "expressiveRailTabColor",
-                    )
-                    val bounceScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.06f else 1f,
-                        animationSpec = ExpressiveMotion.SpatialSpring,
-                        label = "expressiveRailTabScale",
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .clip(CAPSULE_SHAPE)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Tab,
-                                onClick = {
-                                    if (index != selectedIndex) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onSelect(index)
-                                    }
+                val haptic = LocalHapticFeedback.current
+                var dragSlot by remember { mutableFloatStateOf(-1f) }
+                val indicatorTarget = if (dragSlot >= 0f) dragSlot else selectedIndex.toFloat()
+                val indicatorPosition by animateFloatAsState(
+                    targetValue = indicatorTarget,
+                    animationSpec = if (dragSlot >= 0f) spring(dampingRatio = 0.85f, stiffness = 900f) else ExpressiveMotion.SpatialSpring,
+                    label = "expressiveRailIndicator",
+                )
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 8.dp)
+                        .width(indicatorWidth)
+                        .height(indicatorHeight)
+                        .graphicsLayer {
+                            translationY = indicatorPosition * slotHeightPx
+                        }
+                        .clip(CAPSULE_SHAPE)
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(tabsCount, slotHeightPx) {
+                            var lastHapticSlot = -1
+                            detectVerticalDragGestures(
+                                onDragStart = { offset ->
+                                    val slot = (offset.y / slotHeightPx - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
+                                    dragSlot = slot
+                                    lastHapticSlot = slot.fastRoundToInt()
                                 },
-                            )
-                            .graphicsLayer {
-                                scaleX = bounceScale
-                                scaleY = bounceScale
+                                onDragEnd = {
+                                    if (dragSlot >= 0f) {
+                                        onSelect(dragSlot.fastRoundToInt().coerceIn(0, tabsCount - 1))
+                                    }
+                                    dragSlot = -1f
+                                    lastHapticSlot = -1
+                                },
+                                onDragCancel = {
+                                    dragSlot = -1f
+                                    lastHapticSlot = -1
+                                },
+                            ) { change, _ ->
+                                change.consume()
+                                val slot = (change.position.y / slotHeightPx - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
+                                dragSlot = slot
+                                val rounded = slot.fastRoundToInt()
+                                if (rounded != lastHapticSlot) {
+                                    lastHapticSlot = rounded
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            }
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    tabs.forEachIndexed { index, tab ->
+                        val activeIdx = if (dragSlot >= 0f) dragSlot.fastRoundToInt() else selectedIndex
+                        val isSelected = index == activeIdx
+                        val iconColor by animateColorAsState(
+                            targetValue = if (isSelected) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                            contentDescription = null,
-                            tint = contentColor,
-                            modifier = Modifier.size(21.dp),
+                            animationSpec = tween(durationMillis = 160),
+                            label = "expressiveRailIconColor",
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(tab.label),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = contentColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                        val labelColor by animateColorAsState(
+                            targetValue = if (isSelected) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            animationSpec = tween(durationMillis = 160),
+                            label = "expressiveRailLabelColor",
                         )
+                        val bounceScale by animateFloatAsState(
+                            targetValue = if (isSelected) 1.05f else 1f,
+                            animationSpec = ExpressiveMotion.SpatialSpring,
+                            label = "expressiveRailTabScale",
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(slotHeight)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Tab,
+                                    onClick = {
+                                        if (index != selectedIndex) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onSelect(index)
+                                        }
+                                    },
+                                )
+                                .padding(top = 8.dp, bottom = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Top,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .height(indicatorHeight)
+                                    .graphicsLayer {
+                                        scaleX = bounceScale
+                                        scaleY = bounceScale
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                                    contentDescription = null,
+                                    tint = iconColor,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = stringResource(tab.label),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = labelColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
         }
+        VerticalDivider(
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.24f else 0.32f),
+        )
     }
 }
 

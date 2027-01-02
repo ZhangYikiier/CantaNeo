@@ -59,13 +59,15 @@
 
 ## 双界面风格与交互体验
 
-在「设置 (Settings) → 外观与交互」中可实时切换 **界面风格**、**主题选择（跟随系统 / 亮色模式 / 暗色模式）** 以及 **预测性返回** 开关（关闭后所有页面、弹窗与菜单改为即时返回）：
+在「设置 (Settings) → 外观与交互」中可实时切换 **界面风格**、**主题选择（跟随系统 / 亮色模式 / 暗色模式）**、**动态取色 (Material You)**、**自定义主题色**（8 套预设色板 + Hex 色值弹窗）、**预测性返回** 开关以及全局 **震动反馈** 开关（关闭后全局不再震动；开启时列表滑动到顶部/底部也会触发触觉反馈）。设置页已重构为**分类二级界面**（权限与通道 / 外观与交互 / 安全与高级 / 遥测组件 / 关于），并在右上角内置实时设置搜索：
 
 - **Liquid Glass（液态玻璃）**：
+  - 二级页面采用居中无胶囊标题顶栏：左上角独立圆形玻璃返回键、中间居中标题、右上角按需配备圆形玻璃操作/搜索按钮，并适当强化顶部渐进模糊提升标题可读性；省电模式下顶部自动切换纯色不透明背景与细分隔线。
   - 采用纯无彩色 iOS 26 / SaltUI 规范配色与标准玻璃模糊参数，修复圆角阴影伪影；提供悬浮顶栏、可按住拖动的底部 / 竖向液态玻璃导航栏与光学折射放大玻璃球（左右对称位移、实时还原原标签图标着色、果冻形变与色散棱边）；液态玻璃球（顶栏操作胶囊、底栏与侧栏）采用两阶段预热且在预测性返回拖动与退场全程保持连续平滑阴影衰减，彻底消除离屏阴影裁切黑框与黑影闪烁。
   - 配套光学开关（按住/拖动 `1.5×` 缩放折射，静止态零离屏模糊）、双风格自适应拉伸椭圆下拉刷新（长度随下拉距离实时伸展、释放弹簧回落期间支持上滑直接取消、200ms 连续收起、横屏与卡片中轴居中且自动避让「正在加载特殊标志……」、全程零组合重组）与丝滑分段滑块；内嵌按钮与弹窗按钮统一支持按压跟手聚光柔光与 2D 弹性拖动位移（有界半径与平滑衰减，避免整卡泛白）；预测性返回手势仅作用于弹窗自身而保持背景静止。
 - **Material 3 Expressive**：
-  - 大胆排版层级、活力配色容器、有机圆角形变、连接式按钮组、弹簧滑动指示胶囊以及零离屏模糊的高刷性能体验。
+  - 独立重构为符合 [lnkiai/m3e-canvas](https://github.com/lnkiai/m3e-canvas) 规范的 M3E 布局：竖屏采用顶部集成式搜索胶囊栏（内嵌搜索/返回、清除、筛选与更多）与底部停靠式 TONAL 导航栏（`64×32.dp` 胶囊指示器），横屏采用全高左侧停靠式导航栏与右上角连接式按钮组；操作按钮升级为带有机圆角形变的 Extended FAB，开关内置选中对勾拇指图标。
+  - 支持 **Material You 动态取色独立开关**（Android 12+）与 **自定义主题色**（内置 CIE L*ab / L*Ch 色板生成引擎，提供 8 套预设色板与 6 位 Hex 色值自定义）。
 - **全应用卡片与弹窗双风格统一**：
   - 日志页双风格差异化设计：Liquid Glass 采用极简纯中性圆角卡（`18.dp`）+ 半透明语义级别胶囊 + 展开细分隔线；Material 3 Expressive 采用有机圆角形变（`26.dp ↔ 18.dp ↔ 14.dp`）+ 展开色调容器切换 + 实心高对比图标级别胶囊 + 胶囊时间戳与内嵌圆角正文块。
   - 操作选择、特殊标志（竖屏单栏与横屏双栏统一圆角卡片样式）、授权引导提示条、应用详情包名胶囊、导入预设弹窗分段切换器、预设空状态/概览与差异检测条目及已选应用折叠卡均已全面适配 Liquid Glass（亮/暗双模式统一半透明磨砂卡片，省电模式弹窗外框与内卡均为 100% 不透明）与 Material 3 Expressive（活力容器与按压有机圆角形变，包含首页左上角标题胶囊按压形变）；全应用菜单、设置、徽章与操作统一配备语义化独立图标（零跨功能重复）。
@@ -177,6 +179,7 @@ Get-FileHash .\cantaneo-v26.12.2901-release.apk -Algorithm SHA256
 - [SaltUI](https://github.com/Moriafly/SaltUI) (`Moriafly`, `Apache-2.0`) — 圆角分组卡片与极简视觉美学参考
 - [coui17](https://github.com/Costben/coui17) (`Costben`, `Apache-2.0`) — 弹出菜单三波弹簧开合与拖动高亮动效参考
 - [miuix](https://github.com/compose-miuix-ui/miuix) (`compose-miuix-ui`, `Apache-2.0`) — 物理弹簧边缘回弹、拉伸椭圆下拉刷新与极光着色器参考
+- [M3E Canvas](https://github.com/lnkiai/m3e-canvas) (`lnkiai`, `MIT`) — Material 3 Expressive 布局规范与种子色板算法参考
 - [AndroidHiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass) (`LSPosed`, `Apache-2.0`) — Android 隐藏 API 访问支持
 - [Compose Multiplatform & Jetpack Compose](https://github.com/JetBrains/compose-multiplatform) (`JetBrains / Google`, `Apache-2.0`) — 跨平台声明式 UI 框架
 - [Kotlinx Libraries](https://github.com/Kotlin/kotlinx.coroutines) (`JetBrains`, `Apache-2.0`) — 协程、序列化与日期时间库

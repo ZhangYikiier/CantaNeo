@@ -170,4 +170,58 @@ class SettingsViewModelTest {
         reopenedSettings.predictiveBackEnabledFlow.first { it }
         assertEquals(true, reopened.predictiveBackEnabled.value)
     }
+
+    @Test
+    fun dynamicColorEnabledDefaultsTrueAndPersists() = runTest {
+        val storage = MemoryStorage()
+        val settings = CantaSettings(storage)
+        val viewModel = SettingsViewModel(settings)
+        assertEquals(true, viewModel.dynamicColorEnabled.value)
+
+        viewModel.saveDynamicColorEnabled(false)
+        settings.dynamicColorEnabledFlow.first { !it }
+
+        val reopenedSettings = CantaSettings(storage)
+        val reopened = SettingsViewModel(reopenedSettings)
+        assertEquals(false, reopened.dynamicColorEnabled.value)
+
+        reopened.saveDynamicColorEnabled(true)
+        reopenedSettings.dynamicColorEnabledFlow.first { it }
+        assertEquals(true, reopened.dynamicColorEnabled.value)
+    }
+
+    @Test
+    fun customSeedColorDefaultsZeroAndPersists() = runTest {
+        val storage = MemoryStorage()
+        val settings = CantaSettings(storage)
+        val viewModel = SettingsViewModel(settings)
+        assertEquals(0, viewModel.customSeedColor.value)
+
+        val cobalt = 0xFF0B57D0.toInt()
+        viewModel.saveCustomSeedColor(cobalt)
+        settings.customSeedColorFlow.first { it == cobalt }
+
+        val reopenedSettings = CantaSettings(storage)
+        val reopened = SettingsViewModel(reopenedSettings)
+        assertEquals(cobalt, reopened.customSeedColor.value)
+    }
+
+    @Test
+    fun hapticFeedbackEnabledDefaultsTrueAndPersists() = runTest {
+        val storage = MemoryStorage()
+        val settings = CantaSettings(storage)
+        val viewModel = SettingsViewModel(settings)
+        assertEquals(true, viewModel.hapticFeedbackEnabled.value)
+
+        viewModel.saveHapticFeedbackEnabled(false)
+        settings.hapticFeedbackEnabledFlow.first { !it }
+
+        val reopenedSettings = CantaSettings(storage)
+        val reopened = SettingsViewModel(reopenedSettings)
+        assertEquals(false, reopened.hapticFeedbackEnabled.value)
+
+        reopened.saveHapticFeedbackEnabled(true)
+        reopenedSettings.hapticFeedbackEnabledFlow.first { it }
+        assertEquals(true, reopened.hapticFeedbackEnabled.value)
+    }
 }

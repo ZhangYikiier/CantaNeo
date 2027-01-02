@@ -562,12 +562,16 @@ fun SwitchSettingsItem(
                 Switch(
                     checked = checked,
                     onCheckedChange = null,
-                    thumbContent = {
-                        Icon(
-                            imageVector = if (checked) CantaIcons.Check else CantaIcons.Close,
-                            contentDescription = null,
-                            modifier = Modifier.size(if (checked) 14.dp else 12.dp),
-                        )
+                    thumbContent = if (checked) {
+                        {
+                            Icon(
+                                imageVector = CantaIcons.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    } else {
+                        null
                     },
                 )
             },

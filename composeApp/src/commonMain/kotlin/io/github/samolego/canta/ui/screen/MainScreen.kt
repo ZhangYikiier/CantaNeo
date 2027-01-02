@@ -316,7 +316,7 @@ fun MainScreen(
             val isLandscapeLayout = maxWidth > maxHeight && maxWidth >= 600.dp
             val useSplitInspector = isLandscapeLayout && maxWidth >= 720.dp
             val inspectorWidth = (maxWidth * 0.38f).coerceIn(296.dp, 368.dp)
-            val railStartClearance = if (isLandscapeLayout) 98.dp else 0.dp
+            val railStartClearance = if (isLandscapeLayout) (if (isExpressive) 84.dp else 98.dp) else 0.dp
             val animatedInspectorClearance by animateDpAsState(
                 targetValue = if (useSplitInspector && inspectedApp != null) inspectorWidth + 16.dp else 0.dp,
                 animationSpec = spring(
@@ -342,9 +342,15 @@ fun MainScreen(
                     portraitSearchActive = true
                 }
             }
-            val topClearance = statusBarTop + if (isLandscapeLayout) 56.dp else FLOATING_TOP_BAR_HEIGHT
+            val topClearance = statusBarTop + when {
+                isLandscapeLayout -> 56.dp
+                isExpressive -> 68.dp
+                else -> FLOATING_TOP_BAR_HEIGHT
+            }
             val bottomClearance = if (isLandscapeLayout) {
                 navBarBottom + if (actionPillVisible) 66.dp else 14.dp
+            } else if (isExpressive) {
+                navBarBottom + 78.dp + if (actionPillVisible) 74.dp else 0.dp
             } else {
                 navBarBottom + FLOATING_BOTTOM_NAV_CLEARANCE + if (actionPillVisible) 64.dp else 0.dp
             }
@@ -540,25 +546,27 @@ fun MainScreen(
             }
             val showTopBlur = canScrollActiveTop || activeOverscrollY < -1f
             val showBottomBlur = canScrollActiveBottom || activeOverscrollY > 1f || activePullOffset > 1f
-            ProgressiveEdgeBlur(
-                backdrop = activeBackdrop,
-                isTop = true,
-                tintColor = pageBg,
-                visible = showTopBlur,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(statusBarTop + if (isLandscapeLayout) 62.dp else 76.dp),
-            )
-            if (!isLandscapeLayout) {
-                PortraitBottomEdgeBlur(
-                    activeBackdrop = activeBackdrop,
-                    pageBg = pageBg,
-                    showBottomBlur = showBottomBlur,
-                    portraitSearchActive = portraitSearchActive,
-                    navBarBottom = navBarBottom,
-                    modifier = Modifier.align(Alignment.BottomCenter),
+            if (!isExpressive) {
+                ProgressiveEdgeBlur(
+                    backdrop = activeBackdrop,
+                    isTop = true,
+                    tintColor = pageBg,
+                    visible = showTopBlur,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(statusBarTop + if (isLandscapeLayout) 62.dp else 76.dp),
                 )
+                if (!isLandscapeLayout) {
+                    PortraitBottomEdgeBlur(
+                        activeBackdrop = activeBackdrop,
+                        pageBg = pageBg,
+                        showBottomBlur = showBottomBlur,
+                        portraitSearchActive = portraitSearchActive,
+                        navBarBottom = navBarBottom,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
             }
 
             // Floating Liquid Glass action pill (above bottom bar in portrait, bottom-right of grid in landscape).
@@ -594,7 +602,7 @@ fun MainScreen(
                         )
                         .horizontalSafeDrawingPadding()
                         .padding(
-                            end = 26.dp + inspectorClearance,
+                            end = if (isExpressive && !isLandscapeLayout) 16.dp else 26.dp + inspectorClearance,
                             bottom = if (isLandscapeLayout) 14.dp else 86.dp,
                         )
                         .graphicsLayer {
@@ -650,30 +658,35 @@ fun MainScreen(
                 }
             }
 
-            // Navigation chrome: vertical rail on landscape, bottom capsule bar on portrait.
+            // Navigation chrome: vertical rail on landscape, bottom bar on portrait.
             if (isLandscapeLayout) {
-                val railModifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .horizontalSafeDrawingPadding()
-                    .padding(
-                        start = 16.dp,
-                        top = statusBarTop + 58.dp,
-                        bottom = navBarBottom + 8.dp,
-                    )
                 if (isExpressive) {
                     ExpressiveVerticalNavRail(
                         selectedIndex = pagerState.targetPage,
                         onSelect = switchToTab,
-                        modifier = railModifier,
+                        modifier = Modifier.align(Alignment.CenterStart),
                     )
                 } else {
                     LiquidVerticalNavRail(
                         selectedIndex = pagerState.targetPage,
                         onSelect = switchToTab,
                         backdrop = activeBackdrop,
-                        modifier = railModifier,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .horizontalSafeDrawingPadding()
+                            .padding(
+                                start = 16.dp,
+                                top = statusBarTop + 58.dp,
+                                bottom = navBarBottom + 8.dp,
+                            ),
                     )
                 }
+            } else if (isExpressive) {
+                ExpressiveBottomNavBar(
+                    selectedIndex = pagerState.targetPage,
+                    onSelect = switchToTab,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             } else {
                 PortraitBottomDock(
                     selectedIndex = pagerState.targetPage,
@@ -698,6 +711,7 @@ fun MainScreen(
                 activeBackdrop = activeBackdrop,
                 scrollerBackdrop = scrollerBackdrop,
                 isLandscapeLayout = isLandscapeLayout,
+                isExpressive = isExpressive,
                 portraitSearchActive = portraitSearchActive,
                 maxHeight = maxHeight,
                 topClearance = topClearance,
@@ -1123,6 +1137,7 @@ private fun MainAlphabetFastScroller(
     activeBackdrop: Backdrop?,
     scrollerBackdrop: com.kyant.backdrop.backdrops.LayerBackdrop?,
     isLandscapeLayout: Boolean,
+    isExpressive: Boolean,
     portraitSearchActive: Boolean,
     maxHeight: Dp,
     topClearance: Dp,
@@ -1141,6 +1156,13 @@ private fun MainAlphabetFastScroller(
     }
     val scrollerBottomPadding = if (isLandscapeLayout) {
         navBarBottom + 14.dp
+    } else if (isExpressive) {
+        val imeBottom = if (portraitSearchActive) {
+            WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+        } else {
+            0.dp
+        }
+        if (imeBottom > 0.dp) imeBottom + 12.dp else navBarBottom + 80.dp
     } else {
         val imeBottom = if (portraitSearchActive) {
             WindowInsets.ime.asPaddingValues().calculateBottomPadding()

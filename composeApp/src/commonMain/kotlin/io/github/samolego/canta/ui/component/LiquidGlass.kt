@@ -1167,15 +1167,15 @@ fun LiquidActionPill(
             label = "expressiveActionPillScale",
         )
         val corner by animateDpAsState(
-            targetValue = if (pressed && !isOperating) 14.dp else 20.dp,
+            targetValue = if (pressed && !isOperating) 24.dp else 16.dp,
             animationSpec = ExpressiveMotion.SpatialDpSpring,
             label = "expressiveActionPillCorner",
         )
         val expressiveShape = RoundedCornerShape(corner)
-        val expressiveShadow = rememberUnclippedShadowElevation(6.dp, effectiveAlpha)
+        val expressiveShadow = rememberUnclippedShadowElevation(4.dp, effectiveAlpha)
         Surface(
             modifier = modifier
-                .height(height)
+                .height(if (height == 50.dp) 56.dp else height)
                 .graphicsLayer {
                     val backScale = 1f - 0.14f * predictiveBackProgress
                     scaleX = pressScale * backScale
@@ -1795,8 +1795,16 @@ fun ProgressiveEdgeBlur(
         }
     }
     val tintBrush = remember(isTop, tintColor, isExpressive) {
-        val edgeAlpha = if (isExpressive) 0.78f else 0.45f
-        val midAlpha = if (isExpressive) 0.34f else 0.14f
+        val edgeAlpha = when {
+            isExpressive -> 0.78f
+            isTop -> 0.76f
+            else -> 0.45f
+        }
+        val midAlpha = when {
+            isExpressive -> 0.34f
+            isTop -> 0.38f
+            else -> 0.14f
+        }
         if (isTop) {
             Brush.verticalGradient(
                 0.0f to tintColor.copy(alpha = edgeAlpha),
@@ -1811,8 +1819,16 @@ fun ProgressiveEdgeBlur(
             )
         }
     }
-    val wideBlurDp = if (isExpressive) 4.dp else 5.dp
-    val deepBlurDp = if (isExpressive) 10.dp else 14.dp
+    val wideBlurDp = when {
+        isExpressive -> 4.dp
+        isTop -> 7.dp
+        else -> 5.dp
+    }
+    val deepBlurDp = when {
+        isExpressive -> 10.dp
+        isTop -> 18.dp
+        else -> 14.dp
+    }
 
     Box(modifier = modifier) {
         // Stage 1: Full-height wide feathered soft blur.

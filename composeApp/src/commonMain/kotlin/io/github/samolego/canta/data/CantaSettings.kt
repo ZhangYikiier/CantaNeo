@@ -64,6 +64,9 @@ class CantaSettings(storage: AppBlobStorage) {
     val shizukuModeEnabledFlow: StateFlow<Boolean> = field { !it.shizukuModeDisabled }
     val dhizukuModeEnabledFlow: StateFlow<Boolean> = field { !it.dhizukuModeDisabled }
     val predictiveBackEnabledFlow: StateFlow<Boolean> = field { !it.predictiveBackDisabled }
+    val dynamicColorEnabledFlow: StateFlow<Boolean> = field { !it.dynamicColorDisabled }
+    val customSeedColorFlow: StateFlow<Int> = field { it.customSeedColor }
+    val hapticFeedbackEnabledFlow: StateFlow<Boolean> = field { !it.hapticFeedbackDisabled }
 
     suspend fun setAutoUpdateBloatList(autoUpdate: Boolean) = update { it.copy(autoUpdateBloatList = autoUpdate) }
     suspend fun setDisableRiskDialog(disable: Boolean) = update { it.copy(disableRiskDialog = disable) }
@@ -96,4 +99,7 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setShizukuModeEnabled(enabled: Boolean) = update { it.copy(shizukuModeDisabled = !enabled) }
     suspend fun setDhizukuModeEnabled(enabled: Boolean) = update { it.copy(dhizukuModeDisabled = !enabled) }
     suspend fun setPredictiveBackEnabled(enabled: Boolean) = update { it.copy(predictiveBackDisabled = !enabled) }
+    suspend fun setDynamicColorEnabled(enabled: Boolean) = update { it.copy(dynamicColorDisabled = !enabled) }
+    suspend fun setCustomSeedColor(argb: Int) = update { it.copy(customSeedColor = argb) }
+    suspend fun setHapticFeedbackEnabled(enabled: Boolean) = update { it.copy(hapticFeedbackDisabled = !enabled) }
 }

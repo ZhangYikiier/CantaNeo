@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScrollModifierNode
@@ -26,6 +27,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
@@ -263,6 +265,13 @@ private class CantaOverscrollNode(
     private var rawTouchAccumulation = 0f
     private var scrollRange = 0f
     private var drawHeightPx = 0f
+    private var boundaryHapticDirection = 0
+
+    private fun triggerBoundaryHaptic(direction: Int) {
+        if (!isAttached || direction == 0 || boundaryHapticDirection == direction) return
+        boundaryHapticDirection = direction
+        currentValueOf(LocalHapticFeedback).performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
 
     private var offset = 0f
         set(value) {
@@ -293,8 +302,12 @@ private class CantaOverscrollNode(
                             PointerEventType.Scroll -> gestureActive
                             else -> event.changes.fastAny { it.pressed }
                         }
-                        if (gestureActive && !active && animationJob?.isActive != true && abs(offset) > offsetThreshold) {
-                            startSpringAnimation()
+                        if (gestureActive && !active && animationJob?.isActive != true) {
+                            if (abs(offset) > offsetThreshold) {
+                                startSpringAnimation()
+                            } else {
+                                boundaryHapticDirection = 0
+                            }
                         }
                         gestureActive = active
                     }
@@ -368,6 +381,7 @@ private class CantaOverscrollNode(
         offset = 0f
         notifyResetOffset()
         rawTouchAccumulation = 0f
+        boundaryHapticDirection = 0
         if (isAttached) {
             overScrollState.isOverScrollActive = false
         }
@@ -476,10 +490,33 @@ private class CantaOverscrollNode(
         }
         val delta = available.y
         val consumedDelta = consumed.y
-        if (delta == 0f && !active) return Offset.Zero
+        if (delta == 0f && !active) {
+            if (consumedDelta != 0f) {
+                val consumedDir = sign(consumedDelta).toInt()
+                if (consumedDir != boundaryHapticDirection) {
+                    boundaryHapticDirection = 0
+                }
+            }
+            return Offset.Zero
+        }
+        if (consumedDelta != 0f && delta == 0f) {
+            val consumedDir = sign(consumedDelta).toInt()
+            if (consumedDir != boundaryHapticDirection) {
+                boundaryHapticDirection = 0
+            }
+        }
 
         val handOff = delta != 0f && pullToRefreshState?.canPullDown(delta, source) == true
-        if (handOff || shouldBypassForPullToRefresh() || source != NestedScrollSource.UserInput || !gestureActive) {
+        if (handOff) {
+            if (source == NestedScrollSource.UserInput && gestureActive && consumedDelta != 0f && delta > 0f) {
+                triggerBoundaryHaptic(1)
+            }
+            if (animationJob?.isActive != true) {
+                unwindStaleOffset(consumedDelta)
+            }
+            return Offset.Zero
+        }
+        if (shouldBypassForPullToRefresh() || source != NestedScrollSource.UserInput || !gestureActive) {
             if (animationJob?.isActive != true) {
                 unwindStaleOffset(consumedDelta)
             }
@@ -492,7 +529,13 @@ private class CantaOverscrollNode(
         }
         unwindStaleOffset(consumedDelta)
         if (delta != 0f && (isDirectionAllowed(delta) || abs(offset) > offsetThreshold)) {
+            val prevOffset = offset
             applyDrag(delta)
+            val hapticThresholdPx = with(currentValueOf(LocalDensity)) { 6.dp.toPx() }
+            val dir = sign(delta).toInt()
+            if (dir != 0 && ((consumedDelta != 0f && sign(consumedDelta) == sign(delta)) || (abs(prevOffset) < hapticThresholdPx && abs(offset) >= hapticThresholdPx))) {
+                triggerBoundaryHaptic(dir)
+            }
             return Offset(0f, delta)
         }
         return Offset.Zero
@@ -532,6 +575,9 @@ private class CantaOverscrollNode(
         }
         val velocity = available.y / 1.53333f
         if (abs(velocity) > 1f && (isDirectionAllowed(velocity) || abs(offset) > offsetThreshold)) {
+            if (abs(velocity) > 120f) {
+                triggerBoundaryHaptic(sign(velocity).toInt())
+            }
             animationJob?.cancel()
             startSpringAnimation(velocity)
             return Velocity(0f, velocity)

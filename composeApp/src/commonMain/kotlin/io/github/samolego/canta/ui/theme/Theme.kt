@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.data.AppUiStyle
@@ -34,12 +35,20 @@ fun CantaTheme(
     uiStyle: AppUiStyle = AppUiStyle.LIQUID_GLASS,
     reducedBlur: Boolean = false,
     predictiveBackEnabled: Boolean = true,
+    dynamicColorEnabled: Boolean = true,
+    customSeedColor: Int = 0,
     content: @Composable () -> Unit
 ) {
     val isExpressive = uiStyle == AppUiStyle.MATERIAL_EXPRESSIVE
     val colorScheme = if (isExpressive) {
-        // Material You colors where the platform has them (Android 12+).
-        dynamicColorScheme(darkTheme = darkTheme)
+        if (dynamicColorEnabled && supportsDynamicColor()) {
+            dynamicColorScheme(darkTheme = darkTheme)
+        } else {
+            val effectiveSeed = if (customSeedColor != 0) customSeedColor else DEFAULT_EXPRESSIVE_SEED_ARGB
+            remember(effectiveSeed, darkTheme) {
+                seedColorScheme(seedArgb = effectiveSeed, darkTheme = darkTheme)
+            }
+        }
     } else {
         // Pure iOS / SaltUI neutral palette for Liquid Glass mode.
         if (darkTheme) LiquidGlassDarkColorScheme else LiquidGlassLightColorScheme

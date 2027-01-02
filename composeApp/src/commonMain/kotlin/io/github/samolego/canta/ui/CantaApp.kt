@@ -30,6 +30,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStoreOwner
@@ -68,6 +71,9 @@ import io.github.samolego.canta.ui.screen.LogsScreen
 import io.github.samolego.canta.ui.screen.MainScreen
 import io.github.samolego.canta.ui.screen.OpenSourceLicensesScreen
 import io.github.samolego.canta.ui.screen.PresetsScreen
+import io.github.samolego.canta.ui.screen.SettingsAdvancedScreen
+import io.github.samolego.canta.ui.screen.SettingsAppearanceScreen
+import io.github.samolego.canta.ui.screen.SettingsPrivilegeScreen
 import io.github.samolego.canta.ui.screen.SettingsScreen
 import io.github.samolego.canta.ui.screen.SponsorScreen
 import io.github.samolego.canta.ui.screen.TelemetryCleanerScreen
@@ -82,6 +88,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 
+private object NoOpHapticFeedback : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
+}
+
 /** The app's root composable, shared by the Android, desktop and web entry points. */
 @Composable
 fun CantaApp(
@@ -95,6 +105,9 @@ fun CantaApp(
     val uiStyle by deps.settings.uiStyleFlow.collectAsStateWithLifecycle()
     val isPowerSaveMode by deps.platform.isPowerSaveMode.collectAsStateWithLifecycle()
     val predictiveBackEnabled by deps.settings.predictiveBackEnabledFlow.collectAsStateWithLifecycle()
+    val dynamicColorEnabled by deps.settings.dynamicColorEnabledFlow.collectAsStateWithLifecycle()
+    val customSeedColor by deps.settings.customSeedColorFlow.collectAsStateWithLifecycle()
+    val hapticFeedbackEnabled by deps.settings.hapticFeedbackEnabledFlow.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val darkTheme = when (themeMode) {
         AppThemeMode.SYSTEM -> systemDark
@@ -104,11 +117,14 @@ fun CantaApp(
     LaunchedEffect(darkTheme) {
         onDarkThemeChanged(darkTheme)
     }
+    val platformHaptic = LocalHapticFeedback.current
     CantaTheme(
         darkTheme = darkTheme,
         uiStyle = uiStyle,
         reducedBlur = isPowerSaveMode,
         predictiveBackEnabled = predictiveBackEnabled,
+        dynamicColorEnabled = dynamicColorEnabled,
+        customSeedColor = customSeedColor,
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -118,7 +134,10 @@ fun CantaApp(
                 MaterialTheme.colorScheme.surfaceContainerLow
             },
         ) {
-            CompositionLocalProvider(LocalOverscrollFactory provides null) {
+            CompositionLocalProvider(
+                LocalOverscrollFactory provides null,
+                LocalHapticFeedback provides if (hapticFeedbackEnabled) platformHaptic else NoOpHapticFeedback,
+            ) {
                 CantaNavigation(deps, closeApp, onRootBack, uiStyle, appViewModelStoreOwner)
             }
         }
@@ -265,6 +284,44 @@ private fun CantaNavigation(
                     )
                 }
                 Screen.Settings.route -> {
+                    var hasDeviceUsers by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        if (handler.isAuthorized) {
+                            hasDeviceUsers = handler.availableUsers().size > 1
+                        }
+                    }
+                    SettingsScreen(
+                        onNavigateBack = { backStack.navigateUp() },
+                        onNavigateToPrivilege = {
+                            backStack.navigate(Screen.SettingsPrivilege.route, launchSingleTop = true)
+                        },
+                        onNavigateToAppearance = {
+                            backStack.navigate(Screen.SettingsAppearance.route, launchSingleTop = true)
+                        },
+                        onNavigateToAdvanced = {
+                            backStack.navigate(Screen.SettingsAdvanced.route, launchSingleTop = true)
+                        },
+                        onNavigateToTelemetryCleaner = {
+                            backStack.navigate(Screen.TelemetryCleaner.route, launchSingleTop = true)
+                        },
+                        onNavigateToAbout = {
+                            backStack.navigate(Screen.About.route, launchSingleTop = true)
+                        },
+                        onNavigateToLicenses = {
+                            backStack.navigate(Screen.OpenSourceLicenses.route, launchSingleTop = true)
+                        },
+                        onNavigateToSponsor = {
+                            backStack.navigate(Screen.Sponsor.route, launchSingleTop = true)
+                        },
+                        settingsViewModel = settingsViewModel,
+                        hasPrivilegeSection = handler.supportsRoot || handler.supportsShizuku || handler.supportsDhizuku || hasDeviceUsers,
+                        hasDeviceUsers = hasDeviceUsers,
+                        supportsRoot = handler.supportsRoot,
+                        supportsShizuku = handler.supportsShizuku,
+                        supportsDhizuku = handler.supportsDhizuku,
+                    )
+                }
+                Screen.SettingsPrivilege.route -> {
                     var deviceUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
                     var selectedUserId by rememberSaveable { mutableStateOf(handler.selectedUserId) }
                     LaunchedEffect(Unit) {
@@ -273,15 +330,8 @@ private fun CantaNavigation(
                             selectedUserId = handler.selectedUserId
                         }
                     }
-                    SettingsScreen(
-                        platform = platform,
+                    SettingsPrivilegeScreen(
                         onNavigateBack = { backStack.navigateUp() },
-                        onNavigateToAbout = {
-                            backStack.navigate(Screen.About.route, launchSingleTop = true)
-                        },
-                        onNavigateToTelemetryCleaner = {
-                            backStack.navigate(Screen.TelemetryCleaner.route, launchSingleTop = true)
-                        },
                         settingsViewModel = settingsViewModel,
                         deviceUsers = deviceUsers,
                         selectedUserId = selectedUserId,
@@ -416,6 +466,19 @@ private fun CantaNavigation(
                                 appListViewModel.loadApps()
                             }
                         },
+                    )
+                }
+                Screen.SettingsAppearance.route -> {
+                    SettingsAppearanceScreen(
+                        onNavigateBack = { backStack.navigateUp() },
+                        settingsViewModel = settingsViewModel,
+                    )
+                }
+                Screen.SettingsAdvanced.route -> {
+                    SettingsAdvancedScreen(
+                        platform = platform,
+                        onNavigateBack = { backStack.navigateUp() },
+                        settingsViewModel = settingsViewModel,
                     )
                 }
                 Screen.About.route -> {

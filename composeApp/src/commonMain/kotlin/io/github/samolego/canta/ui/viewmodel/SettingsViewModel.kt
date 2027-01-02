@@ -33,6 +33,9 @@ class SettingsViewModel(
     val shizukuModeEnabled: StateFlow<Boolean> = settingsStore.shizukuModeEnabledFlow
     val dhizukuModeEnabled: StateFlow<Boolean> = settingsStore.dhizukuModeEnabledFlow
     val predictiveBackEnabled: StateFlow<Boolean> = settingsStore.predictiveBackEnabledFlow
+    val dynamicColorEnabled: StateFlow<Boolean> = settingsStore.dynamicColorEnabledFlow
+    val customSeedColor: StateFlow<Int> = settingsStore.customSeedColorFlow
+    val hapticFeedbackEnabled: StateFlow<Boolean> = settingsStore.hapticFeedbackEnabledFlow
 
     /** Set once the user accepted the disclaimer without "never show again". */
     private val riskAcceptedThisSession = MutableStateFlow(false)
@@ -62,5 +65,8 @@ class SettingsViewModel(
     fun saveShizukuModeEnabled(enabled: Boolean) = save { setShizukuModeEnabled(enabled) }
     fun saveDhizukuModeEnabled(enabled: Boolean) = save { setDhizukuModeEnabled(enabled) }
     fun savePredictiveBackEnabled(enabled: Boolean) = save { setPredictiveBackEnabled(enabled) }
+    fun saveDynamicColorEnabled(enabled: Boolean) = save { setDynamicColorEnabled(enabled) }
+    fun saveCustomSeedColor(argb: Int) = save { setCustomSeedColor(argb) }
+    fun saveHapticFeedbackEnabled(enabled: Boolean) = save { setHapticFeedbackEnabled(enabled) }
 
 }

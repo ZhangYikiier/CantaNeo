@@ -4,6 +4,8 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 
 /** Desktop and web have no system dynamic colors. */
+actual fun supportsDynamicColor(): Boolean = false
+
 @Composable
 actual fun dynamicColorScheme(darkTheme: Boolean): ColorScheme {
     return if (darkTheme) StaticDarkColorScheme else StaticLightColorScheme

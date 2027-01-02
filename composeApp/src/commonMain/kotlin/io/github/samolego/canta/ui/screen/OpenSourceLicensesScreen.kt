@@ -131,6 +131,12 @@ private val OPEN_SOURCE_LIBRARIES = listOf(
         url = "https://github.com/compose-miuix-ui/miuix",
     ),
     OpenSourceLibrary(
+        name = "M3E Canvas",
+        author = "lnkiai",
+        license = "MIT",
+        url = "https://github.com/lnkiai/m3e-canvas",
+    ),
+    OpenSourceLibrary(
         name = "AndroidHiddenApiBypass",
         author = "LSPosed",
         license = "Apache-2.0",

@@ -1,21 +1,20 @@
 package io.github.samolego.canta.ui.component
 
-import io.github.samolego.canta.ui.icon.CantaIcons
-
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,7 +23,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -37,9 +38,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -48,6 +52,7 @@ import com.kyant.backdrop.Backdrop
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.back
+import io.github.samolego.canta.ui.icon.CantaIcons
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import org.jetbrains.compose.resources.stringResource
@@ -55,8 +60,11 @@ import kotlin.math.abs
 import kotlin.math.tanh
 
 /**
- * Floating Liquid Glass header matching `CantaTopBar`:
- * a refractive back+title capsule with elastic 2D press-and-drag distortion.
+ * Dual-style top app bar shared by all secondary screens:
+ * - **Liquid Glass**: floating circular back button on the left, centered title,
+ *   optional trailing actions on the right (solid opaque backdrop in power-save mode).
+ * - **Material 3 Expressive**: tonal full-width top app bar that lifts to
+ *   `surfaceContainerHigh` on scroll, with a morphing back button and bold left title.
  */
 @Composable
 fun ScreenTopBar(
@@ -64,34 +72,31 @@ fun ScreenTopBar(
     title: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
+    containerColor: Color = Color.Unspecified,
     maxContentWidth: Dp = Dp.Unspecified,
     canScrollToTop: Boolean = false,
     onScrollToTop: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    val capsuleShape = CAPSULE_SHAPE
     val currentOnNavigateBack by rememberUpdatedState(onNavigateBack)
     val currentOnScrollToTop by rememberUpdatedState(onScrollToTop)
     val enableDoubleTapScroll = onScrollToTop != null && canScrollToTop
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isReducedBlur = LocalReducedBlur.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
     if (isExpressive) {
-        val interactionSource = remember { MutableInteractionSource() }
-        val pressed by interactionSource.collectIsPressedAsState()
-        val corner by animateDpAsState(
-            targetValue = if (pressed) 14.dp else 22.dp,
-            animationSpec = ExpressiveMotion.SpatialDpSpring,
-            label = "expressiveBackCorner",
+        val restBg = if (containerColor.isSpecified) containerColor else MaterialTheme.colorScheme.surfaceContainer
+        val scrolledBg = MaterialTheme.colorScheme.surfaceContainerHigh
+        val animatedBg by animateColorAsState(
+            targetValue = if (canScrollToTop) scrolledBg else restBg,
+            animationSpec = tween(durationMillis = 180),
+            label = "expressiveScreenTopBarBg",
         )
-        val scale by animateFloatAsState(
-            targetValue = if (pressed) 0.92f else 1f,
-            animationSpec = ExpressiveMotion.SpatialSpring,
-            label = "expressiveBackScale",
-        )
-        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-        val backShape = RoundedCornerShape(corner)
-        Box(
+        Column(
             modifier = modifier
                 .fillMaxWidth()
+                .background(animatedBg)
                 .doubleTapToScrollTop(
                     enabled = enableDoubleTapScroll,
                     consumeSingleTap = true,
@@ -99,79 +104,70 @@ fun ScreenTopBar(
                 )
                 .statusBarsPadding()
                 .horizontalSafeDrawingPadding(),
-            contentAlignment = Alignment.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(
                 modifier = Modifier
                     .then(if (maxContentWidth != Dp.Unspecified) Modifier.widthIn(max = maxContentWidth) else Modifier)
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .height(64.dp)
+                    .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
-                            },
-                        shape = backShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        border = BorderStroke(
-                            0.5.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.2f else 0.25f),
-                        ),
-                        shadowElevation = if (isDark) 2.dp else 3.dp,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clickable(
-                                    interactionSource = interactionSource,
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClick = { currentOnNavigateBack() },
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = CantaIcons.ArrowBack,
-                                contentDescription = stringResource(Res.string.back),
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    }
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ExpressiveTopBarIconButton(
+                        icon = CantaIcons.ArrowBack,
+                        contentDescription = stringResource(Res.string.back),
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        onClick = { currentOnNavigateBack() },
+                    )
                     Spacer(modifier = Modifier.width(12.dp))
-                    ProvideTextStyle(
-                        MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        ),
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .doubleTapToScrollTop(
+                                enabled = enableDoubleTapScroll,
+                                consumeSingleTap = true,
+                                onScrollToTop = { currentOnScrollToTop?.invoke() },
+                            ),
                     ) {
-                        title()
+                        ProvideTextStyle(
+                            MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            ),
+                        ) {
+                            title()
+                        }
                     }
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     content = actions,
+                )
+            }
+            if (canScrollToTop) {
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f),
                 )
             }
         }
         return
     }
-    val animationScope = rememberCoroutineScope()
-    val useGlass = backdrop != null && !LocalReducedBlur.current
-    val pillHighlight = remember(animationScope) {
-        LiquidInteractiveHighlight(animationScope = animationScope)
-    }
-    val interactionSource = remember { MutableInteractionSource() }
 
-    Box(
+    val solidBg = if (containerColor.isSpecified) containerColor else MaterialTheme.colorScheme.surfaceContainerLow
+
+    Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(if (isReducedBlur) Modifier.background(solidBg) else Modifier)
             .doubleTapToScrollTop(
                 enabled = enableDoubleTapScroll,
                 consumeSingleTap = true,
@@ -179,124 +175,192 @@ fun ScreenTopBar(
             )
             .statusBarsPadding()
             .horizontalSafeDrawingPadding(),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .then(if (maxContentWidth != Dp.Unspecified) Modifier.widthIn(max = maxContentWidth) else Modifier)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .height(48.dp),
         ) {
-            val pillTransform: GraphicsLayerScope.() -> Unit = {
-                val offset = pillHighlight.offset
-                val p = pillHighlight.pressProgress
-                val maxOffset = 18.dp.toPx().coerceAtLeast(1f)
-                val dragX = maxOffset * tanh(0.10f * offset.x / maxOffset)
-                val dragY = maxOffset * tanh(0.10f * offset.y / maxOffset)
-                val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-                val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+            ScreenTopBarIconButton(
+                icon = CantaIcons.ArrowBack,
+                contentDescription = stringResource(Res.string.back),
+                backdrop = backdrop,
+                onClick = { currentOnNavigateBack() },
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
 
-                translationX = dragX
-                translationY = dragY
-                scaleX = 1f + 0.03f * p + 0.020f * normX - 0.006f * normY
-                scaleY = 1f + 0.03f * p + 0.020f * normY - 0.006f * normX
-            }
-            Row(
+            Box(
                 modifier = Modifier
-                    .height(48.dp)
-                    .then(pillHighlight.gestureModifier)
-                    .then(if (!useGlass) Modifier.graphicsLayer(pillTransform) else Modifier)
-                    .liquidGlassSurface(
-                        backdrop = backdrop,
-                        shape = capsuleShape,
-                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
-                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
-                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
-                        chromaticAberration = false,
-                        layerTransform = pillTransform,
-                    )
-                    .clip(capsuleShape)
-                    .then(pillHighlight.modifier)
-                    .then(
-                        if (!enableDoubleTapScroll) {
-                            Modifier
-                                .clickable(
-                                    interactionSource = interactionSource,
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClick = onNavigateBack,
-                                )
-                                .padding(start = 14.dp, end = 20.dp)
-                        } else {
-                            Modifier
-                        },
+                    .align(Alignment.Center)
+                    .padding(horizontal = 60.dp)
+                    .doubleTapToScrollTop(
+                        enabled = enableDoubleTapScroll,
+                        consumeSingleTap = true,
+                        onScrollToTop = { currentOnScrollToTop?.invoke() },
                     ),
-                horizontalArrangement = if (enableDoubleTapScroll) Arrangement.Start else Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                contentAlignment = Alignment.Center,
             ) {
-                if (enableDoubleTapScroll) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                                role = Role.Button,
-                                onClick = { currentOnNavigateBack() },
-                            )
-                            .padding(start = 14.dp, end = 4.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = CantaIcons.ArrowBack,
-                            contentDescription = stringResource(Res.string.back),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .doubleTapToScrollTop(
-                                enabled = true,
-                                onSingleTap = { currentOnNavigateBack() },
-                                onScrollToTop = { currentOnScrollToTop?.invoke() },
-                            )
-                            .padding(start = 4.dp, end = 20.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        ProvideTextStyle(
-                            MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            ),
-                        ) {
-                            title()
-                        }
-                    }
-                } else {
-                    Icon(
-                        imageVector = CantaIcons.ArrowBack,
-                        contentDescription = stringResource(Res.string.back),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    ProvideTextStyle(
-                        MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        ),
-                    ) {
-                        title()
-                    }
+                ProvideTextStyle(
+                    MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                ) {
+                    title()
                 }
             }
 
             Row(
+                modifier = Modifier.align(Alignment.CenterEnd),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 content = actions,
+            )
+        }
+        if (isReducedBlur && canScrollToTop) {
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.28f else 0.38f),
+            )
+        }
+    }
+}
+
+/**
+ * Circular dual-style icon button matching [ScreenTopBar]:
+ * - **Liquid Glass**: `48.dp` frosted circular glass button with 2D elastic press-and-drag.
+ * - **Material 3 Expressive**: `44.dp` morphing tonal icon button.
+ */
+@Composable
+fun ScreenTopBarIconButton(
+    icon: ImageVector,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    backdrop: Backdrop? = LocalLiquidBackdrop.current,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    if (isExpressive) {
+        ExpressiveTopBarIconButton(
+            icon = icon,
+            contentDescription = contentDescription,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = tint,
+            onClick = onClick,
+            modifier = modifier,
+        )
+        return
+    }
+    val animationScope = rememberCoroutineScope()
+    val useGlass = backdrop != null && !LocalReducedBlur.current
+    val highlight = remember(animationScope) {
+        LiquidInteractiveHighlight(animationScope = animationScope)
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+    val btnTransform: GraphicsLayerScope.() -> Unit = {
+        val offset = highlight.offset
+        val p = highlight.pressProgress
+        val maxOffset = 14.dp.toPx().coerceAtLeast(1f)
+        val dragX = maxOffset * tanh(0.12f * offset.x / maxOffset)
+        val dragY = maxOffset * tanh(0.12f * offset.y / maxOffset)
+        val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+        val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+
+        translationX = dragX
+        translationY = dragY
+        scaleX = 1f + 0.04f * p + 0.022f * normX - 0.006f * normY
+        scaleY = 1f + 0.04f * p + 0.022f * normY - 0.006f * normX
+    }
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .then(highlight.gestureModifier)
+            .then(if (!useGlass) Modifier.graphicsLayer(btnTransform) else Modifier)
+            .liquidGlassSurface(
+                backdrop = backdrop,
+                shape = CircleShape,
+                blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
+                chromaticAberration = false,
+                layerTransform = btnTransform,
+            )
+            .clip(CircleShape)
+            .then(highlight.modifier)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+@Composable
+private fun ExpressiveTopBarIconButton(
+    icon: ImageVector,
+    contentDescription: String?,
+    containerColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (pressed) 14.dp else 22.dp,
+        animationSpec = ExpressiveMotion.SpatialDpSpring,
+        label = "expressiveTopBarBtnCorner",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = ExpressiveMotion.SpatialSpring,
+        label = "expressiveTopBarBtnScale",
+    )
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    Surface(
+        modifier = modifier
+            .size(44.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        shape = RoundedCornerShape(corner),
+        color = containerColor,
+        border = BorderStroke(
+            0.5.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.2f else 0.25f),
+        ),
+        shadowElevation = 0.dp,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = contentColor,
+                modifier = Modifier.size(22.dp),
             )
         }
     }
